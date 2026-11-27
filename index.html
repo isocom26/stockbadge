@@ -2057,7 +2057,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.11.27-1400';
+var APP_VERSION = '2026.11.27-1410';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3016,7 +3016,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
-  {n:122, d:'27/11/2026', tag:'all', t:'Passage en table : seulement les pièces déclarées', x:'Pour un format sans gamme dont le semi-auto a répondu « besoin d\'un passage en table ? », la table ne propose plus que les pièces déclarées « Oui » (et non toute la quantité restante de la commande). La question affiche aussi un exemple : (ex : Magnétage).'},
+  {n:122, d:'27/11/2026', tag:'all', t:'Passage en table : exemple dans la question', x:'La question « Besoin d\'un passage en table ? » affiche maintenant un exemple : (ex : Magnétage).'},
   {n:121, d:'26/11/2026', tag:'admin', t:'Droits : confirmer et recevoir l\'alerte « à confirmer » séparés', x:'Dans Admin > Droits, « Peut confirmer les expéditions » (le bouton) et « Reçoit l\'alerte à confirmer » (bandeau + pastille CONF) sont deux cases distinctes. Admin et direction ont toujours les deux. Les personnes qui recevaient l\'alerte grâce à l\'ancienne case doivent être cochées sur la nouvelle.'},
   {n:120, d:'26/11/2026', tag:'all', t:'Livraison : statut « Retard », statut dans la fiche et alerte', x:'Nouveau statut jaune « ⏱ Retard » quand le transporteur signale un colis retardé (dans le tableau et dans le filtre Statut). Dans la fiche d\'une commande, chaque colis affiche maintenant son statut de livraison et son dernier événement sous « Confirmé » (clic = détail des étapes). Les personnes qui reçoivent les alertes de livraison voient aussi un bandeau « Colis en retard » (une fois par colis) et la pastille LIV reste tant que le colis est en retard, pour pouvoir lancer une réclamation. Ces alertes (retard et problème) ont leur propre droit dans Admin > Droits : « Reçoit les alertes de livraison » (admin et direction les reçoivent toujours) ; il n\'est plus lié au droit de saisie des suivis.'},
   {n:119, d:'26/11/2026', tag:'all', t:'Étiquettes client : liste mise à jour et date de départ', x:'Une commande dont le n° de suivi a déjà été saisi ailleurs (tableau, fiche commande) sort maintenant de la liste « Étiquette client » et du compteur. On peut aussi choisir la date de départ dans la liste (aujourd\'hui par défaut) avant d\'enregistrer le n° de suivi.'},
@@ -20387,11 +20387,8 @@ function qtyCommandeState(c, lines, opts){
       // ne doivent pas réduire ce qu'on peut encore saisir en semi-auto.
       var directTable = twoStep ? 0 : Math.max(0, T.done - S.toTable);
       var untouched = Math.max(0, ordered - S.total - directTable - other);
-      // Format SANS gamme dont le semi-auto a déjà répondu « passage en table : oui / non » : la table ne propose alors que
-      // les pièces déclarées « à passer en table » (et non plus tout ce qui n'est pas encore passé au semi-auto)
-      var semiAnswered = !twoStep && F.lines.some(function(l){ return (l.sec||'semi')==='semi' && typeof l.tableNeeded === 'boolean'; });
       res.semi  = untouched;
-      res.table = (twoStep || semiAnswered) ? waiting : waiting + untouched;
+      res.table = twoStep ? waiting : waiting + untouched;
       res.auto  = Math.max(0, ordered - finished);
     } else {
       var r = Math.max(0, ordered - finished);
