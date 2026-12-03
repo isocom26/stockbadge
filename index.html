@@ -1073,6 +1073,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     <a href="#/dashboard/aujourdhui" data-route="dashboard/aujourdhui" id="dash-tab-aujourdhui" onclick="if(tabLinkNew(event))return true;dashSwitchSection('aujourdhui');return false" class="maint-sub-btn" style="flex:1;text-align:center;text-decoration:none">🏭 Aujourd'hui</a>
     <a href="#/dashboard/capacite" data-route="dashboard/capacite" id="dash-tab-capacite" onclick="if(tabLinkNew(event))return true;dashSwitchSection('capacite');return false" class="maint-sub-btn" style="flex:1;text-align:center;text-decoration:none">⚡ Capacité</a>
     <a href="#/dashboard/sav" data-route="dashboard/sav" id="dash-tab-sav" onclick="if(tabLinkNew(event))return true;dashSwitchSection('sav');return false" class="maint-sub-btn" style="flex:1;text-align:center;text-decoration:none">🛠 SAV</a>
+    <a href="#/dashboard/retard" data-route="dashboard/retard" id="dash-tab-retard" onclick="if(tabLinkNew(event))return true;dashSwitchSection('retard');return false" class="maint-sub-btn" style="flex:1;text-align:center;text-decoration:none">⏱ Retard livraison</a>
   </div>
 
   <div id="dash-panel-synthese"></div>
@@ -1080,6 +1081,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
   <div id="dash-panel-capacite" style="display:none"></div>
   <div id="dash-panel-recherche" style="display:none"></div>
   <div id="dash-panel-sav" style="display:none"></div>
+  <div id="dash-panel-retard" style="display:none"></div>
 </div>
 
 <div id="view-espace" class="view">
@@ -1452,6 +1454,14 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     </div>
   </div>
 
+  <!-- Retards de livraison -->
+  <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
+    <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">⏱ Retards de livraison</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:6px">Règles de l'onglet Tableau de bord › Retard livraison : une livraison est en retard quand elle arrive après la date prévue (départ + délai en jours ouvrés, hors week-ends et jours fériés). La réclamation doit se faire dans la fenêtre indiquée après la livraison. Vérifie ces délais avec ton contrat.</div>
+    <div id="admin-rlv-body"></div>
+    <button onclick="rlvAdminSave()" style="margin-top:6px;padding:9px 16px;border-radius:8px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:700;font-size:.85rem;cursor:pointer">Enregistrer</button>
+  </div>
+
   <!-- Stock : presque bas -->
   <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
     <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🟠 Stock « presque bas »</div>
@@ -1574,6 +1584,14 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     <h3 style="text-align:center">🚚 Suivi de livraison</h3>
     <div id="liv-detail-body"></div>
     <button class="btn bsec" style="width:100%;margin-top:12px" onclick="cm('m-liv')">Fermer</button>
+  </div>
+</div>
+
+<div class="mover" id="m-rlv" onclick="cm('m-rlv')">
+  <div class="modal" onclick="event.stopPropagation()" style="max-height:88vh;overflow-y:auto">
+    <div class="dh"></div>
+    <h3 style="text-align:center">📨 Réclamation de retard</h3>
+    <div id="rlv-modal-body"></div>
   </div>
 </div>
 
@@ -2071,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.03-1700';
+var APP_VERSION = '2026.12.04-0900';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2818,7 +2836,7 @@ auth.onAuthStateChanged(function(u) {
     document.getElementById('abadge').style.display = (iAm||isDir) ? 'inline' : 'none';
     document.getElementById('abadge').textContent = iAm ? 'Admin' : 'Direction';
     saveQuickProfile(u.email, u.displayName);
-    if (!inited) { inited = true; refBoot(); startSitesListener(); startStatutsListener(); startListesListener(); startDB(); startMachListener(); startRpListener(); startCmdIndexListener(); startCustomFormatsListener(); startInvcListener(); startCompListener(); startGammesListener(); startEtapesSupListener(); startTranspListener(); startOrphListener(); startAutoImportListener(); startQtyRulesListener(); startPoleCfgListener(); startMachCatsListener(); startPlanListener(); startAlertSeenListener(); }
+    if (!inited) { inited = true; refBoot(); startSitesListener(); startStatutsListener(); startListesListener(); startRlvListener(); startDB(); startMachListener(); startRpListener(); startCmdIndexListener(); startCustomFormatsListener(); startInvcListener(); startCompListener(); startGammesListener(); startEtapesSupListener(); startTranspListener(); startOrphListener(); startAutoImportListener(); startQtyRulesListener(); startPoleCfgListener(); startMachCatsListener(); startPlanListener(); startAlertSeenListener(); }
     if (location.hash === '#ecran') setTimeout(function(){ ecranAutoOpen(0); }, 400);
 
     // Rendu immédiat depuis le cache local, si on a déjà vu cet utilisateur
@@ -3037,6 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:128, d:'04/12/2026', tag:'admin', t:'Tableau de bord : onglet Retard livraison', x:'Nouvel onglet après SAV : liste des colis livrés en retard (ou en retard en ce moment) avec n° de suivi, statut, départ, date prévue, livraison, retard et temps restant pour réclamer. Bouton « Réclamation faite » (n° de dossier, résultat, montant remboursé), frais d\'envoi à saisir (facultatif), message de réclamation à copier. Délais prévus et fenêtres de réclamation réglables dans Admin › Réglages › Expédition. Nouvelle case « Peut gérer les réclamations de retard de livraison » dans Droits. Le type d\'envoi d\'EBP (ex. Chronopost 13) est désormais conservé sur les nouveaux colis.'},
   {n:127, d:'03/12/2026', tag:'all', t:'Nouveautés : croix de fermeture, réimpressions plus discrètes', x:'La fenêtre Nouveautés a une croix en haut à droite, toujours visible même en faisant défiler. L\'administrateur ne reçoit plus les notifications de nouvelle demande de réimpression (cela reste réglable pour les autres dans Admin › Droits).'},
   {n:126, d:'03/12/2026', tag:'all', t:'Notification PC « à confirmer » et alertes de réimpression réglables', x:'Les personnes qui reçoivent l\'alerte « à confirmer » ont maintenant aussi une notification sur leur PC (IsoProd doit rester ouvert dans un onglet), une seule fois par colis, plus un rappel unique à 16h30 s\'il reste des commandes à confirmer ; une bannière propose d\'activer les notifications. Dans Admin › Droits › Réimpressions, deux nouvelles cases : « Reçoit les nouvelles demandes de réimpression » (l\'imprimeur) et « Reçoit l\'alerte ma réimpression est prête » (le demandeur). Tant qu\'on n\'y touche pas, le comportement reste celui d\'avant.'},
   {n:125, d:'03/12/2026', tag:'all', t:'L\'administrateur s\'appelle ALEX partout', x:'Dans les rapports, les listes de production, les étapes supplémentaires, les statistiques, les exports, Mon compte et les profils de l\'écran de connexion, le compte administrateur apparaît sous le nom ALEX (et non plus « Admin »).'},
@@ -3461,7 +3480,8 @@ var RIGHTS_TREE = [
     {id:'dash_synthese',   btn:'dash-tab-synthese',   label:'📋 Synthèse',   actions:[]},
     {id:'dash_aujourdhui', btn:'dash-tab-aujourdhui', label:'🏭 Aujourd\'hui', actions:[]},
     {id:'dash_capacite',   btn:'dash-tab-capacite',   label:'⚡ Capacité',   actions:[]},
-    {id:'dash_sav',        btn:'dash-tab-sav',        label:'🛠 SAV',        actions:['sav','savAlert']}
+    {id:'dash_sav',        btn:'dash-tab-sav',        label:'🛠 SAV',        actions:['sav','savAlert']},
+    {id:'dash_retard',     btn:'dash-tab-retard',     label:'⏱ Retard livraison', def:function(P,d){return d;}, actions:['reclamLiv']}
   ]},
   {key:'stock', label:'📦 Stock', def:function(){return true;}, subs:[
     {id:'atelier',  btn:'sub-atelier',  label:'🏭 Atelier',  actions:['addStock']},
@@ -3507,7 +3527,7 @@ function rtFindSub(id){
   }
   return null;
 }
-// Le sous-onglet du Tableau de bord est-il autorisé pour moi ? (k = 'recherche' | 'synthese' | 'aujourdhui' | 'capacite' | 'sav')
+// Le sous-onglet du Tableau de bord est-il autorisé pour moi ? (k = 'recherche' | 'synthese' | 'aujourdhui' | 'capacite' | 'sav' | 'retard')
 function dashSubAllowed(k){
   if(iAm) return true;
   var s = rtFindSub('dash_'+k);
@@ -3529,8 +3549,8 @@ var RIGHTS_TEMPLATES = {
     actions:['production','addStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','machCats','sav','suiviSaisie']},
   direction: {label:'👔 Direction', desc:'Accès complet sauf Admin et Ma production.', role:'direction', isProducer:false,
     tops:['production','stock','dashboard','maintenance','meeting','planning','stats','espace'],
-    subs:['depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','inventaire','journal','dash_recherche','dash_synthese','dash_aujourdhui','dash_capacite','dash_sav'],
-    actions:['addStock','maintenance','machCats','reprint','rpNewAlert','rpReadyAlert','orders','sav','maintNotif','savAlert','emportAlert','suiviSaisie','suiviConf','suiviConfAlert','livAlert','ecranAtelier','planningEdit']},
+    subs:['depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','inventaire','journal','dash_recherche','dash_synthese','dash_aujourdhui','dash_capacite','dash_sav','dash_retard'],
+    actions:['addStock','maintenance','machCats','reprint','rpNewAlert','rpReadyAlert','orders','sav','maintNotif','savAlert','emportAlert','suiviSaisie','suiviConf','suiviConfAlert','livAlert','reclamLiv','ecranAtelier','planningEdit']},
   lecture: {label:'👁️ Consultation', desc:'Lecture seule : recherche, stock, tableau de bord (Commandes, Synthèse).', role:'employee', isProducer:false,
     tops:['production','stock','dashboard','planning'],
     subs:['search','atelier','reserve','alertes','dash_recherche','dash_synthese'],
@@ -3854,7 +3874,7 @@ function switchTab(name) {
   if (name==='stats') openStatsTab();
   if (name==='dashboard' && permsLoaded){ openDashboardTab(); dashSwitchSection('recherche'); } // ouverture directe sur « Commandes »
   if (name!=='dashboard') document.body.classList.remove('dash-commandes-wide');
-  if (name.indexOf('admin_')===0) { renderPrestataires(); renderSuppliers(); renderCustomFormatsList(); renderGammesList(); adminSelfRender(); machAdminRender(); siteAdminRender(); statutAdminRender(); listesAdminRender(); famAdminRender(); renderEtapesSupAdmin(); renderTranspAdmin(); renderQtyRulesAdmin(); renderPoleCfgAdmin(); renderDashboardSettings(); regRefresh(); }
+  if (name.indexOf('admin_')===0) { renderPrestataires(); renderSuppliers(); renderCustomFormatsList(); renderGammesList(); adminSelfRender(); machAdminRender(); rlvAdminRender(); siteAdminRender(); statutAdminRender(); listesAdminRender(); famAdminRender(); renderEtapesSupAdmin(); renderTranspAdmin(); renderQtyRulesAdmin(); renderPoleCfgAdmin(); renderDashboardSettings(); regRefresh(); }
   if (name==='qualite') openQualiteTab();
 }
 
@@ -9383,12 +9403,15 @@ function livProblemItems(){
     var c = byId[cid]; if(!c) return;
     colisList(c).forEach(function(k){ var lk = livKeyOfColis(k); if(lk === 'probleme') out.push({cmdId:cid, c:c, k:k, sig:k.id+'@'+((k.liv && k.liv.at) || 0)}); else if(lk === 'retard') out.push({cmdId:cid, c:c, k:k, retard:true, sig:k.id+'@retard'}); });
   });
+  // Colis livrés en retard dont la fenêtre de réclamation est ouverte et pas encore réclamés
+  try { rlvItems().forEach(function(it){ if(it.state === 'areclamer') out.push({cmdId:it.cmdId, c:it.c, k:it.k, reclam:true, sig:it.kid+'@rec'}); }); } catch(e){}
   return out;
 }
 function livSeenKey(){ return 'isoprod_liv_seen_' + (me && me.uid ? me.uid : 'x'); }
 function livSeenGet(){ try { var v = localStorage.getItem(livSeenKey()); return v==null ? null : JSON.parse(v); } catch(e){ return null; } }
 function livSeenSet(a){ try { localStorage.setItem(livSeenKey(), JSON.stringify(a)); } catch(e){} }
 function livAlertsUpdate(){
+  try{ rlvUpdateDot(); }catch(e){}
   if(!livCanSee()){ hideTopBanner('liv-banner'); if(_dotLiv){ _dotLiv = 0; dotsRender(); } return; }
   var items = livProblemItems(), sigs = items.map(function(it){ return it.sig; });
   // Pastille « LIV n » : reste affichée tant qu'au moins un colis est en problème (nombre de commandes concernées)
@@ -9400,10 +9423,18 @@ function livAlertsUpdate(){
   var tx = document.getElementById('liv-banner-text');
   if(!unseen.length){ hideTopBanner('liv-banner'); return; }
   if(tx){
-    var nbR = unseen.filter(function(it){ return it.retard; }).length, nbP = unseen.length - nbR;
-    tx.textContent = unseen.length === 1 ? (unseen[0].retard ? '⏱ Colis en retard : ' : '🚨 Problème de livraison : ') + (unseen[0].c.nom || unseen[0].c.cmd || '?') + (unseen[0].k.num ? ' — ' + (unseen[0].k.transp||'') + ' ' + unseen[0].k.num : '') : (nbP && nbR ? '🚨 ' + nbP + ' colis en problème, ⏱ ' + nbR + ' en retard' : nbR ? '⏱ ' + nbR + ' colis en retard de livraison' : '🚨 ' + nbP + ' colis en problème de livraison');
+    var nbR = unseen.filter(function(it){ return it.retard; }).length, nbC = unseen.filter(function(it){ return it.reclam; }).length, nbP = unseen.length - nbR - nbC;
+    var lab = function(it){ return (it.c.nom || it.c.cmd || '?') + (it.k.num ? ' : ' + (it.k.transp||'') + ' ' + it.k.num : ''); };
+    if(unseen.length === 1){
+      var u0 = unseen[0];
+      tx.textContent = (u0.reclam ? '📨 Livré en retard, réclamation à faire : ' : (u0.retard ? '⏱ Colis en retard : ' : '🚨 Problème de livraison : ')) + lab(u0);
+    } else {
+      var parts = []; if(nbP) parts.push('🚨 ' + nbP + ' en problème'); if(nbR) parts.push('⏱ ' + nbR + ' en retard'); if(nbC) parts.push('📨 ' + nbC + ' à réclamer');
+      tx.textContent = parts.join(', ');
+    }
   }
   showTopBanner('liv-banner');
+  rlvNotifyDesktop(unseen);
 }
 function livMarkAllSeen(){ livSeenSet(livProblemItems().map(function(it){ return it.sig; })); hideTopBanner('liv-banner'); }
 function livDismissBanner(){ livMarkAllSeen(); }
@@ -9414,9 +9445,292 @@ function livGoToList(){
     switchGroup('dashboard');
     dashSwitchSection('recherche');
     var s = document.getElementById('dash-search-situation');
-    var its = livProblemItems(), fk = (its.length && its.every(function(it){ return it.retard; })) ? 'l:retard' : 'l:probleme';
+    var its = livProblemItems();
+    if(its.length && its.every(function(it){ return it.reclam; }) && dashSubAllowed('retard')){ dashSwitchSection('retard'); return; }
+    var fk = (its.length && its.every(function(it){ return it.retard; })) ? 'l:retard' : 'l:probleme';
     if(s){ s.value = fk; dashRunSearch(); } else { window._dashPresetSituation = fk; }
   }
+}
+// ══ Retards de livraison (Tableau de bord › Retard livraison) ══
+// Réglages : settings/retardLiv/{chronopost|colissimo} = {on, delai (jours ouvrés), fenetre (jours pour réclamer), url (formulaire de réclamation)}
+// Données par colis (champs additifs) : colis/{id}/port (frais d'envoi, €) et colis/{id}/reclam = {at, byName, byUid, ref, st, montant, note}
+var RLV_DEF = {chronopost:{on:true, delai:1, fenetre:3}, colissimo:{on:true, delai:2, fenetre:3}};
+var RLV_LAB = {chronopost:'Chronopost', colissimo:'Colissimo'};
+var S_rlv = null;
+function startRlvListener(){
+  db.ref('settings/retardLiv').on('value', function(snap){
+    S_rlv = snap.val() || {};
+    try{ rlvAdminRender(); rlvUpdateDot(); }catch(e){}
+  });
+}
+function rlvKey(transp){ var t = String(transp||'').toLowerCase(); return /chrono/.test(t) ? 'chronopost' : (/colissimo|la poste/.test(t) ? 'colissimo' : ''); }
+function rlvRule(transp){
+  var key = rlvKey(transp); if(!key) return null;
+  var r = Object.assign({}, RLV_DEF[key], (S_rlv && S_rlv[key]) || {});
+  r.key = key; r.on = r.on !== false;
+  var dn = parseInt(r.delai, 10), fn = parseInt(r.fenetre, 10);
+  r.delai = isNaN(dn) ? RLV_DEF[key].delai : Math.max(0, Math.min(15, dn));
+  r.fenetre = isNaN(fn) ? RLV_DEF[key].fenetre : Math.max(1, Math.min(60, fn));
+  r.url = String(r.url || '');
+  return r;
+}
+// Jours ouvrés (lundi à vendredi, hors jours fériés français)
+function rlvDayKey(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function rlvEaster(y){
+  var a = y % 19, b = Math.floor(y/100), c = y % 100, d = Math.floor(b/4), e = b % 4, f = Math.floor((b+8)/25), g = Math.floor((b-f+1)/3);
+  var h = (19*a + b - d - g + 15) % 30, i = Math.floor(c/4), k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 22*l)/451);
+  var mo = Math.floor((h + l - 7*m + 114)/31), da = ((h + l - 7*m + 114) % 31) + 1;
+  return new Date(y, mo-1, da);
+}
+var _rlvHol = {};
+function rlvHolidays(y){
+  if(_rlvHol[y]) return _rlvHol[y];
+  var s = {}, E = rlvEaster(y);
+  function put(d){ s[rlvDayKey(d)] = 1; }
+  function plus(d, n){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate()+n); return x; }
+  [new Date(y,0,1), plus(E,1), new Date(y,4,1), new Date(y,4,8), plus(E,39), plus(E,50), new Date(y,6,14), new Date(y,7,15), new Date(y,10,1), new Date(y,10,11), new Date(y,11,25)].forEach(put);
+  return (_rlvHol[y] = s);
+}
+function rlvIsBiz(d){ var w = d.getDay(); return w !== 0 && w !== 6 && !rlvHolidays(d.getFullYear())[rlvDayKey(d)]; }
+function rlvStartDay(ms){ var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+// Date prévue = départ + n jours ouvrés (n = 0 : le jour même)
+function rlvAddBiz(ms, n){ var d = rlvStartDay(ms), k = 0; while(k < n){ d.setDate(d.getDate()+1); if(rlvIsBiz(d)) k++; } return d; }
+// Nombre de jours ouvrés écoulés après « from » jusqu'à « toMs » inclus
+function rlvBizBetween(fromD, toMs){
+  var n = 0, d = new Date(fromD.getTime()), end = rlvStartDay(toMs);
+  while(d < end){ d.setDate(d.getDate()+1); if(rlvIsBiz(d)) n++; }
+  return n;
+}
+var RLV_HORIZON = 45*864e5;
+// Une ligne par colis en retard. États : enretard (pas encore livré) · areclamer (livré en retard, fenêtre ouverte) · reclamee · expiree
+function rlvBuild(c, cid, k, now){
+  if(!k || !String(k.num||'').trim() || k.src === 'etiquette client') return null;     // étiquette fournie par le client : rien à rembourser
+  var rule = rlvRule(k.transp); if(!rule || !rule.on) return null;
+  var depart = k.shipAt || k.at || 0; if(!depart) return null;
+  var lv = k.liv || null; if(!lv || !livInfo(lv.st)) return null;                      // pas de suivi connu : impossible de juger
+  var livre = lv.st === 'livre' ? (lv.dl || lv.at || 0) : 0;
+  var prevuD = rlvAddBiz(depart, rule.delai);
+  var retardJ = livre ? rlvBizBetween(prevuD, livre) : rlvBizBetween(prevuD, now);
+  var flag = livKeyOfColis(k) === 'retard';
+  var late = livre ? retardJ >= 1 : (retardJ >= 1 || flag);
+  if(!late) return null;
+  if(livre ? (now - livre > RLV_HORIZON) : (now - depart > RLV_HORIZON)) return null;
+  var reclam = k.reclam || null, deadline = livre ? livre + rule.fenetre*864e5 : 0, state;
+  if(reclam) state = 'reclamee'; else if(!livre) state = 'enretard'; else if(now < deadline) state = 'areclamer'; else state = 'expiree';
+  var port = parseFloat(String(k.port == null ? '' : k.port).replace(',', '.'));
+  return {cmdId:cid, c:c, k:k, kid:k.id, num:String(k.num).trim(), transp:k.transp, tkey:rule.key, svc:k.svc || '', rule:rule,
+    depart:depart, prevu:prevuD.getTime(), livre:livre, retardJ:retardJ, flag:flag, deadline:deadline, state:state, port:isNaN(port) ? null : port, reclam:reclam};
+}
+function rlvItems(now){
+  now = now || Date.now();
+  var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, out = [];
+  Object.keys(byId).forEach(function(cid){
+    var c = byId[cid]; if(!c) return;
+    colisList(c).forEach(function(k){ var it = rlvBuild(c, cid, k, now); if(it) out.push(it); });
+  });
+  var ord = {areclamer:0, enretard:1, reclamee:2, expiree:3};
+  return out.sort(function(a, b){
+    if(a.state !== b.state) return ord[a.state] - ord[b.state];
+    if(a.state === 'areclamer') return a.deadline - b.deadline;
+    return b.retardJ - a.retardJ;
+  });
+}
+function canReclamLiv(){ return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.reclamLiv === true)); }
+var _dotRlv = 0;
+function rlvUpdateDot(){
+  var n = 0; try{ n = rlvItems().filter(function(it){ return it.state === 'areclamer'; }).length; }catch(e){}
+  if(n !== _dotRlv){ _dotRlv = n; dotsRender(); }
+  var p = document.getElementById('dash-panel-retard');
+  if(p && p.style.display !== 'none' && !(p.contains(document.activeElement) && document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) rlvRender();
+}
+// Notification système : une seule fois par colis et par appareil, pour ceux qui reçoivent les alertes de livraison
+function rlvNotifKey(){ return 'isoprod_rlv_notified_' + (me && me.uid ? me.uid : 'x'); }
+function rlvNotifyDesktop(unseen){
+  try {
+    var done = []; try { done = JSON.parse(localStorage.getItem(rlvNotifKey()) || '[]'); } catch(e){}
+    var fresh = unseen.filter(function(it){ return it.reclam && done.indexOf(it.sig) < 0; });
+    if(!fresh.length) return;
+    localStorage.setItem(rlvNotifKey(), JSON.stringify(done.concat(fresh.map(function(f){ return f.sig; })).slice(-300)));
+    var body = fresh.length === 1 ? (fresh[0].c.nom || fresh[0].c.cmd || '?') + ' : ' + (fresh[0].k.transp || '') + ' ' + (fresh[0].k.num || '') : fresh.length + ' colis livrés en retard';
+    showNotif('📨 IsoProd : réclamation à faire', String(body).replace(/\s+/g, ' ').trim() + ' (livré en retard)', 'rlv-rec', null, null, function(){ try{ switchGroup('dashboard'); dashSwitchSection('retard'); }catch(e){} });
+  } catch(e){}
+}
+function rlvLeftText(ms){
+  if(ms <= 0) return 'expiré';
+  var h = Math.floor(ms/36e5), m = Math.floor((ms % 36e5)/6e4);
+  return h >= 48 ? Math.floor(h/24)+' j '+(h % 24)+' h' : h+' h '+('0'+m).slice(-2);
+}
+function rlvEur(n){ return (n == null || isNaN(n)) ? '' : n.toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2})+' €'; }
+function rlvDay(ms){ return ms ? new Date(ms).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) : '—'; }
+var _rlvF = 'areclamer', _rlvT = '';
+function rlvSetF(f){ _rlvF = f; rlvRender(); }
+function rlvSetT(t){ _rlvT = t; rlvRender(); }
+function rlvRender(){
+  var el = document.getElementById('dash-panel-retard'); if(!el) return;
+  var now = Date.now(), all = rlvItems(now), canEdit = canReclamLiv();
+  var base = _rlvT ? all.filter(function(it){ return it.tkey === _rlvT; }) : all;
+  var cnt = {areclamer:0, enretard:0, reclamee:0, expiree:0}; base.forEach(function(it){ cnt[it.state]++; });
+  var list = _rlvF === 'all' ? base : base.filter(function(it){ return it.state === _rlvF; });
+  var aRec = base.filter(function(it){ return it.state === 'areclamer'; }), portARec = 0;
+  aRec.forEach(function(it){ if(it.port) portARec += it.port; });
+  var got = 0, nbOk = 0, nbRec = 0;
+  base.forEach(function(it){ if(it.reclam){ nbRec++; if(it.reclam.st === 'acceptee'){ nbOk++; got += parseFloat(String(it.reclam.montant||0).replace(',', '.')) || 0; } } });
+  var chip = function(k, label){ var on = _rlvF === k; return '<button type="button" onclick="rlvSetF(\''+k+'\')" style="font-size:.76rem;font-weight:700;padding:6px 11px;border-radius:99px;border:1.5px solid '+(on ? 'var(--acc)' : 'var(--brd)')+';background:'+(on ? 'var(--acc)' : 'var(--sur)')+';color:'+(on ? '#000' : 'var(--txt)')+';cursor:pointer;font-family:Open Sans,sans-serif;white-space:nowrap">'+label+'</button>'; };
+  var h = '<div style="font-size:.76rem;color:var(--mut);margin-bottom:8px">Colis livrés en retard (ou en retard en ce moment). Le délai de réclamation court à partir de la livraison. Délais et fenêtres : Admin › Réglages › Expédition › Retards de livraison.</div>';
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;overflow-x:auto">'+
+    chip('areclamer', '⏰ À réclamer ('+cnt.areclamer+')')+chip('enretard', '🚚 En retard ('+cnt.enretard+')')+chip('reclamee', '📨 Réclamées ('+cnt.reclamee+')')+chip('expiree', '⛔ Expirées ('+cnt.expiree+')')+chip('all', 'Tout ('+base.length+')')+'</div>';
+  h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><select onchange="rlvSetT(this.value)" style="background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none">'+
+    '<option value=""'+(_rlvT ? '' : ' selected')+'>Tous les transporteurs</option><option value="chronopost"'+(_rlvT === 'chronopost' ? ' selected' : '')+'>Chronopost</option><option value="colissimo"'+(_rlvT === 'colissimo' ? ' selected' : '')+'>Colissimo</option></select>'+
+    '<span style="font-size:.76rem;color:var(--mut)">À réclamer : <strong style="color:var(--txt)">'+aRec.length+'</strong>'+(portARec ? ' · frais d\'envoi saisis : <strong style="color:var(--txt)">'+rlvEur(portARec)+'</strong>' : '')+
+    ' · Réclamations faites : <strong style="color:var(--txt)">'+nbRec+'</strong> · acceptées : <strong style="color:var(--grn)">'+nbOk+'</strong>'+(got ? ' · récupéré : <strong style="color:var(--grn)">'+rlvEur(got)+'</strong>' : '')+'</span></div>';
+  if(!list.length){
+    h += '<div style="text-align:center;color:var(--mut);padding:24px 8px;font-size:.84rem">'+(_rlvF === 'areclamer' ? '✅ Aucune réclamation à faire pour le moment.' : 'Aucun colis dans cette liste.')+'</div>';
+    el.innerHTML = h; return;
+  }
+  var narrow = window.innerWidth < 760, cards = '';
+  var th = function(t){ return '<th style="padding:6px 8px;font-weight:600;white-space:nowrap">'+t+'</th>'; };
+  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:980px;border-collapse:collapse;font-size:.8rem"><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
+    th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Frais d\'envoi')+th('Réclamation')+'</tr></thead><tbody>';
+  list.forEach(function(it){
+    var url = ''; try{ url = suiviTrackUrl(RLV_LAB[it.tkey], it.num); }catch(e){}
+    var key = livKeyOfColis(it.k);
+    var rec;
+    if(it.state === 'areclamer'){
+      var left = it.deadline - now, col = left < 6*36e5 ? 'var(--red)' : (left < 24*36e5 ? 'var(--acc)' : 'var(--grn)');
+      rec = '<div style="font-weight:800;color:'+col+'">⏰ reste '+rlvLeftText(left)+'</div><div style="font-size:.68rem;color:var(--mut)">jusqu\'au '+new Date(it.deadline).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})+' '+new Date(it.deadline).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})+'</div>'+
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button type="button" onclick="rlvCopyMsg(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">📋 Message</button>'+
+        (it.rule.url ? '<a href="'+esc(it.rule.url)+'" target="_blank" rel="noopener" style="'+rlvBtn()+';text-decoration:none;display:inline-block">↗ Formulaire</a>' : '')+
+        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button>' : '')+'</div>';
+    } else if(it.state === 'reclamee'){
+      var r = it.reclam, stl = {envoyee:'⏳ envoyée', acceptee:'✅ acceptée', refusee:'❌ refusée'}[r.st] || '📨 faite';
+      rec = '<div style="font-weight:800;color:var(--grn)">'+stl+'</div><div style="font-size:.68rem;color:var(--mut)">le '+esc(livFmtDate(r.at))+(r.byName ? ' par '+esc(r.byName) : '')+(r.ref ? ' · dossier '+esc(r.ref) : '')+(r.st === 'acceptee' && r.montant ? ' · '+esc(rlvEur(parseFloat(String(r.montant).replace(',', '.')))) : '')+'</div>'+
+        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+';margin-top:5px">✏️ Modifier</button>' : '');
+    } else if(it.state === 'enretard'){
+      rec = '<div style="color:var(--mut);font-size:.74rem">Réclamation possible à la livraison</div>';
+    } else {
+      rec = '<div style="color:var(--red);font-weight:700;font-size:.78rem">⛔ délai dépassé</div><div style="font-size:.68rem;color:var(--mut)">depuis le '+esc(rlvDay(it.deadline))+'</div>';
+    }
+    if(narrow){
+      var pin = canEdit ? '<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="€" value="'+(it.port == null ? '' : it.port)+'" onchange="rlvSavePort(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',this.value)" style="width:80px;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.82rem;padding:5px 7px;outline:none">' : '<strong>'+(esc(rlvEur(it.port)) || '—')+'</strong>';
+      var kv = function(l, v){ return '<div><div style="font-size:.62rem;color:var(--mut);text-transform:uppercase">'+l+'</div><div style="font-size:.82rem;font-weight:600">'+v+'</div></div>'; };
+      cards += '<div style="border:1.5px solid var(--brd);border-radius:12px;padding:11px;margin-bottom:10px;background:var(--card)">'+
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:800">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.7rem;color:var(--mut)">'+esc(it.c.site || '')+(it.c.cmd ? ' · '+esc(it.c.cmd) : '')+'</div></div>'+
+          '<div style="cursor:pointer;flex-shrink:0" onclick="livOpenDetail(\''+esc(it.cmdId)+'\')">'+(key ? livPillHtml(key, '') : '')+'</div></div>'+
+        '<div style="font-size:.76rem;margin:6px 0">'+esc(RLV_LAB[it.tkey])+(it.svc ? ' · '+esc(it.svc) : '')+' · '+(url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--acc)">'+esc(it.num)+'</a>' : esc(it.num))+'</div>'+
+        '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">'+kv('Départ', esc(rlvDay(it.depart)))+kv('Prévue', esc(rlvDay(it.prevu)))+kv('Livré', it.livre ? esc(rlvDay(it.livre)) : '<span style="color:var(--mut)">non</span>')+
+          kv('Retard', it.retardJ >= 1 ? '<span style="color:var(--red)">+'+it.retardJ+' j</span>' : '<span style="color:var(--acc)">signalé</span>')+'</div>'+
+        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:.76rem;color:var(--mut)">Frais d\'envoi '+pin+'</div>'+
+        '<div style="border-top:1px solid var(--brd);padding-top:8px">'+rec+'</div></div>';
+      return;
+    }
+    h += '<tr style="border-top:1px solid var(--brd);vertical-align:top">'+
+      '<td style="padding:8px"><div style="font-weight:700">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.68rem;color:var(--mut)">'+esc(it.c.site || '')+(it.c.cmd ? ' · '+esc(it.c.cmd) : '')+'</div></td>'+
+      '<td style="padding:8px"><div>'+esc(RLV_LAB[it.tkey])+'</div>'+(it.svc ? '<div style="font-size:.68rem;color:var(--mut)">'+esc(it.svc)+'</div>' : '')+'</td>'+
+      '<td style="padding:8px">'+(url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--acc)">'+esc(it.num)+'</a>' : esc(it.num))+'</td>'+
+      '<td style="padding:8px;cursor:pointer" title="Détail des étapes" onclick="livOpenDetail(\''+esc(it.cmdId)+'\')">'+(key ? livPillHtml(key, '') : '<span style="color:var(--mut)">—</span>')+'</td>'+
+      '<td style="padding:8px;white-space:nowrap">'+esc(rlvDay(it.depart))+'</td>'+
+      '<td style="padding:8px;white-space:nowrap">'+esc(rlvDay(it.prevu))+'</td>'+
+      '<td style="padding:8px;white-space:nowrap">'+(it.livre ? esc(livFmtDate(it.livre)) : '<span style="color:var(--mut)">pas livré</span>')+'</td>'+
+      '<td style="padding:8px;white-space:nowrap;font-weight:800;color:var(--red)">'+(it.retardJ >= 1 ? '+'+it.retardJ+' j' : '<span style="color:var(--acc)">signalé</span>')+'</td>'+
+      '<td style="padding:8px;white-space:nowrap">'+(canEdit ? '<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="€" value="'+(it.port == null ? '' : it.port)+'" onchange="rlvSavePort(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',this.value)" style="width:76px;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.78rem;padding:4px 6px;outline:none">' : esc(rlvEur(it.port)) || '—')+'</td>'+
+      '<td style="padding:8px">'+rec+'</td></tr>';
+  });
+  h += narrow ? cards : '</tbody></table></div>';
+  el.innerHTML = h;
+}
+var _rlvW = 0;
+window.addEventListener('resize', function(){
+  var w = window.innerWidth;
+  if((w < 760) !== (_rlvW < 760) && _rlvW){ var p = document.getElementById('dash-panel-retard'); if(p && p.style.display !== 'none') rlvRender(); }
+  _rlvW = w;
+});
+_rlvW = window.innerWidth;
+function rlvBtn(strong){ return 'padding:4px 9px;border-radius:7px;border:1.5px solid '+(strong ? 'var(--acc)' : 'var(--brd)')+';background:'+(strong ? 'var(--acc)' : 'none')+';color:'+(strong ? '#000' : 'var(--txt)')+';font-size:.72rem;font-weight:700;cursor:pointer;font-family:Open Sans,sans-serif'; }
+function rlvFind(cid, kid){ var c = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[cid]) || null; if(!c) return null; var k = colisList(c).filter(function(x){ return x.id === kid; })[0]; return k ? rlvBuild(c, cid, k, Date.now()) || {c:c, cmdId:cid, k:k, kid:kid, num:k.num, tkey:rlvKey(k.transp), svc:k.svc||'', rule:rlvRule(k.transp)||{}, depart:k.shipAt||k.at||0, prevu:0, livre:0, retardJ:0, port:null, reclam:k.reclam||null, state:'reclamee'} : null; }
+function rlvMessage(it){
+  var ev = (it.k.liv && Array.isArray(it.k.liv.ev) ? it.k.liv.ev : []).slice().reverse().map(function(e){ return '- '+livFmtDate(e.d)+' : '+(e.l || e.c || '')+(e.o ? ' ('+e.o+')' : ''); }).join('\n');
+  var d = function(ms){ return ms ? new Date(ms).toLocaleDateString('fr-FR') : ''; };
+  return 'Objet : Réclamation pour retard de livraison, colis n° '+it.num+'\n\nBonjour,\n\n'+
+    'Nous vous adressons une réclamation pour retard de livraison concernant le colis n° '+it.num+' ('+(RLV_LAB[it.tkey] || '')+(it.svc ? ', '+it.svc : '')+').\n\n'+
+    '- Expédié le : '+d(it.depart)+'\n- Livraison attendue le : '+d(it.prevu)+'\n- '+(it.livre ? 'Livré le : '+new Date(it.livre).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Pas encore livré')+
+    '\n- Retard : '+it.retardJ+' jour(s) ouvré(s)\n'+(it.port ? '- Frais d\'envoi : '+rlvEur(it.port)+'\n' : '')+
+    (ev ? '\nHistorique de suivi :\n'+ev+'\n' : '')+'\nNous demandons le remboursement des frais de transport au titre de ce retard.\n\nCordialement,\nISOCOM';
+}
+function rlvCopyText(t){
+  function fallback(){ var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('📋 Message copié'); }catch(e){ toast('Copie impossible', 1); } ta.remove(); }
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast('📋 Message copié'); }).catch(fallback); else fallback();
+}
+function rlvCopyMsg(cid, kid){ var it = rlvFind(cid, kid); if(it) rlvCopyText(rlvMessage(it)); }
+function rlvSavePort(cid, kid, v){
+  if(!canReclamLiv()) return;
+  var n = String(v).trim() === '' ? null : parseFloat(String(v).replace(',', '.'));
+  if(n !== null && (isNaN(n) || n < 0)){ toast('Montant invalide', 1); return; }
+  var u = {}; u['colis/'+kid+'/port'] = n;
+  fbu('commandes/'+cid, u).then(function(){ toast('💶 Frais d\'envoi enregistrés'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+var _rlvSel = null;
+function rlvOpen(cid, kid){
+  if(!canReclamLiv()) return;
+  var it = rlvFind(cid, kid); if(!it) return;
+  _rlvSel = {cid:cid, kid:kid};
+  var r = it.reclam || {}, inp = 'width:100%;background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px 10px;outline:none';
+  var b = document.getElementById('rlv-modal-body'); if(!b) return;
+  b.innerHTML = '<div style="font-weight:800">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.76rem;color:var(--mut);margin-bottom:10px">'+esc(RLV_LAB[it.tkey] || '')+' · '+esc(it.num)+'</div>'+
+    '<div class="ff"><label>N° de dossier / réclamation (si on vous en a donné un)</label><input type="text" id="rlv-ref" value="'+esc(r.ref || '')+'" style="'+inp+'"></div>'+
+    '<div class="ff"><label>Résultat</label><select id="rlv-st" onchange="document.getElementById(\'rlv-mont-wrap\').style.display = this.value === \'acceptee\' ? \'\' : \'none\'" style="'+inp+'">'+
+      [['envoyee', '⏳ Envoyée, en attente de réponse'], ['acceptee', '✅ Acceptée (remboursement obtenu)'], ['refusee', '❌ Refusée']].map(function(o){ return '<option value="'+o[0]+'"'+((r.st || 'envoyee') === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
+    '<div class="ff" id="rlv-mont-wrap" style="display:'+(r.st === 'acceptee' ? '' : 'none')+'"><label>Montant remboursé (€)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="rlv-mont" value="'+(r.montant == null ? '' : esc(r.montant))+'" style="'+inp+'"></div>'+
+    '<div class="ff"><label>Frais d\'envoi du colis (€, facultatif)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="rlv-port" value="'+(it.port == null ? '' : it.port)+'" style="'+inp+'"></div>'+
+    '<div class="ff"><label>Note</label><textarea rows="2" id="rlv-note" style="'+inp+';resize:vertical;font-family:inherit">'+esc(r.note || '')+'</textarea></div>'+
+    '<div class="macts"><button class="btn bsec" onclick="cm(\'m-rlv\')">Annuler</button><button class="btn bsuc" onclick="rlvSave()">✅ Enregistrer</button></div>'+
+    (it.reclam ? '<button type="button" onclick="rlvUndo()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--mut);font-size:.78rem;cursor:pointer">Retirer « Réclamation faite »</button>' : '');
+  om('m-rlv');
+}
+function rlvSave(){
+  if(!_rlvSel || !canReclamLiv()) return;
+  var v = function(id){ var e = document.getElementById(id); return e ? String(e.value).trim() : ''; };
+  var st = v('rlv-st') || 'envoyee', mont = v('rlv-mont'), port = v('rlv-port');
+  var it = rlvFind(_rlvSel.cid, _rlvSel.kid), old = (it && it.reclam) || {};
+  var rc = {at:old.at || Date.now(), byName:old.byName || getMyName(), st:st};
+  if(me && me.uid) rc.byUid = old.byUid || me.uid;
+  if(v('rlv-ref')) rc.ref = v('rlv-ref');
+  if(v('rlv-note')) rc.note = v('rlv-note');
+  if(st === 'acceptee' && mont !== ''){ var m = parseFloat(mont.replace(',', '.')); if(isNaN(m) || m < 0){ toast('Montant remboursé invalide', 1); return; } rc.montant = m; }
+  var u = {}; u['colis/'+_rlvSel.kid+'/reclam'] = rc;
+  if(port !== ''){ var p = parseFloat(port.replace(',', '.')); if(isNaN(p) || p < 0){ toast('Frais d\'envoi invalides', 1); return; } u['colis/'+_rlvSel.kid+'/port'] = p; }
+  fbu('commandes/'+_rlvSel.cid, u).then(function(){ cm('m-rlv'); toast('📨 Réclamation enregistrée'); try{ livAlertsUpdate(); rlvUpdateDot(); }catch(e){} }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+function rlvUndo(){
+  if(!_rlvSel || !canReclamLiv()) return;
+  if(!confirm('Retirer « Réclamation faite » ? Le colis redevient à réclamer (si le délai court encore).')) return;
+  var u = {}; u['colis/'+_rlvSel.kid+'/reclam'] = null;
+  fbu('commandes/'+_rlvSel.cid, u).then(function(){ cm('m-rlv'); toast('Réclamation retirée'); try{ livAlertsUpdate(); rlvUpdateDot(); }catch(e){} }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+// ── Admin › Réglages › Expédition › Retards de livraison ──
+function rlvAdminRender(){
+  var el = document.getElementById('admin-rlv-body'); if(!el) return;
+  if(el.contains(document.activeElement) && document.activeElement && /^(INPUT)$/.test(document.activeElement.tagName)) return;
+  var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.82rem;padding:6px 8px;outline:none';
+  el.innerHTML = ['chronopost', 'colissimo'].map(function(key){
+    var r = rlvRule(RLV_LAB[key]);
+    return '<div style="border-top:1px solid var(--brd);padding:10px 0">'+
+      '<label style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rlv-on-'+key+'" '+(r.on ? 'checked ' : '')+'style="width:18px;height:18px;accent-color:var(--grn)"> '+RLV_LAB[key]+'</label>'+
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:.78rem;color:var(--mut)">'+
+        '<label>Délai de livraison prévu (jours ouvrés)<br><input type="number" min="0" max="15" id="rlv-delai-'+key+'" value="'+r.delai+'" style="width:90px;'+inp+'"></label>'+
+        '<label>Fenêtre de réclamation (jours après la livraison)<br><input type="number" min="1" max="60" id="rlv-fen-'+key+'" value="'+r.fenetre+'" style="width:90px;'+inp+'"></label>'+
+        '<label style="flex:1;min-width:200px">Lien du formulaire de réclamation (facultatif)<br><input type="url" id="rlv-url-'+key+'" value="'+esc(r.url)+'" placeholder="https://…" style="width:100%;'+inp+'"></label></div></div>';
+  }).join('');
+}
+function rlvAdminSave(){
+  if(!iAm) return;
+  var o = {};
+  ['chronopost', 'colissimo'].forEach(function(key){
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value : ''; };
+    var on = document.getElementById('rlv-on-'+key);
+    var d = parseInt(g('rlv-delai-'+key), 10), f = parseInt(g('rlv-fen-'+key), 10);
+    o[key] = {on:!!(on && on.checked), delai:isNaN(d) ? RLV_DEF[key].delai : Math.max(0, Math.min(15, d)), fenetre:isNaN(f) ? RLV_DEF[key].fenetre : Math.max(1, Math.min(60, f)), url:String(g('rlv-url-'+key)).trim()};
+  });
+  fbs('settings/retardLiv', o).then(function(){ toast('✅ Réglages enregistrés'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 function suiviSeenKey(){ return 'isoprod_suivi_seen_' + (me && me.uid ? me.uid : 'x'); }
 function suiviSeenGet(){ try { var v = localStorage.getItem(suiviSeenKey()); return v==null ? null : JSON.parse(v); } catch(e){ return null; } }
@@ -9432,6 +9746,8 @@ function dotsRender(){
   if(g){
     g.innerHTML = '📈 Tableau de bord' + (_dotConf > 0 ? dotPillHtml('CONF '+_dotConf, 'var(--blu)', '#fff') : '') + (_dotSav > 0 ? dotPillHtml('SAV '+_dotSav, 'var(--red)', '#fff') : '') + (_dotLiv > 0 ? dotPillHtml('LIV '+_dotLiv, 'var(--red)', '#fff') : '');
   }
+  var tl = document.getElementById('dash-tab-retard');
+  if(tl) tl.innerHTML = '⏱ Retard livraison' + (_dotRlv > 0 ? dotPillHtml(_dotRlv, 'var(--red)', '#fff') : '');
   var ts = document.getElementById('dash-tab-sav');
   if(ts) ts.innerHTML = '🛠 SAV' + (_dotSav > 0 ? dotPillHtml(_dotSav, 'var(--red)', '#fff') : '');
   var tr = document.getElementById('dash-tab-recherche');
@@ -10535,7 +10851,9 @@ function simpApply(opt){
     if(r.state === 'dup' || r.state === 'aside' || r.stored && !(r.on && r.orderId)) return;
     var key = String(r.num).replace(/\s+/g, '').toUpperCase();
     if(r.on && r.orderId && byId[r.orderId] && !r.hp){
-      (perOrder[r.orderId] = perOrder[r.orderId] || {})['colis/'+gid()] = simpColisEntry(r.transp, r.num, r.bl, byId[r.orderId], now, 'import', r.shipAt, SIMP.hist); nCol++;
+      var ent = simpColisEntry(r.transp, r.num, r.bl, byId[r.orderId], now, 'import', r.shipAt, SIMP.hist);
+      var svc0 = r.svc || ((r.bl && SIMP.ebp[r.bl]) ? SIMP.ebp[r.bl].mode : ''); if(svc0 && simpIsCarrierMode(svc0)) ent.svc = String(svc0).trim();   // type d'envoi d'EBP (ex. « Chronopost 13 »)
+      (perOrder[r.orderId] = perOrder[r.orderId] || {})['colis/'+gid()] = ent; nCol++;
       if(byNum[key]) clear.push(byNum[key].id);   // il était mis de côté : il est maintenant rattaché
     } else if(auto && (r.state === 'noebp' || r.state === 'needebp')){
       return;   // import auto : EBP pas encore à jour pour ce BL — on ne met rien de côté, le prochain passage réessaiera
@@ -10543,6 +10861,7 @@ function simpApply(opt){
       var o = {transp:r.transp, num:r.num, bl:r.bl||'', ref:r.ref||'', client:r.client||'', at:now, byName:me_name};
       if(r.shipAt) o.shipAt = r.shipAt;
       if(r.dest) o.dest = r.dest;
+      var svc1 = (r.bl && SIMP.ebp[r.bl]) ? SIMP.ebp[r.bl].mode : ''; if(svc1 && simpIsCarrierMode(svc1)) o.svc = String(svc1).trim();
       if(r.hp){ o.hp = true; o.hpAt = now; o.hpBy = me_name; nHp++; }
       side.push(o);
     }
@@ -10822,7 +11141,7 @@ function simpOrphDo(id, orderId, ask){
   if(!o || !c) return Promise.resolve(false);
   if(ask && !confirm('Rattacher '+(o.transp||'')+' '+(o.num||'')+(o.bl ? ' (BL '+o.bl+')' : '')+(o.client ? ' — client EBP : '+o.client : '')+'\nà la commande : '+simpOrderLabel(c)+' ?')) return Promise.resolve(false);
   var key = String(o.num||'').replace(/\s+/g, '').toUpperCase(), nums = simpAllNums(), now = Date.now(), upd = {};
-  if(!nums[key]) upd['colis/'+gid()] = simpColisEntry(o.transp, o.num, o.bl, c, now, 'rattache', o.shipAt);
+  if(!nums[key]){ var ent2 = simpColisEntry(o.transp, o.num, o.bl, c, now, 'rattache', o.shipAt); if(o.svc) ent2.svc = o.svc; upd['colis/'+gid()] = ent2; }
   if(o.bl && !(c.bls && c.bls[o.bl])) upd['bls/'+o.bl] = {at:now, src:'manuel'};
   var p = Object.keys(upd).length ? fbu('commandes/'+orderId, upd) : Promise.resolve();
   return p.then(function(){ return fbd('suiviOrphelins/'+id); }).then(function(){ return true; });
@@ -10858,6 +11177,7 @@ var PERMS_LIST = [
   {key:'savAlert',   label:'🔔 Reçoit les alertes SAV (bandeau + pastille quand un SAV est déclaré) — admin les reçoit toujours'},
   {key:'emportAlert', label:'🚶 Reçoit les alertes « Disponible à l\'emport » (bandeau + notification quand une commande est déposée à l\'accueil) — admin et direction les reçoivent toujours'},
   {key:'suiviSaisie', label:'📮 Peut saisir les suivis d\'expédition (colis, n° de suivi) — admin et direction l\'ont toujours'},
+  {key:'reclamLiv', label:'📨 Peut gérer les réclamations de retard de livraison (« Réclamation faite », frais d\'envoi) — admin et direction l\'ont toujours'},
   {key:'livAlert',  label:'⏱ Reçoit les alertes de livraison (bandeau « Colis en retard » / « Problème de livraison » + pastille LIV) — admin et direction les reçoivent toujours'},
   {key:'suiviConf',  label:'✅ Peut confirmer les expéditions (bouton « Confirmé (mail envoyé) ») — admin et direction l\'ont toujours'},
   {key:'suiviConfAlert',  label:'🟠 Reçoit l\'alerte « à confirmer » (bandeau + pastille CONF) — admin et direction la reçoivent toujours'},
@@ -16692,7 +17012,7 @@ var REG_MAP = [
   [/Références de stock/, 'stock', 1], [/Familles de stock/, 'stock', 2], [/Produits & composants/, 'stock', 3], [/Formats par pôle/, 'stock', 4], [/Fournisseurs/, 'stock', 5],
   [/Statuts de commande/, 'prod', 1], [/Sites/, 'prod', 2], [/Listes réglables/, 'prod', 3], [/Gammes de fabrication/, 'prod', 4], [/Étapes supplémentaires/, 'prod', 5],
   [/Machines/, 'maint', 1], [/Prestataires/, 'maint', 2],
-  [/Transporteurs/, 'exp', 1],
+  [/Transporteurs/, 'exp', 1], [/Retards de livraison/, 'exp', 2],
   [/Tableau de bord/, 'dash', 1],
   [/Mon compte administrateur/, 'outils', 1], [/Sauvegarde de la base/, 'outils', 2], [/cohérence des stocks/, 'outils', 3], [/Forcer le statut/, 'outils', 4], [/Lignes oubliées/, 'outils', 5], [/Clôturer une commande/, 'outils', 6], [/Corriger la quantité/, 'outils', 7],
   [/Références ISOCOM des fournitures/, 'outils', 20, 'ponctuel'], [/Dupliquer les références/, 'outils', 21, 'ponctuel'], [/Articles Divers/, 'outils', 22, 'ponctuel'], [/Rattrapage des commandes/, 'outils', 23, 'ponctuel']
@@ -17789,7 +18109,7 @@ function applyTabPermsGroups(){
 // Boutons de sections du Tableau de bord : droits + règle du pôle numérique (pas d'Aujourd'hui/Capacité)
 function dashApplyRights(){
   var numV = (viewPole === 'numerique');
-  ['recherche','synthese','aujourdhui','capacite','sav'].forEach(function(k){
+  ['recherche','synthese','aujourdhui','capacite','sav','retard'].forEach(function(k){
     var tb = document.getElementById('dash-tab-'+k);
     if(!tb) return;
     var hide = !dashSubAllowed(k) || (numV && (k === 'aujourdhui' || k === 'capacite'));
@@ -24699,13 +25019,13 @@ function dashSwitchSection(name){
   // Section interdite par les droits → première section autorisée
   if(!dashSubAllowed(name) || (numV && (name === 'aujourdhui' || name === 'capacite'))){
     var okName = null;
-    ['recherche','synthese','sav','aujourdhui','capacite'].forEach(function(k){
+    ['recherche','synthese','sav','retard','aujourdhui','capacite'].forEach(function(k){
       if(okName) return;
       if(dashSubAllowed(k) && !(numV && (k === 'aujourdhui' || k === 'capacite'))) okName = k;
     });
     name = okName || name;
   }
-  ['synthese','aujourdhui','capacite','recherche','sav'].forEach(function(k){
+  ['synthese','aujourdhui','capacite','recherche','sav','retard'].forEach(function(k){
     var panel = document.getElementById('dash-panel-'+k);
     var btn = document.getElementById('dash-tab-'+k);
     if(panel) panel.style.display = (k===name) ? '' : 'none';
@@ -24713,6 +25033,7 @@ function dashSwitchSection(name){
   });
   document.body.classList.toggle('dash-commandes-wide', name==='recherche');
   if(name==='aujourdhui') dashRefreshDay();
+  if(name==='retard') rlvRender();
   if(name==='sav'){
     var sn = window._savNewSnap = [];
     try { var sv0 = savSeenGet() || []; savOpenItems().forEach(function(i){ if(sv0.indexOf(i.sid) < 0) sn.push(i.sid); }); } catch(e){}
