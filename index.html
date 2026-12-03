@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-0900';
+var APP_VERSION = '2026.12.04-0920';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3055,6 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:129, d:'04/12/2026', tag:'all', t:'Retard livraison : affichage des boutons', x:'L\'onglet Retard livraison utilise maintenant toute la largeur de l\'écran (comme Commandes) : le bouton « Réclamation faite » n\'est plus coupé. Sur un écran étroit, les colis passent en cartes.'},
   {n:128, d:'04/12/2026', tag:'admin', t:'Tableau de bord : onglet Retard livraison', x:'Nouvel onglet après SAV : liste des colis livrés en retard (ou en retard en ce moment) avec n° de suivi, statut, départ, date prévue, livraison, retard et temps restant pour réclamer. Bouton « Réclamation faite » (n° de dossier, résultat, montant remboursé), frais d\'envoi à saisir (facultatif), message de réclamation à copier. Délais prévus et fenêtres de réclamation réglables dans Admin › Réglages › Expédition. Nouvelle case « Peut gérer les réclamations de retard de livraison » dans Droits. Le type d\'envoi d\'EBP (ex. Chronopost 13) est désormais conservé sur les nouveaux colis.'},
   {n:127, d:'03/12/2026', tag:'all', t:'Nouveautés : croix de fermeture, réimpressions plus discrètes', x:'La fenêtre Nouveautés a une croix en haut à droite, toujours visible même en faisant défiler. L\'administrateur ne reçoit plus les notifications de nouvelle demande de réimpression (cela reste réglable pour les autres dans Admin › Droits).'},
   {n:126, d:'03/12/2026', tag:'all', t:'Notification PC « à confirmer » et alertes de réimpression réglables', x:'Les personnes qui reçoivent l\'alerte « à confirmer » ont maintenant aussi une notification sur leur PC (IsoProd doit rester ouvert dans un onglet), une seule fois par colis, plus un rappel unique à 16h30 s\'il reste des commandes à confirmer ; une bannière propose d\'activer les notifications. Dans Admin › Droits › Réimpressions, deux nouvelles cases : « Reçoit les nouvelles demandes de réimpression » (l\'imprimeur) et « Reçoit l\'alerte ma réimpression est prête » (le demandeur). Tant qu\'on n\'y touche pas, le comportement reste celui d\'avant.'},
@@ -9587,9 +9588,9 @@ function rlvRender(){
     h += '<div style="text-align:center;color:var(--mut);padding:24px 8px;font-size:.84rem">'+(_rlvF === 'areclamer' ? '✅ Aucune réclamation à faire pour le moment.' : 'Aucun colis dans cette liste.')+'</div>';
     el.innerHTML = h; return;
   }
-  var narrow = window.innerWidth < 760, cards = '';
+  var narrow = (el.clientWidth || window.innerWidth) < 900, cards = '';
   var th = function(t){ return '<th style="padding:6px 8px;font-weight:600;white-space:nowrap">'+t+'</th>'; };
-  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:980px;border-collapse:collapse;font-size:.8rem"><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
+  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.8rem"><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
     th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Frais d\'envoi')+th('Réclamation')+'</tr></thead><tbody>';
   list.forEach(function(it){
     var url = ''; try{ url = suiviTrackUrl(RLV_LAB[it.tkey], it.num); }catch(e){}
@@ -9598,7 +9599,7 @@ function rlvRender(){
     if(it.state === 'areclamer'){
       var left = it.deadline - now, col = left < 6*36e5 ? 'var(--red)' : (left < 24*36e5 ? 'var(--acc)' : 'var(--grn)');
       rec = '<div style="font-weight:800;color:'+col+'">⏰ reste '+rlvLeftText(left)+'</div><div style="font-size:.68rem;color:var(--mut)">jusqu\'au '+new Date(it.deadline).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})+' '+new Date(it.deadline).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})+'</div>'+
-        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button type="button" onclick="rlvCopyMsg(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">📋 Message</button>'+
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;max-width:230px"><button type="button" onclick="rlvCopyMsg(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">📋 Message</button>'+
         (it.rule.url ? '<a href="'+esc(it.rule.url)+'" target="_blank" rel="noopener" style="'+rlvBtn()+';text-decoration:none;display:inline-block">↗ Formulaire</a>' : '')+
         (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button>' : '')+'</div>';
     } else if(it.state === 'reclamee'){
@@ -9633,18 +9634,19 @@ function rlvRender(){
       '<td style="padding:8px;white-space:nowrap">'+(it.livre ? esc(livFmtDate(it.livre)) : '<span style="color:var(--mut)">pas livré</span>')+'</td>'+
       '<td style="padding:8px;white-space:nowrap;font-weight:800;color:var(--red)">'+(it.retardJ >= 1 ? '+'+it.retardJ+' j' : '<span style="color:var(--acc)">signalé</span>')+'</td>'+
       '<td style="padding:8px;white-space:nowrap">'+(canEdit ? '<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="€" value="'+(it.port == null ? '' : it.port)+'" onchange="rlvSavePort(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',this.value)" style="width:76px;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.78rem;padding:4px 6px;outline:none">' : esc(rlvEur(it.port)) || '—')+'</td>'+
-      '<td style="padding:8px">'+rec+'</td></tr>';
+      '<td style="padding:8px;min-width:190px">'+rec+'</td></tr>';
   });
   h += narrow ? cards : '</tbody></table></div>';
+  _rlvNarrow = narrow;
   el.innerHTML = h;
 }
-var _rlvW = 0;
+var _rlvNarrow = false;
 window.addEventListener('resize', function(){
-  var w = window.innerWidth;
-  if((w < 760) !== (_rlvW < 760) && _rlvW){ var p = document.getElementById('dash-panel-retard'); if(p && p.style.display !== 'none') rlvRender(); }
-  _rlvW = w;
+  var p = document.getElementById('dash-panel-retard');
+  if(!p || p.style.display === 'none') return;
+  var narrowNow = p.clientWidth < 900;
+  if(narrowNow !== _rlvNarrow) rlvRender();
 });
-_rlvW = window.innerWidth;
 function rlvBtn(strong){ return 'padding:4px 9px;border-radius:7px;border:1.5px solid '+(strong ? 'var(--acc)' : 'var(--brd)')+';background:'+(strong ? 'var(--acc)' : 'none')+';color:'+(strong ? '#000' : 'var(--txt)')+';font-size:.72rem;font-weight:700;cursor:pointer;font-family:Open Sans,sans-serif'; }
 function rlvFind(cid, kid){ var c = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[cid]) || null; if(!c) return null; var k = colisList(c).filter(function(x){ return x.id === kid; })[0]; return k ? rlvBuild(c, cid, k, Date.now()) || {c:c, cmdId:cid, k:k, kid:kid, num:k.num, tkey:rlvKey(k.transp), svc:k.svc||'', rule:rlvRule(k.transp)||{}, depart:k.shipAt||k.at||0, prevu:0, livre:0, retardJ:0, port:null, reclam:k.reclam||null, state:'reclamee'} : null; }
 function rlvMessage(it){
@@ -25031,7 +25033,7 @@ function dashSwitchSection(name){
     if(panel) panel.style.display = (k===name) ? '' : 'none';
     if(btn) btn.classList.toggle('active', k===name);
   });
-  document.body.classList.toggle('dash-commandes-wide', name==='recherche');
+  document.body.classList.toggle('dash-commandes-wide', name==='recherche' || name==='retard');
   if(name==='aujourdhui') dashRefreshDay();
   if(name==='retard') rlvRender();
   if(name==='sav'){
