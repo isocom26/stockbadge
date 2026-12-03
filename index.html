@@ -2061,7 +2061,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.03-1500';
+var APP_VERSION = '2026.12.03-1530';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2932,7 +2932,7 @@ function saveQuickProfile(email, displayName){
   if(existing){
     existing.name = displayName || existing.name;
   } else {
-    profiles.push({email: email, name: displayName || email.split('@')[0]});
+    profiles.push({email: email, name: isAdminEmail(email) ? 'ALEX' : (displayName || email.split('@')[0])});
   }
   try { localStorage.setItem(QP_KEY, JSON.stringify(profiles)); } catch(e){}
 }
@@ -2954,6 +2954,7 @@ function renderQuickProfiles(){
   }
   wrap.style.display = 'block';
   el.innerHTML = profiles.map(function(p){
+    if(isAdminEmail(p.email)) p.name = 'ALEX';   // profils déjà mémorisés sur l'appareil
     var initials = (p.name||p.email||'?').slice(0,2).toUpperCase();
     return '<div class="l-profile" onclick="selectQuickProfile(\''+esc(p.email.replace(/'/g,"\\'"))+'\', this)">'+
       '<div class="l-profile-x"><div class="l-profile-av">'+initials+'</div>'+
@@ -3020,6 +3021,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:125, d:'03/12/2026', tag:'all', t:'L\'administrateur s\'appelle ALEX partout', x:'Dans les rapports, les listes de production, les étapes supplémentaires, les statistiques, les exports, Mon compte et les profils de l\'écran de connexion, le compte administrateur apparaît sous le nom ALEX (et non plus « Admin »).'},
   {n:124, d:'03/12/2026', tag:'all', t:'Téléphone : les champs ne dépassent plus des blocs', x:'Sur téléphone, les champs de saisie (quantités reçues, date de départ…) restaient plus larges que leur bloc et sortaient sur le côté. Ils respectent maintenant la largeur de leur bloc.'},
   {n:123, d:'02/12/2026', tag:'all', t:'Colis à rattacher : numéro de la commande dans les listes', x:'Dans les listes de commandes de l\'import des expéditions (colis à rattacher, étiquettes, propositions), le numéro de la commande est ajouté à la suite du nom, par exemple « CDE MAIL BEAUTE ET PARFUMS 20261202 1256 · CB », pour distinguer plusieurs commandes d\'un même client.'},
   {n:122, d:'27/11/2026', tag:'all', t:'Passage en table : exemple dans la question', x:'La question « Besoin d\'un passage en table ? » affiche maintenant un exemple : (ex : Magnétage).'},
@@ -3649,7 +3651,7 @@ function seedDemo() {
     c.items.forEach(function(i){ items[gid()]={name:i.name,qty:i.qty,alert:i.alert,ppc:i.ppc,photo:null}; });
     fbs('categories/'+cid,{name:c.name,desc:c.desc,photo:null,items:items,reserve_items:{}});
   });
-  if (me) fbs('users/'+me.uid,{name:'Admin',email:(me.email||ADMIN),role:'admin'});
+  if (me) fbs('users/'+me.uid,{name:'ALEX',email:(me.email||ADMIN),role:'admin'});
 }
 
 // ── HELPERS ──
@@ -6850,7 +6852,7 @@ function doSearchCommands(q, el){
     });
     var promises = [];
     Object.keys(users).forEach(function(uid){
-      promises.push(fbg('reports/'+uid).then(function(snap){ return {uid:uid,name:users[uid].name||users[uid].email||uid,data:snap.val()||{}}; }));
+      promises.push(fbg('reports/'+uid).then(function(snap){ return {uid:uid,name:userDispName(users[uid], uid),data:snap.val()||{}}; }));
     });
     // Charger reports_admin pour tous les admins
     Object.keys(users).forEach(function(uid){
@@ -9037,7 +9039,7 @@ function createEmp(){
 function openCompteTab(){
   if(!me) return;
   document.getElementById('compte-ico').textContent = (me.displayName || me.email || '?').slice(0,2).toUpperCase();
-  document.getElementById('compte-name').textContent = me.displayName || me.email.split('@')[0];
+  document.getElementById('compte-name').textContent = iAm ? 'ALEX' : (me.displayName || me.email.split('@')[0]);
   document.getElementById('compte-email').textContent = me.email;
   ['compte-pwd-cur','compte-pwd-new','compte-pwd-new2'].forEach(function(id){ document.getElementById(id).value=''; });
   document.getElementById('compte-pwd-err').style.display='none';
@@ -12517,7 +12519,7 @@ function findOriginalProducer(site, cmd, product, cmdId, cb){
     var users = usnap.val()||{};
     var promises = Object.keys(users).map(function(uid){
       return fbg('reports/'+uid).then(function(snap){
-        return {name: users[uid].name||users[uid].email||uid, data: snap.val()||{}};
+        return {name: userDispName(users[uid], uid), data: snap.val()||{}};
       });
     });
     Promise.all(promises).then(function(results){
@@ -12687,7 +12689,7 @@ function openReportTab(){
       html += '<option value="__admin__"'+(rptUid==='__admin__'||!rptUid?' selected':'')+'>👑 Ma propre feuille (admin)</option>';
       prodUsers.forEach(function(uid){
         var u = users[uid];
-        html += '<option value="'+uid+'"'+(uid===rptUid?' selected':'')+'>'+( u.name||u.email)+'</option>';
+        html += '<option value="'+uid+'"'+(uid===rptUid?' selected':'')+'>'+esc(userDispName(u, uid))+'</option>';
       });
       html += '</select>';
       document.getElementById('rpt-emp-select-wrap').innerHTML = html;
@@ -13207,7 +13209,7 @@ function rptMarkLineDone(wk, di, hi, sec, btn, fullLi){
       // Rapports employés
       Object.keys(users).forEach(function(uid){
         promises.push(fbg('reports/'+uid).then(function(snap){
-          return {uid:uid, name:users[uid].name||users[uid].email||uid,
+          return {uid:uid, name:userDispName(users[uid], uid),
                   path:'reports/'+uid, data:snap.val()||{}};
         }));
       });
@@ -13924,7 +13926,7 @@ function mtgFetchRecap(wk, pole){
     });
     var promises = prodUids.map(function(uid){
       return fbg('reports/'+uid+'/'+wk).then(function(snap){
-        return {uid:uid, name: users[uid].name||users[uid].email, data: snap.val()||{}};
+        return {uid:uid, name: userDispName(users[uid], uid), data: snap.val()||{}};
       });
     });
     promises.push(mtgFetchAdminSheet(wk));
@@ -16809,7 +16811,7 @@ function adminSelfSave(){
   if(!iAm || !me) return;
   fbg('users/'+me.uid).then(function(snap){
     var u = snap.val();
-    return u ? fbu('users/'+me.uid, {role:'admin', email:(me.email || u.email || '')}) : fbs('users/'+me.uid, {name:'Admin', email:(me.email || ''), role:'admin'});
+    return u ? fbu('users/'+me.uid, {role:'admin', email:(me.email || u.email || '')}) : fbs('users/'+me.uid, {name:'ALEX', email:(me.email || ''), role:'admin'});
   }).then(function(){ toast('✅ Compte enregistré comme administrateur'); adminSelfRender(); })
     .catch(function(){ toast('Écriture impossible', 1); });
 }
@@ -17024,7 +17026,7 @@ function renderQualite(){
     var promises = [];
     Object.keys(users).forEach(function(uid){
       promises.push(fbg('reports/'+uid).then(function(snap){
-        return {uid:uid, name:users[uid].name||users[uid].email||uid, data:snap.val()||{}};
+        return {uid:uid, name:userDispName(users[uid], uid), data:snap.val()||{}};
       }));
     });
     // Inclure les rapports admin de tous les admins (email = ADMIN ou role='admin')
@@ -19120,7 +19122,7 @@ function esupAddSaisie(cmdId, key, format, slot){
   var o = {format:format, qty:(rules ? 0 : max), status:'ongoing', slot:slot, at:Date.now(), by:getMyName(), byUid:(me?me.uid:null)};
   var _ps = esupParseSlot(slot);
   if(_ps && me && _ps.uid !== me.uid && typeof rptUsers !== 'undefined' && rptUsers && rptUsers[_ps.uid]){
-    o.addedBy = o.by; o.by = rptUsers[_ps.uid].name || (rptUsers[_ps.uid].email||'').split('@')[0] || o.by; o.byUid = _ps.uid;
+    o.addedBy = o.by; o.by = (rptUsers[_ps.uid].name || rptUsers[_ps.uid].email) ? userDispName(rptUsers[_ps.uid], _ps.uid) : o.by; o.byUid = _ps.uid;
   }
   return fbs(esupPath(cmdId,key)+'/saisies/'+sid, o).then(function(){
     updateCmdStatusInProgress(cmdId);
@@ -19232,11 +19234,12 @@ function esupOwnerName(sa){
   var ps = esupParseSlot(sa && sa.slot);
   if(ps){
     try{
-      if(typeof rptUsers !== 'undefined' && rptUsers && rptUsers[ps.uid]) return rptUsers[ps.uid].name || (rptUsers[ps.uid].email||'').split('@')[0] || (sa.by||'—');
+      if(typeof rptUsers !== 'undefined' && rptUsers && rptUsers[ps.uid]) return (rptUsers[ps.uid].name || rptUsers[ps.uid].email) ? userDispName(rptUsers[ps.uid], ps.uid) : (sa.by||'—');
       if(me && ps.uid === me.uid && ps.base === 'reports') return getMyName();
     }catch(e){}
   }
-  return (sa && sa.by) || '—';
+  var by = (sa && sa.by) || '—';
+  return String(by).trim().toLowerCase() === 'admin' ? 'ALEX' : by;   // anciennes saisies enregistrées au nom « Admin »
 }
 // Date du jour du rapport où la saisie a été posée (et non la date de création de la saisie).
 function esupSlotDate(sa){
@@ -21857,7 +21860,7 @@ function loadStats(){
 
                 // Par producteur (classement - exclut admin)
                 if(isProducer){
-                  if(!prodByUser[r.uid]) prodByUser[r.uid]={name:u.name||u.email,semi:0,auto:0,table:0,total:0,cmds:{}};
+                  if(!prodByUser[r.uid]) prodByUser[r.uid]={name:userDispName(u, r.uid),semi:0,auto:0,table:0,total:0,cmds:{}};
                   prodByUser[r.uid][sec] = (prodByUser[r.uid][sec]||0) + qty;
                   prodByUser[r.uid].total += qty;
                   if(l.cmd) prodByUser[r.uid].cmds[l.cmd] = true;
@@ -21903,7 +21906,7 @@ function loadStats(){
         var isProd = hasProd && u.role !== 'direction' && u.isProducer !== false && u.role !== 'admin' && !isNumPoleUser(u);
         if(!isProd) return;
         if(pf && uid !== pf) return;
-        if(!prodByUser[uid]) prodByUser[uid] = {name:u.name||u.email,semi:0,auto:0,table:0,total:0,cmds:{}};
+        if(!prodByUser[uid]) prodByUser[uid] = {name:userDispName(u, uid),semi:0,auto:0,table:0,total:0,cmds:{}};
         prodByUser[uid].etapes = etapesByUid[uid];
       });
 
@@ -21947,7 +21950,7 @@ function loadStats(){
         prevDiff: prevDiff,
         prodList: prodList,
         dayLines: dayLines,
-        producerFilterName: pf ? (users[pf] ? (users[pf].name||users[pf].email) : null) : null
+        producerFilterName: pf ? (users[pf] ? userDispName(users[pf], pf) : null) : null
       };
       results.forEach(function(r){
         var u = r.user;
@@ -22632,7 +22635,7 @@ function exportStatsCSV(){
               var lines = ((weekData['d'+di]||{})['h'+hi]||{}).lines||[];
               lines.forEach(function(l){
                 if(l.status!=='done' || l.sec==='sub') return;   // Sublimation : hors export badges
-                if(!stats[r.uid]) stats[r.uid]={name:u.name||u.email,semi:0,auto:0,table:0,total:0,cmds:{}};
+                if(!stats[r.uid]) stats[r.uid]={name:userDispName(u, r.uid),semi:0,auto:0,table:0,total:0,cmds:{}};
                 var qty=parseInt(l.qty)||0; var sec=l.sec||'semi';
                 stats[r.uid][sec]=(stats[r.uid][sec]||0)+qty;
                 stats[r.uid].total+=qty;
@@ -23189,11 +23192,11 @@ function admForgottenRefresh(){
   var uNames = {};
   return fbg('users').then(function(us){
     var users = us.val() || {}, ps = [], seen = {};
-    Object.keys(users).forEach(function(u){ uNames[u] = users[u].name || users[u].email || ''; });
+    Object.keys(users).forEach(function(u){ uNames[u] = userDispName(users[u], u) || ''; });
     function add(base, name){ if(seen[base]) return; seen[base] = 1;
       ps.push(fbgRange(base, from, '9999-99-99').then(function(sn){ return {base:base, name:name, data:sn.val()||{}}; })); }
     Object.keys(users).forEach(function(uid){
-      var nm = users[uid].name || users[uid].email || uid;
+      var nm = userDispName(users[uid], uid);
       add('reports/'+uid, nm);
       if(users[uid].role === 'admin' || isAdminEmail(users[uid].email)) add('reports_admin/'+uid, nm);
     });
@@ -23956,7 +23959,7 @@ function dashActiveProducers(users){
     return !!(u.perms && u.perms.production);
   }).map(function(uid){
     var u = users[uid];
-    return {uid:uid, name:u.name||u.email||uid};
+    return {uid:uid, name:userDispName(u, uid)};
   });
 }
 
