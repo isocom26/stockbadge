@@ -504,6 +504,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 #sav-banner.show{display:flex}
 #suivi-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--acc);color:#000;font-family:'Open Sans',sans-serif;font-weight:700;font-size:.82rem;padding:10px 14px;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
 #suivi-banner.show{display:flex}
+#notif-perm-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#1d4ed8;color:#fff;font-family:'Open Sans',sans-serif;font-weight:700;font-size:.8rem;padding:9px 14px;align-items:center;justify-content:space-between;gap:10px}
+#notif-perm-banner.show{display:flex}
+#notif-perm-banner button{background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:800;font-size:.8rem;cursor:pointer}
 #liv-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--red);color:#fff;font-family:'Open Sans',sans-serif;font-weight:700;font-size:.82rem;padding:10px 14px;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
 #liv-banner.show{display:flex}
 #liv-banner button{background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:800;font-size:.82rem;cursor:pointer}
@@ -531,6 +534,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 <div id="sav-banner" onclick="savGoToList()">
   <span id="sav-banner-text"></span>
   <button onclick="event.stopPropagation();savDismissBanner()">✕</button>
+</div>
+
+<div id="notif-perm-banner">
+  <span>🔔 Activer les notifications sur ce PC (alertes à confirmer, réimpressions…) : IsoProd doit rester ouvert dans un onglet</span>
+  <span style="display:flex;gap:6px;flex-shrink:0"><button onclick="notifPermActivate()">Activer</button><button onclick="notifPermDismiss()">✕</button></span>
 </div>
 
 <div id="emport-banner" onclick="emportGoToList()">
@@ -2061,7 +2069,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.03-1530';
+var APP_VERSION = '2026.12.03-1630';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2251,7 +2259,7 @@ document.addEventListener('DOMContentLoaded', function(){
 // chacune un décalage "top" fixe en pixels) sous leur hauteur cumulée, pour
 // ne jamais les cacher — recalculé à chaque affichage/masquage et au
 // redimensionnement (rotation de tablette).
-var TOP_BANNER_ORDER = ['pending-banner', 'sav-banner', 'emport-banner', 'suivi-banner', 'liv-banner', 'update-banner', 'backup-reminder-banner'];
+var TOP_BANNER_ORDER = ['notif-perm-banner', 'pending-banner', 'sav-banner', 'emport-banner', 'suivi-banner', 'liv-banner', 'update-banner', 'backup-reminder-banner'];
 
 function showTopBanner(bannerOrId){
   var banner = typeof bannerOrId === 'string' ? document.getElementById(bannerOrId) : bannerOrId;
@@ -2366,7 +2374,7 @@ if('serviceWorker' in navigator){
 // Affiche une notification système en passant par le Service Worker quand
 // disponible (plus fiable, fonctionne même app en arrière-plan/écran verrouillé),
 // avec repli sur new Notification() si le SW n'est pas encore prêt.
-function showNotif(title, body, tag, navTab, navSubTab){
+function showNotif(title, body, tag, navTab, navSubTab, clickCb){
   if(!('Notification' in window) || Notification.permission !== 'granted') return;
   var options = {
     body: body,
@@ -2374,7 +2382,13 @@ function showNotif(title, body, tag, navTab, navSubTab){
     requireInteraction: true,
     data: { tab: navTab||null, subTab: navSubTab||null }
   };
-  if(swRegistration){
+  if(clickCb){
+    // Clic personnalisé (ex. ouvrir le Tableau de bord sur la bonne liste) : notification directe, la page est ouverte
+    try {
+      var nc = new Notification(title, options);
+      nc.onclick = function(){ try{ window.focus(); }catch(e){} nc.close(); try{ clickCb(); }catch(e){} };
+    } catch(e) { console.log('Notification error:', e); }
+  } else if(swRegistration){
     swRegistration.showNotification(title, options);
   } else if(navigator.serviceWorker && navigator.serviceWorker.controller){
     navigator.serviceWorker.controller.postMessage({type:'SHOW_NOTIFICATION', title:title, options:options});
@@ -3021,6 +3035,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:126, d:'03/12/2026', tag:'all', t:'Notification PC « à confirmer » et alertes de réimpression réglables', x:'Les personnes qui reçoivent l\'alerte « à confirmer » ont maintenant aussi une notification sur leur PC (IsoProd doit rester ouvert dans un onglet), une seule fois par colis, plus un rappel unique à 16h30 s\'il reste des commandes à confirmer ; une bannière propose d\'activer les notifications. Dans Admin › Droits › Réimpressions, deux nouvelles cases : « Reçoit les nouvelles demandes de réimpression » (l\'imprimeur) et « Reçoit l\'alerte ma réimpression est prête » (le demandeur). Tant qu\'on n\'y touche pas, le comportement reste celui d\'avant.'},
   {n:125, d:'03/12/2026', tag:'all', t:'L\'administrateur s\'appelle ALEX partout', x:'Dans les rapports, les listes de production, les étapes supplémentaires, les statistiques, les exports, Mon compte et les profils de l\'écran de connexion, le compte administrateur apparaît sous le nom ALEX (et non plus « Admin »).'},
   {n:124, d:'03/12/2026', tag:'all', t:'Téléphone : les champs ne dépassent plus des blocs', x:'Sur téléphone, les champs de saisie (quantités reçues, date de départ…) restaient plus larges que leur bloc et sortaient sur le côté. Ils respectent maintenant la largeur de leur bloc.'},
   {n:123, d:'02/12/2026', tag:'all', t:'Colis à rattacher : numéro de la commande dans les listes', x:'Dans les listes de commandes de l\'import des expéditions (colis à rattacher, étiquettes, propositions), le numéro de la commande est ajouté à la suite du nom, par exemple « CDE MAIL BEAUTE ET PARFUMS 20261202 1256 · CB », pour distinguer plusieurs commandes d\'un même client.'},
@@ -3434,7 +3449,7 @@ var RIGHTS_TREE = [
   {key:'production', label:'🏭 Production', def:function(){return true;}, subs:[
     {id:'report',     btn:'sub-report',     label:'📋 Ma production',  actions:['production']},
     {id:'depiautage', btn:'sub-depiautage', label:'✂️ Dépiautage',     actions:[]},
-    {id:'reprint',    btn:'sub-reprint',    label:'🖨️ Réimpressions',  actions:['reprint']},
+    {id:'reprint',    btn:'sub-reprint',    label:'🖨️ Réimpressions',  actions:['reprint','rpNewAlert','rpReadyAlert']},
     {id:'qualite',    btn:'sub-qualite',    label:'🔍 Contrôle qualité', actions:[]},
     {id:'search',     btn:'sub-search',     label:'🔍 Recherche',      actions:[]}
   ]},
@@ -3500,19 +3515,19 @@ var RIGHTS_TEMPLATES = {
   operateur: {label:'👷 Opérateur', desc:'Production + Stock (consultation). Remplit Ma production.', role:'employee', isProducer:true,
     tops:['production','stock','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes'],
-    actions:['production']},
+    actions:['production','rpReadyAlert']},
   chef: {label:'🧑‍🔧 Chef d\'équipe', desc:'Production, Stock complet, Tableau de bord, Maintenance.', role:'employee', isProducer:true,
     tops:['production','stock','dashboard','maintenance','meeting','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','inventaire','dash_recherche','dash_synthese','dash_aujourdhui','dash_capacite','dash_sav'],
-    actions:['production','addStock','reprint','orders','maintenance','maintNotif','sav','suiviSaisie']},
+    actions:['production','addStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','maintNotif','sav','suiviSaisie']},
   numerique: {label:'🖨️ Pôle numérique', desc:'Autonome au pôle numérique (machines, réimpressions, commandes).', role:'employee', pole:'numerique', isProducer:true,
     tops:['production','stock','dashboard','maintenance','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','dash_recherche','dash_synthese','dash_sav'],
-    actions:['production','addStock','reprint','orders','maintenance','machCats','sav','suiviSaisie']},
+    actions:['production','addStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','machCats','sav','suiviSaisie']},
   direction: {label:'👔 Direction', desc:'Accès complet sauf Admin et Ma production.', role:'direction', isProducer:false,
     tops:['production','stock','dashboard','maintenance','meeting','planning','stats','espace'],
     subs:['depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','inventaire','journal','dash_recherche','dash_synthese','dash_aujourdhui','dash_capacite','dash_sav'],
-    actions:['addStock','maintenance','machCats','reprint','orders','sav','maintNotif','savAlert','emportAlert','suiviSaisie','suiviConf','suiviConfAlert','livAlert','ecranAtelier','planningEdit']},
+    actions:['addStock','maintenance','machCats','reprint','rpNewAlert','rpReadyAlert','orders','sav','maintNotif','savAlert','emportAlert','suiviSaisie','suiviConf','suiviConfAlert','livAlert','ecranAtelier','planningEdit']},
   lecture: {label:'👁️ Consultation', desc:'Lecture seule : recherche, stock, tableau de bord (Commandes, Synthèse).', role:'employee', isProducer:false,
     tops:['production','stock','dashboard','planning'],
     subs:['search','atelier','reserve','alertes','dash_recherche','dash_synthese'],
@@ -9425,7 +9440,26 @@ function suiviLabel(it){
   var k = it.colis[it.colis.length-1];
   return (it.c.nom || it.c.cmd || '?') + (k ? ' — ' + (k.transp||'') + ' ' + (k.num||'') : '');
 }
+// Bannière « Activer les notifications » : seulement pour les personnes qui reçoivent au moins une alerte système, tant que le navigateur n'a pas répondu
+function notifPermWanted(){
+  return !!(me && ((typeof canSuiviConfAlert === 'function' && canSuiviConfAlert()) || canRpNewAlert() || canEmportAlert() || (typeof livCanSee === 'function' && livCanSee())));
+}
+function notifPermBannerUpdate(){
+  try {
+    var ok = ('Notification' in window) && Notification.permission === 'default' && notifPermWanted() && !localStorage.getItem('isoprod_notif_perm_dismissed');
+    if(ok) showTopBanner('notif-perm-banner'); else hideTopBanner('notif-perm-banner');
+  } catch(e){}
+}
+function notifPermActivate(){
+  if(!('Notification' in window)) return;
+  Notification.requestPermission().then(function(p){
+    notifPermBannerUpdate();
+    if(p === 'granted'){ toast('✅ Notifications activées'); showNotif('🔔 IsoProd', 'Notifications activées sur ce PC', 'activation-confirm'); }
+  });
+}
+function notifPermDismiss(){ try { localStorage.setItem('isoprod_notif_perm_dismissed', '1'); } catch(e){} hideTopBanner('notif-perm-banner'); }
 function suiviAlertsUpdate(){
+  notifPermBannerUpdate();
   if(!me || !canSuiviConfAlert()){ hideTopBanner('suivi-banner'); suiviUpdateDot(0); return; }
   var pend = suiviPendingCmds();
   suiviUpdateDot(pend.length);
@@ -9444,7 +9478,27 @@ function suiviAlertsUpdate(){
   if(!unseen.length){ hideTopBanner('suivi-banner'); return; }
   if(tx) tx.textContent = unseen.length === 1 ? '📮 À confirmer : ' + suiviLabel(unseen[0]) : '📮 ' + unseen.length + ' commandes à confirmer';
   showTopBanner('suivi-banner');
+  suiviNotifyDesktop(unseen, seen);
 }
+// Rappel du soir : si des colis sont encore à confirmer, une seule notification à partir de 16h30 (jusqu'à 20h, du lundi au vendredi), une fois par jour et par appareil
+function suiviReminderCheck(now){
+  try {
+    if(!me || !permsLoaded || !canSuiviConfAlert()) return;
+    var d = now || new Date(), dow = d.getDay();
+    if(dow === 0 || dow === 6) return;
+    var mins = d.getHours()*60 + d.getMinutes();
+    if(mins < 16*60 + 30 || mins >= 20*60) return;
+    var key = 'isoprod_suivi_rappel_' + (me.uid || 'x');
+    var today = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+    if(localStorage.getItem(key) === today) return;
+    var n = suiviPendingCmds().length;
+    if(!n) return;
+    localStorage.setItem(key, today);
+    showNotif('📮 IsoProd : rappel', n + (n > 1 ? ' commandes' : ' commande') + ' à confirmer avant ce soir', 'suivi-rappel', null, null, function(){ suiviGoToList(); });
+  } catch(e){}
+}
+setInterval(function(){ suiviReminderCheck(); }, 60*1000);
+setTimeout(function(){ suiviReminderCheck(); }, 10000);
 function suiviMarkAllSeen(){
   var ids = []; suiviPendingCmds().forEach(function(it){ it.colis.forEach(function(k){ ids.push(k.id); }); });
   suiviSeenSet(ids); hideTopBanner('suivi-banner');
@@ -9712,6 +9766,18 @@ function emportItems(){
   return out.sort(function(a,b){ return b.ed.at - a.ed.at; });
 }
 var _emportNotified = {};
+// Notifications système « à confirmer » : une seule fois par colis et par appareil (mémorisé, sinon chaque rechargement rejouerait les non vues)
+function suiviNotifKey(){ return 'isoprod_suivi_notified_' + (me && me.uid ? me.uid : 'x'); }
+function suiviNotifGet(){ try { var v = localStorage.getItem(suiviNotifKey()); return v ? JSON.parse(v) : []; } catch(e){ return []; } }
+function suiviNotifSet(a){ try { localStorage.setItem(suiviNotifKey(), JSON.stringify(a.slice(-300))); } catch(e){} }
+function suiviNotifyDesktop(unseen, seen){
+  var done = suiviNotifGet(), fresh = [];
+  unseen.forEach(function(it){ it.colis.forEach(function(k){ if(done.indexOf(k.id) < 0 && (!seen || seen.indexOf(k.id) < 0)) fresh.push({it:it, k:k}); }); });
+  if(!fresh.length) return;
+  suiviNotifSet(done.concat(fresh.map(function(f){ return f.k.id; })));
+  var body = fresh.length === 1 ? suiviLabel(fresh[0].it) : fresh.length + ' colis à confirmer';
+  try { showNotif('📮 IsoProd : à confirmer', String(body).replace(/\s+/g, ' ').trim(), 'suivi-conf', null, null, function(){ suiviGoToList(); }); } catch(e){}
+}
 function emportAlertsUpdate(){
   if(!me || !canEmportAlert()){ hideTopBanner('emport-banner'); return; }
   var items = emportItems(), ids = items.map(function(i){ return i.id; });
@@ -10780,6 +10846,8 @@ var PERMS_LIST = [
   {key:'maintenance', label:'🔩 Peut gérer la maintenance'},
   {key:'machCats',    label:'🗂️ Peut gérer les catégories de machines (Maintenance) — admin et direction l\'ont toujours'},
   {key:'reprint',     label:'🖨️ Peut valider les réimpressions'},
+  {key:'rpNewAlert',  label:'🖨️ Reçoit les nouvelles demandes de réimpression (notification + fenêtre) : l\'imprimeur — admin les reçoit toujours'},
+  {key:'rpReadyAlert', label:'📬 Reçoit l\'alerte « ma réimpression est prête » (pour ses propres demandes)'},
   {key:'orders',      label:'🛒 Peut créer des commandes'},
   {key:'production',  label:'📋 Remplit Ma production (rapport hebdomadaire)'},
   {key:'sav',         label:'🛠 Peut déclarer un SAV (Tableau de bord)'},
@@ -10799,9 +10867,16 @@ function rightsPermLabel(key){
   for(var i=0;i<PERMS_LIST.length;i++) if(PERMS_LIST[i].key === key) return PERMS_LIST[i].label;
   return key;
 }
+// Valeur affichée d'une case : si le droit n'a jamais été enregistré, on montre le comportement historique (qui reste appliqué)
+function rightsActionOn(key, perms){
+  if(typeof perms[key] === 'boolean') return perms[key];
+  if(key === 'rpNewAlert') return !!perms.reprint;
+  if(key === 'rpReadyAlert') return true;
+  return !!perms[key];
+}
 function rightsActionRow(key, perms, indent){
   return '<label style="display:flex;align-items:center;gap:10px;padding:6px 0 6px '+indent+'px;cursor:pointer">'+
-    '<input type="checkbox" id="perm-'+key+'" '+(perms[key] ? 'checked' : '')+' style="width:18px;height:18px;accent-color:var(--grn);flex-shrink:0">'+
+    '<input type="checkbox" id="perm-'+key+'" '+(rightsActionOn(key, perms) ? 'checked' : '')+' style="width:18px;height:18px;accent-color:var(--grn);flex-shrink:0">'+
     '<span style="font-size:.82rem">'+rightsPermLabel(key)+'</span></label>';
 }
 function rightsTreeHtml(u, perms){
@@ -11635,7 +11710,7 @@ function startRpListener(){
       var newlyPending = S_rp.filter(function(r){
         return r.status==='pending' && (!prevById[r.id] || prevById[r.id].status!=='pending');
       });
-      if(newlyPending.length > 0 && canReprint()){
+      if(newlyPending.length > 0 && canRpNewAlert()){
         showGmailNotif(newlyPending.length);
       }
       // Notify the requester when their own request newly enters "toproduce"
@@ -12478,7 +12553,7 @@ function bulkTransferToProduce(){
 function notifyRequester(r){
   if(!r) return;
   // System notification (only fires on the requester's own device/session if they have it open & granted)
-  if(me && r.byUid === me.uid){
+  if(me && r.byUid === me.uid && canRpReadyAlert()){
     showNotif('🏭 IsoProd — Réimpression prête', 'Votre demande "'+r.product+' — '+r.site+'" est prête à être produite !', 'reprint-toproduce-'+r.id, 'reprint', 'toproduce');
   }
 }
@@ -16522,6 +16597,18 @@ function canAddStock(){
 }
 function canReprint(){
   return (iAm||isDir) || (permsLoaded && me_perms && me_perms.reprint === true);
+}
+// Alertes de réimpression : droits dédiés (Admin › Droits › Réimpressions). Champ absent = comportement historique.
+//  - nouvelles demandes (l'imprimeur) : avant, toute personne pouvant valider les réimpressions
+//  - « ma réimpression est prête » (le demandeur) : avant, tout demandeur pour ses propres demandes
+function canRpNewAlert(){
+  if(iAm) return true;
+  if(permsLoaded && me_perms && typeof me_perms.rpNewAlert === 'boolean') return me_perms.rpNewAlert;
+  return canReprint();
+}
+function canRpReadyAlert(){
+  if(permsLoaded && me_perms && typeof me_perms.rpReadyAlert === 'boolean') return me_perms.rpReadyAlert;
+  return true;
 }
 function canDeclareSav(){
   return (iAm||isDir) || (permsLoaded && me_perms && me_perms.sav === true);
