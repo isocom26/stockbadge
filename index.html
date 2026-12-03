@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-0920';
+var APP_VERSION = '2026.12.04-0930';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3055,6 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:130, d:'04/12/2026', tag:'all', t:'Retard livraison : champ frais d\'envoi retiré', x:'La saisie des frais d\'envoi est retirée de l\'onglet Retard livraison (tableau, cartes et fenêtre de réclamation). Elle pourra revenir plus tard.'},
   {n:129, d:'04/12/2026', tag:'all', t:'Retard livraison : affichage des boutons', x:'L\'onglet Retard livraison utilise maintenant toute la largeur de l\'écran (comme Commandes) : le bouton « Réclamation faite » n\'est plus coupé. Sur un écran étroit, les colis passent en cartes.'},
   {n:128, d:'04/12/2026', tag:'admin', t:'Tableau de bord : onglet Retard livraison', x:'Nouvel onglet après SAV : liste des colis livrés en retard (ou en retard en ce moment) avec n° de suivi, statut, départ, date prévue, livraison, retard et temps restant pour réclamer. Bouton « Réclamation faite » (n° de dossier, résultat, montant remboursé), frais d\'envoi à saisir (facultatif), message de réclamation à copier. Délais prévus et fenêtres de réclamation réglables dans Admin › Réglages › Expédition. Nouvelle case « Peut gérer les réclamations de retard de livraison » dans Droits. Le type d\'envoi d\'EBP (ex. Chronopost 13) est désormais conservé sur les nouveaux colis.'},
   {n:127, d:'03/12/2026', tag:'all', t:'Nouveautés : croix de fermeture, réimpressions plus discrètes', x:'La fenêtre Nouveautés a une croix en haut à droite, toujours visible même en faisant défiler. L\'administrateur ne reçoit plus les notifications de nouvelle demande de réimpression (cela reste réglable pour les autres dans Admin › Droits).'},
@@ -9454,7 +9455,7 @@ function livGoToList(){
 }
 // ══ Retards de livraison (Tableau de bord › Retard livraison) ══
 // Réglages : settings/retardLiv/{chronopost|colissimo} = {on, delai (jours ouvrés), fenetre (jours pour réclamer), url (formulaire de réclamation)}
-// Données par colis (champs additifs) : colis/{id}/port (frais d'envoi, €) et colis/{id}/reclam = {at, byName, byUid, ref, st, montant, note}
+// Données par colis (champs additifs) : colis/{id}/reclam = {at, byName, byUid, ref, st, montant, note}
 var RLV_DEF = {chronopost:{on:true, delai:1, fenetre:3}, colissimo:{on:true, delai:2, fenetre:3}};
 var RLV_LAB = {chronopost:'Chronopost', colissimo:'Colissimo'};
 var S_rlv = null;
@@ -9518,9 +9519,8 @@ function rlvBuild(c, cid, k, now){
   if(livre ? (now - livre > RLV_HORIZON) : (now - depart > RLV_HORIZON)) return null;
   var reclam = k.reclam || null, deadline = livre ? livre + rule.fenetre*864e5 : 0, state;
   if(reclam) state = 'reclamee'; else if(!livre) state = 'enretard'; else if(now < deadline) state = 'areclamer'; else state = 'expiree';
-  var port = parseFloat(String(k.port == null ? '' : k.port).replace(',', '.'));
   return {cmdId:cid, c:c, k:k, kid:k.id, num:String(k.num).trim(), transp:k.transp, tkey:rule.key, svc:k.svc || '', rule:rule,
-    depart:depart, prevu:prevuD.getTime(), livre:livre, retardJ:retardJ, flag:flag, deadline:deadline, state:state, port:isNaN(port) ? null : port, reclam:reclam};
+    depart:depart, prevu:prevuD.getTime(), livre:livre, retardJ:retardJ, flag:flag, deadline:deadline, state:state, reclam:reclam};
 }
 function rlvItems(now){
   now = now || Date.now();
@@ -9572,8 +9572,7 @@ function rlvRender(){
   var base = _rlvT ? all.filter(function(it){ return it.tkey === _rlvT; }) : all;
   var cnt = {areclamer:0, enretard:0, reclamee:0, expiree:0}; base.forEach(function(it){ cnt[it.state]++; });
   var list = _rlvF === 'all' ? base : base.filter(function(it){ return it.state === _rlvF; });
-  var aRec = base.filter(function(it){ return it.state === 'areclamer'; }), portARec = 0;
-  aRec.forEach(function(it){ if(it.port) portARec += it.port; });
+  var aRec = base.filter(function(it){ return it.state === 'areclamer'; });
   var got = 0, nbOk = 0, nbRec = 0;
   base.forEach(function(it){ if(it.reclam){ nbRec++; if(it.reclam.st === 'acceptee'){ nbOk++; got += parseFloat(String(it.reclam.montant||0).replace(',', '.')) || 0; } } });
   var chip = function(k, label){ var on = _rlvF === k; return '<button type="button" onclick="rlvSetF(\''+k+'\')" style="font-size:.76rem;font-weight:700;padding:6px 11px;border-radius:99px;border:1.5px solid '+(on ? 'var(--acc)' : 'var(--brd)')+';background:'+(on ? 'var(--acc)' : 'var(--sur)')+';color:'+(on ? '#000' : 'var(--txt)')+';cursor:pointer;font-family:Open Sans,sans-serif;white-space:nowrap">'+label+'</button>'; };
@@ -9582,7 +9581,7 @@ function rlvRender(){
     chip('areclamer', '⏰ À réclamer ('+cnt.areclamer+')')+chip('enretard', '🚚 En retard ('+cnt.enretard+')')+chip('reclamee', '📨 Réclamées ('+cnt.reclamee+')')+chip('expiree', '⛔ Expirées ('+cnt.expiree+')')+chip('all', 'Tout ('+base.length+')')+'</div>';
   h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><select onchange="rlvSetT(this.value)" style="background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none">'+
     '<option value=""'+(_rlvT ? '' : ' selected')+'>Tous les transporteurs</option><option value="chronopost"'+(_rlvT === 'chronopost' ? ' selected' : '')+'>Chronopost</option><option value="colissimo"'+(_rlvT === 'colissimo' ? ' selected' : '')+'>Colissimo</option></select>'+
-    '<span style="font-size:.76rem;color:var(--mut)">À réclamer : <strong style="color:var(--txt)">'+aRec.length+'</strong>'+(portARec ? ' · frais d\'envoi saisis : <strong style="color:var(--txt)">'+rlvEur(portARec)+'</strong>' : '')+
+    '<span style="font-size:.76rem;color:var(--mut)">À réclamer : <strong style="color:var(--txt)">'+aRec.length+'</strong>'+
     ' · Réclamations faites : <strong style="color:var(--txt)">'+nbRec+'</strong> · acceptées : <strong style="color:var(--grn)">'+nbOk+'</strong>'+(got ? ' · récupéré : <strong style="color:var(--grn)">'+rlvEur(got)+'</strong>' : '')+'</span></div>';
   if(!list.length){
     h += '<div style="text-align:center;color:var(--mut);padding:24px 8px;font-size:.84rem">'+(_rlvF === 'areclamer' ? '✅ Aucune réclamation à faire pour le moment.' : 'Aucun colis dans cette liste.')+'</div>';
@@ -9591,7 +9590,7 @@ function rlvRender(){
   var narrow = (el.clientWidth || window.innerWidth) < 900, cards = '';
   var th = function(t){ return '<th style="padding:6px 8px;font-weight:600;white-space:nowrap">'+t+'</th>'; };
   if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.8rem"><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
-    th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Frais d\'envoi')+th('Réclamation')+'</tr></thead><tbody>';
+    th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Réclamation')+'</tr></thead><tbody>';
   list.forEach(function(it){
     var url = ''; try{ url = suiviTrackUrl(RLV_LAB[it.tkey], it.num); }catch(e){}
     var key = livKeyOfColis(it.k);
@@ -9612,7 +9611,6 @@ function rlvRender(){
       rec = '<div style="color:var(--red);font-weight:700;font-size:.78rem">⛔ délai dépassé</div><div style="font-size:.68rem;color:var(--mut)">depuis le '+esc(rlvDay(it.deadline))+'</div>';
     }
     if(narrow){
-      var pin = canEdit ? '<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="€" value="'+(it.port == null ? '' : it.port)+'" onchange="rlvSavePort(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',this.value)" style="width:80px;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.82rem;padding:5px 7px;outline:none">' : '<strong>'+(esc(rlvEur(it.port)) || '—')+'</strong>';
       var kv = function(l, v){ return '<div><div style="font-size:.62rem;color:var(--mut);text-transform:uppercase">'+l+'</div><div style="font-size:.82rem;font-weight:600">'+v+'</div></div>'; };
       cards += '<div style="border:1.5px solid var(--brd);border-radius:12px;padding:11px;margin-bottom:10px;background:var(--card)">'+
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:800">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.7rem;color:var(--mut)">'+esc(it.c.site || '')+(it.c.cmd ? ' · '+esc(it.c.cmd) : '')+'</div></div>'+
@@ -9620,7 +9618,6 @@ function rlvRender(){
         '<div style="font-size:.76rem;margin:6px 0">'+esc(RLV_LAB[it.tkey])+(it.svc ? ' · '+esc(it.svc) : '')+' · '+(url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--acc)">'+esc(it.num)+'</a>' : esc(it.num))+'</div>'+
         '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">'+kv('Départ', esc(rlvDay(it.depart)))+kv('Prévue', esc(rlvDay(it.prevu)))+kv('Livré', it.livre ? esc(rlvDay(it.livre)) : '<span style="color:var(--mut)">non</span>')+
           kv('Retard', it.retardJ >= 1 ? '<span style="color:var(--red)">+'+it.retardJ+' j</span>' : '<span style="color:var(--acc)">signalé</span>')+'</div>'+
-        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:.76rem;color:var(--mut)">Frais d\'envoi '+pin+'</div>'+
         '<div style="border-top:1px solid var(--brd);padding-top:8px">'+rec+'</div></div>';
       return;
     }
@@ -9633,7 +9630,6 @@ function rlvRender(){
       '<td style="padding:8px;white-space:nowrap">'+esc(rlvDay(it.prevu))+'</td>'+
       '<td style="padding:8px;white-space:nowrap">'+(it.livre ? esc(livFmtDate(it.livre)) : '<span style="color:var(--mut)">pas livré</span>')+'</td>'+
       '<td style="padding:8px;white-space:nowrap;font-weight:800;color:var(--red)">'+(it.retardJ >= 1 ? '+'+it.retardJ+' j' : '<span style="color:var(--acc)">signalé</span>')+'</td>'+
-      '<td style="padding:8px;white-space:nowrap">'+(canEdit ? '<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="€" value="'+(it.port == null ? '' : it.port)+'" onchange="rlvSavePort(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',this.value)" style="width:76px;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.78rem;padding:4px 6px;outline:none">' : esc(rlvEur(it.port)) || '—')+'</td>'+
       '<td style="padding:8px;min-width:190px">'+rec+'</td></tr>';
   });
   h += narrow ? cards : '</tbody></table></div>';
@@ -9648,14 +9644,14 @@ window.addEventListener('resize', function(){
   if(narrowNow !== _rlvNarrow) rlvRender();
 });
 function rlvBtn(strong){ return 'padding:4px 9px;border-radius:7px;border:1.5px solid '+(strong ? 'var(--acc)' : 'var(--brd)')+';background:'+(strong ? 'var(--acc)' : 'none')+';color:'+(strong ? '#000' : 'var(--txt)')+';font-size:.72rem;font-weight:700;cursor:pointer;font-family:Open Sans,sans-serif'; }
-function rlvFind(cid, kid){ var c = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[cid]) || null; if(!c) return null; var k = colisList(c).filter(function(x){ return x.id === kid; })[0]; return k ? rlvBuild(c, cid, k, Date.now()) || {c:c, cmdId:cid, k:k, kid:kid, num:k.num, tkey:rlvKey(k.transp), svc:k.svc||'', rule:rlvRule(k.transp)||{}, depart:k.shipAt||k.at||0, prevu:0, livre:0, retardJ:0, port:null, reclam:k.reclam||null, state:'reclamee'} : null; }
+function rlvFind(cid, kid){ var c = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[cid]) || null; if(!c) return null; var k = colisList(c).filter(function(x){ return x.id === kid; })[0]; return k ? rlvBuild(c, cid, k, Date.now()) || {c:c, cmdId:cid, k:k, kid:kid, num:k.num, tkey:rlvKey(k.transp), svc:k.svc||'', rule:rlvRule(k.transp)||{}, depart:k.shipAt||k.at||0, prevu:0, livre:0, retardJ:0, reclam:k.reclam||null, state:'reclamee'} : null; }
 function rlvMessage(it){
   var ev = (it.k.liv && Array.isArray(it.k.liv.ev) ? it.k.liv.ev : []).slice().reverse().map(function(e){ return '- '+livFmtDate(e.d)+' : '+(e.l || e.c || '')+(e.o ? ' ('+e.o+')' : ''); }).join('\n');
   var d = function(ms){ return ms ? new Date(ms).toLocaleDateString('fr-FR') : ''; };
   return 'Objet : Réclamation pour retard de livraison, colis n° '+it.num+'\n\nBonjour,\n\n'+
     'Nous vous adressons une réclamation pour retard de livraison concernant le colis n° '+it.num+' ('+(RLV_LAB[it.tkey] || '')+(it.svc ? ', '+it.svc : '')+').\n\n'+
     '- Expédié le : '+d(it.depart)+'\n- Livraison attendue le : '+d(it.prevu)+'\n- '+(it.livre ? 'Livré le : '+new Date(it.livre).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Pas encore livré')+
-    '\n- Retard : '+it.retardJ+' jour(s) ouvré(s)\n'+(it.port ? '- Frais d\'envoi : '+rlvEur(it.port)+'\n' : '')+
+    '\n- Retard : '+it.retardJ+' jour(s) ouvré(s)\n'+
     (ev ? '\nHistorique de suivi :\n'+ev+'\n' : '')+'\nNous demandons le remboursement des frais de transport au titre de ce retard.\n\nCordialement,\nISOCOM';
 }
 function rlvCopyText(t){
@@ -9663,13 +9659,6 @@ function rlvCopyText(t){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast('📋 Message copié'); }).catch(fallback); else fallback();
 }
 function rlvCopyMsg(cid, kid){ var it = rlvFind(cid, kid); if(it) rlvCopyText(rlvMessage(it)); }
-function rlvSavePort(cid, kid, v){
-  if(!canReclamLiv()) return;
-  var n = String(v).trim() === '' ? null : parseFloat(String(v).replace(',', '.'));
-  if(n !== null && (isNaN(n) || n < 0)){ toast('Montant invalide', 1); return; }
-  var u = {}; u['colis/'+kid+'/port'] = n;
-  fbu('commandes/'+cid, u).then(function(){ toast('💶 Frais d\'envoi enregistrés'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
-}
 var _rlvSel = null;
 function rlvOpen(cid, kid){
   if(!canReclamLiv()) return;
@@ -9682,7 +9671,6 @@ function rlvOpen(cid, kid){
     '<div class="ff"><label>Résultat</label><select id="rlv-st" onchange="document.getElementById(\'rlv-mont-wrap\').style.display = this.value === \'acceptee\' ? \'\' : \'none\'" style="'+inp+'">'+
       [['envoyee', '⏳ Envoyée, en attente de réponse'], ['acceptee', '✅ Acceptée (remboursement obtenu)'], ['refusee', '❌ Refusée']].map(function(o){ return '<option value="'+o[0]+'"'+((r.st || 'envoyee') === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
     '<div class="ff" id="rlv-mont-wrap" style="display:'+(r.st === 'acceptee' ? '' : 'none')+'"><label>Montant remboursé (€)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="rlv-mont" value="'+(r.montant == null ? '' : esc(r.montant))+'" style="'+inp+'"></div>'+
-    '<div class="ff"><label>Frais d\'envoi du colis (€, facultatif)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="rlv-port" value="'+(it.port == null ? '' : it.port)+'" style="'+inp+'"></div>'+
     '<div class="ff"><label>Note</label><textarea rows="2" id="rlv-note" style="'+inp+';resize:vertical;font-family:inherit">'+esc(r.note || '')+'</textarea></div>'+
     '<div class="macts"><button class="btn bsec" onclick="cm(\'m-rlv\')">Annuler</button><button class="btn bsuc" onclick="rlvSave()">✅ Enregistrer</button></div>'+
     (it.reclam ? '<button type="button" onclick="rlvUndo()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--mut);font-size:.78rem;cursor:pointer">Retirer « Réclamation faite »</button>' : '');
@@ -9691,7 +9679,7 @@ function rlvOpen(cid, kid){
 function rlvSave(){
   if(!_rlvSel || !canReclamLiv()) return;
   var v = function(id){ var e = document.getElementById(id); return e ? String(e.value).trim() : ''; };
-  var st = v('rlv-st') || 'envoyee', mont = v('rlv-mont'), port = v('rlv-port');
+  var st = v('rlv-st') || 'envoyee', mont = v('rlv-mont');
   var it = rlvFind(_rlvSel.cid, _rlvSel.kid), old = (it && it.reclam) || {};
   var rc = {at:old.at || Date.now(), byName:old.byName || getMyName(), st:st};
   if(me && me.uid) rc.byUid = old.byUid || me.uid;
@@ -9699,7 +9687,6 @@ function rlvSave(){
   if(v('rlv-note')) rc.note = v('rlv-note');
   if(st === 'acceptee' && mont !== ''){ var m = parseFloat(mont.replace(',', '.')); if(isNaN(m) || m < 0){ toast('Montant remboursé invalide', 1); return; } rc.montant = m; }
   var u = {}; u['colis/'+_rlvSel.kid+'/reclam'] = rc;
-  if(port !== ''){ var p = parseFloat(port.replace(',', '.')); if(isNaN(p) || p < 0){ toast('Frais d\'envoi invalides', 1); return; } u['colis/'+_rlvSel.kid+'/port'] = p; }
   fbu('commandes/'+_rlvSel.cid, u).then(function(){ cm('m-rlv'); toast('📨 Réclamation enregistrée'); try{ livAlertsUpdate(); rlvUpdateDot(); }catch(e){} }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 function rlvUndo(){
