@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-0930';
+var APP_VERSION = '2026.12.04-1000';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3055,6 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:131, d:'04/12/2026', tag:'all', t:'Retard livraison : message de réclamation retiré', x:'Le bouton « Message » (texte pré-rempli à copier) est retiré : la réclamation se fait sur la plateforme du transporteur. Le lien « Formulaire » (réglable dans Admin) reste pour y accéder.'},
   {n:130, d:'04/12/2026', tag:'all', t:'Retard livraison : champ frais d\'envoi retiré', x:'La saisie des frais d\'envoi est retirée de l\'onglet Retard livraison (tableau, cartes et fenêtre de réclamation). Elle pourra revenir plus tard.'},
   {n:129, d:'04/12/2026', tag:'all', t:'Retard livraison : affichage des boutons', x:'L\'onglet Retard livraison utilise maintenant toute la largeur de l\'écran (comme Commandes) : le bouton « Réclamation faite » n\'est plus coupé. Sur un écran étroit, les colis passent en cartes.'},
   {n:128, d:'04/12/2026', tag:'admin', t:'Tableau de bord : onglet Retard livraison', x:'Nouvel onglet après SAV : liste des colis livrés en retard (ou en retard en ce moment) avec n° de suivi, statut, départ, date prévue, livraison, retard et temps restant pour réclamer. Bouton « Réclamation faite » (n° de dossier, résultat, montant remboursé), frais d\'envoi à saisir (facultatif), message de réclamation à copier. Délais prévus et fenêtres de réclamation réglables dans Admin › Réglages › Expédition. Nouvelle case « Peut gérer les réclamations de retard de livraison » dans Droits. Le type d\'envoi d\'EBP (ex. Chronopost 13) est désormais conservé sur les nouveaux colis.'},
@@ -9598,7 +9599,7 @@ function rlvRender(){
     if(it.state === 'areclamer'){
       var left = it.deadline - now, col = left < 6*36e5 ? 'var(--red)' : (left < 24*36e5 ? 'var(--acc)' : 'var(--grn)');
       rec = '<div style="font-weight:800;color:'+col+'">⏰ reste '+rlvLeftText(left)+'</div><div style="font-size:.68rem;color:var(--mut)">jusqu\'au '+new Date(it.deadline).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})+' '+new Date(it.deadline).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})+'</div>'+
-        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;max-width:230px"><button type="button" onclick="rlvCopyMsg(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">📋 Message</button>'+
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;max-width:230px">'+
         (it.rule.url ? '<a href="'+esc(it.rule.url)+'" target="_blank" rel="noopener" style="'+rlvBtn()+';text-decoration:none;display:inline-block">↗ Formulaire</a>' : '')+
         (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button>' : '')+'</div>';
     } else if(it.state === 'reclamee'){
@@ -9645,20 +9646,6 @@ window.addEventListener('resize', function(){
 });
 function rlvBtn(strong){ return 'padding:4px 9px;border-radius:7px;border:1.5px solid '+(strong ? 'var(--acc)' : 'var(--brd)')+';background:'+(strong ? 'var(--acc)' : 'none')+';color:'+(strong ? '#000' : 'var(--txt)')+';font-size:.72rem;font-weight:700;cursor:pointer;font-family:Open Sans,sans-serif'; }
 function rlvFind(cid, kid){ var c = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[cid]) || null; if(!c) return null; var k = colisList(c).filter(function(x){ return x.id === kid; })[0]; return k ? rlvBuild(c, cid, k, Date.now()) || {c:c, cmdId:cid, k:k, kid:kid, num:k.num, tkey:rlvKey(k.transp), svc:k.svc||'', rule:rlvRule(k.transp)||{}, depart:k.shipAt||k.at||0, prevu:0, livre:0, retardJ:0, reclam:k.reclam||null, state:'reclamee'} : null; }
-function rlvMessage(it){
-  var ev = (it.k.liv && Array.isArray(it.k.liv.ev) ? it.k.liv.ev : []).slice().reverse().map(function(e){ return '- '+livFmtDate(e.d)+' : '+(e.l || e.c || '')+(e.o ? ' ('+e.o+')' : ''); }).join('\n');
-  var d = function(ms){ return ms ? new Date(ms).toLocaleDateString('fr-FR') : ''; };
-  return 'Objet : Réclamation pour retard de livraison, colis n° '+it.num+'\n\nBonjour,\n\n'+
-    'Nous vous adressons une réclamation pour retard de livraison concernant le colis n° '+it.num+' ('+(RLV_LAB[it.tkey] || '')+(it.svc ? ', '+it.svc : '')+').\n\n'+
-    '- Expédié le : '+d(it.depart)+'\n- Livraison attendue le : '+d(it.prevu)+'\n- '+(it.livre ? 'Livré le : '+new Date(it.livre).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Pas encore livré')+
-    '\n- Retard : '+it.retardJ+' jour(s) ouvré(s)\n'+
-    (ev ? '\nHistorique de suivi :\n'+ev+'\n' : '')+'\nNous demandons le remboursement des frais de transport au titre de ce retard.\n\nCordialement,\nISOCOM';
-}
-function rlvCopyText(t){
-  function fallback(){ var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('📋 Message copié'); }catch(e){ toast('Copie impossible', 1); } ta.remove(); }
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast('📋 Message copié'); }).catch(fallback); else fallback();
-}
-function rlvCopyMsg(cid, kid){ var it = rlvFind(cid, kid); if(it) rlvCopyText(rlvMessage(it)); }
 var _rlvSel = null;
 function rlvOpen(cid, kid){
   if(!canReclamLiv()) return;
