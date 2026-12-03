@@ -637,8 +637,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 </div>
 <!-- BARRE 2 : Sous-onglets du groupe actif -->
 <div class="tab-sub-bar" id="sub-bar-stock" style="display:none">
-  <a href="#/atelier" data-route="atelier" class="tab-sub-btn active" id="sub-atelier" onclick="if(tabLinkNew(event))return true;switchSubTab('atelier',this);return false">🏭 Atelier</a>
-  <a href="#/reserve" data-route="reserve" class="tab-sub-btn" id="sub-reserve" onclick="if(tabLinkNew(event))return true;switchSubTab('reserve',this);return false">🏢 Réserve</a>
+  <a href="#/atelier" data-route="atelier" class="tab-sub-btn active" id="sub-atelier" onclick="if(tabLinkNew(event))return true;switchSubTab('atelier',this);return false">🏭 BAT 1</a>
+  <a href="#/reserve" data-route="reserve" class="tab-sub-btn" id="sub-reserve" onclick="if(tabLinkNew(event))return true;switchSubTab('reserve',this);return false">🏢 BAT 2</a>
   <a href="#/alertes" data-route="alertes" class="tab-sub-btn" id="sub-alertes" onclick="if(tabLinkNew(event))return true;switchSubTab('alertes',this);return false">⚠️ Alertes<span id="alertes-badge-sub" class="tab-badge" style="display:none">0</span></a>
   <a href="#/commandes" data-route="commandes" class="tab-sub-btn ao" id="sub-commandes" style="display:none" onclick="if(tabLinkNew(event))return true;switchSubTab('commandes',this);return false">🛒 Approvisionnement</a>
   <a href="#/inventaire" data-route="inventaire" class="tab-sub-btn ao" id="sub-inventaire" style="display:none" onclick="if(tabLinkNew(event))return true;switchSubTab('inventaire',this);return false">📋 Inventaire<span id="inv-badge-sub" class="tab-badge" style="display:none">0</span></a>
@@ -1296,11 +1296,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 
   <!-- Dupliquer la structure Atelier -> Réserve -->
   <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
-    <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">📋 Dupliquer les références Atelier → Réserve</div>
-    <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Recrée dans la Réserve les mêmes catégories et composants que l'Atelier (nom, pièces/carton, seuil d'alerte), avec des quantités à 0 — à remplir ensuite manuellement. <strong style="color:var(--red)">Remplace entièrement le contenu actuel de la Réserve.</strong></div>
+    <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">📋 Dupliquer les références BAT 1 → BAT 2</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Recrée dans BAT 2 les mêmes catégories et composants que BAT 1 (nom, pièces/carton, seuil d'alerte), avec des quantités à 0 — à remplir ensuite manuellement. <strong style="color:var(--red)">Remplace entièrement le contenu actuel de BAT 2.</strong></div>
     <button onclick="askDuplicateAtelierToReserve()" style="width:100%;padding:9px;border-radius:8px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem;cursor:pointer">📋 Dupliquer maintenant</button>
-    <div style="font-size:.75rem;color:var(--mut);margin-top:12px;margin-bottom:8px">Ou, si la Réserve est déjà remplie et que seul l'<strong>ordre</strong> d'affichage est à corriger (sans toucher aux quantités) :</div>
-    <button onclick="askReorderReserve()" style="width:100%;padding:9px;border-radius:8px;border:1.5px solid var(--acc);background:none;color:var(--acc);font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem;cursor:pointer">🔀 Réordonner la Réserve selon l'Atelier</button>
+    <div style="font-size:.75rem;color:var(--mut);margin-top:12px;margin-bottom:8px">Ou, si BAT 2 est déjà rempli et que seul l'<strong>ordre</strong> d'affichage est à corriger (sans toucher aux quantités) :</div>
+    <button onclick="askReorderReserve()" style="width:100%;padding:9px;border-radius:8px;border:1.5px solid var(--acc);background:none;color:var(--acc);font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem;cursor:pointer">🔀 Réordonner BAT 2 selon BAT 1</button>
   </div>
 
 </div>
@@ -1383,7 +1383,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
   <!-- Articles Divers -->
   <div class="inv-card" style="margin-bottom:12px">
     <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">📦 Articles Divers</div>
-    <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Crée dans Stock › Divers (Atelier et Réserve, comptés à la pièce) un article par code rangé dans « Présentoirs » plus haut. Les articles déjà créés ne sont jamais modifiés ni dupliqués.</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Crée dans Stock › Divers (BAT 1 et BAT 2, comptés à la pièce) un article par code rangé dans « Présentoirs » plus haut. Les articles déjà créés ne sont jamais modifiés ni dupliqués.</div>
     <button class="btn bsec" style="width:100%" onclick="divAsk()">Créer / compléter les articles</button>
   </div>
   <!-- Produits & composants -->
@@ -1781,8 +1781,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     <div class="ff">
       <label>Zone de stockage</label>
       <div class="zbanner" style="margin-top:6px">
-        <button id="zba" class="zbtn za" onclick="selZone('atelier')">🏭 Atelier</button>
-        <button id="zbr" class="zbtn" onclick="selZone('reserve')">🏢 Réserve</button>
+        <button id="zba" class="zbtn za" onclick="selZone('atelier')">🏭 BAT 1</button>
+        <button id="zbr" class="zbtn" onclick="selZone('reserve')">🏢 BAT 2</button>
       </div>
     </div>
     <div class="ff"><label>Quantités reçues (ajustez si besoin)</label><div id="rec-form"></div></div>
@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1130';
+var APP_VERSION = '2026.12.04-1200';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3055,6 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:135, d:'04/12/2026', tag:'all', t:'Stock : Atelier devient BAT 1, Réserve devient BAT 2', x:'Dans Stock, les deux zones s\'appellent maintenant BAT 1 (ex-Atelier) et BAT 2 (ex-Réserve), pour mieux les différencier : onglets, transferts, alertes, exports, journal et réglages. Les données ne changent pas.'},
   {n:134, d:'04/12/2026', tag:'all', t:'Onglet « STATS »', x:'L\'onglet Statistiques de la barre du haut s\'appelle maintenant STATS pour gagner de la place.'},
   {n:133, d:'04/12/2026', tag:'all', t:'Retard livraison : mise en page équilibrée', x:'Les colonnes se répartissent sur toute la largeur et la colonne Réclamation met le décompte et les boutons côte à côte : plus de grand vide à droite sur un grand écran.'},
   {n:132, d:'04/12/2026', tag:'all', t:'Retard livraison : pastille uniquement sur son onglet, copie du n° de suivi', x:'La pastille « LIV » n\'apparaît plus sur Tableau de bord ni sur Commandes : seul l\'onglet Retard livraison affiche le nombre de colis à réclamer. Nouveau bouton « N° de suivi » pour copier le numéro avant d\'aller sur la plateforme du transporteur.'},
@@ -3490,8 +3491,8 @@ var RIGHTS_TREE = [
     {id:'dash_retard',     btn:'dash-tab-retard',     label:'⏱ Retard livraison', def:function(P,d){return d;}, actions:['reclamLiv']}
   ]},
   {key:'stock', label:'📦 Stock', def:function(){return true;}, subs:[
-    {id:'atelier',  btn:'sub-atelier',  label:'🏭 Atelier',  actions:['addStock']},
-    {id:'reserve',  btn:'sub-reserve',  label:'🏢 Réserve',  actions:[]},
+    {id:'atelier',  btn:'sub-atelier',  label:'🏭 BAT 1',  actions:['addStock']},
+    {id:'reserve',  btn:'sub-reserve',  label:'🏢 BAT 2',  actions:[]},
     {id:'alertes',  btn:'sub-alertes',  label:'⚠️ Alertes',  actions:[]},
     {id:'commandes', legacy:'commandes', btn:'sub-commandes', label:'🛒 Approvisionnement', def:function(P,d){return d||!!P.orders;}, actions:['orders']},
     {id:'inventaire', legacy:'inventaire', btn:'sub-inventaire', label:'📋 Inventaire', def:function(P,d){return d;}, actions:[]},
@@ -3961,7 +3962,7 @@ function renderZone(zone) {
   var isRes = zone==='reserve';
   var col = isRes?'var(--pur)':'var(--acc)';
   var ico = isRes?'🏢':'🏭';
-  var lbl = isRes?'Réserve':'Atelier';
+  var lbl = isRes?'BAT 2':'BAT 1';
   var fam = zoneFamille[zone] || 'badge_magnet';
   var famLbl = famLabel(fam);
 
@@ -4063,7 +4064,7 @@ function openDet(cid, zone) {
   var cat = gc(cid);
   document.getElementById('view-'+zone).classList.remove('active');
   document.getElementById('view-detail').classList.add('active');
-  document.getElementById('back-btn').textContent = '← '+(zone==='atelier'?'🏭 Atelier':'🏢 Réserve');
+  document.getElementById('back-btn').textContent = '← '+(zone==='atelier'?'🏭 BAT 1':'🏢 BAT 2');
   renderDet(cat); renderDetItems(cat); renderRecipes(cat);
   var numCat = catPole(cat) === 'numerique';
   // Produit numérique : un seul composant (le produit lui-même) — pas d'ajout ni de lien de composant
@@ -4207,7 +4208,7 @@ function renderRecipes(cat) {
 function chg(e,cid,iid,d,dbp){
   if(e){e.preventDefault();e.stopPropagation();}
   var now=Date.now(); if(now-lt<300) return; lt=now;
-  if(dbp==='reserve_items'&&!stockAdmin(gc(cid))){toast('🔒 Stock réserve : admin uniquement',1);return;}
+  if(dbp==='reserve_items'&&!stockAdmin(gc(cid))){toast('🔒 Stock BAT 2 : admin uniquement',1);return;}
   // Show qty selector before removing stock
   if(d<0){
     var cat=gc(cid); if(!cat) return;
@@ -4260,7 +4261,7 @@ function renderHistory(){
       var items = o.items || [];
       var dateCmd  = o.createdAt  ? new Date(o.createdAt).toLocaleDateString('fr-FR')  : '—';
       var dateRec  = o.receivedAt ? new Date(o.receivedAt).toLocaleDateString('fr-FR') : '—';
-      var zone     = o.zone === 'reserve' ? '🏢 Réserve' : '🏭 Atelier';
+      var zone     = o.zone === 'reserve' ? '🏢 BAT 2' : '🏭 BAT 1';
       var irows = items.map(function(it){
         // Les commandes créées avec la saisie en pièces (qtyPieces) n'ont
         // jamais eu de champ it.qty (cartons) — on affichait alors
@@ -4919,7 +4920,7 @@ function openTransferModal(cid, iid, dbp){
   var u = catUnit(cat);
   document.getElementById('transfer-qty-label').textContent = 'Nombre de '+u+'s à transférer';
   document.getElementById('m-transfer-name').textContent = item.name;
-  document.getElementById('m-transfer-direction').textContent = dbp==='items' ? '🏭 Atelier → 🏢 Réserve' : '🏢 Réserve → 🏭 Atelier';
+  document.getElementById('m-transfer-direction').textContent = dbp==='items' ? '🏭 BAT 1 → 🏢 BAT 2' : '🏢 BAT 2 → 🏭 BAT 1';
   document.getElementById('transfer-qty').value = '1';
 
   var wrap = document.getElementById('transfer-ppc-wrap');
@@ -4979,8 +4980,8 @@ function confirmTransfer(){
   var item = ctx.item;
   var ppcEl = document.getElementById('transfer-ppc');
   var destDbp = ctx.dbp==='items' ? 'reserve_items' : 'items';
-  var destZoneLabel = ctx.dbp==='items' ? 'Réserve' : 'Atelier';
-  var srcZoneLabel = ctx.dbp==='items' ? 'Atelier' : 'Réserve';
+  var destZoneLabel = ctx.dbp==='items' ? 'BAT 2' : 'BAT 1';
+  var srcZoneLabel = ctx.dbp==='items' ? 'BAT 1' : 'BAT 2';
   var srcPath = 'categories/'+ctx.cid+'/'+ctx.dbp+'/'+ctx.iid;
 
   var usePpc, srcBatchIdx = null, hasMultiBatch = false, hasSingleBatch = false;
@@ -5422,7 +5423,7 @@ function valRec(){
   Promise.all(ps).then(function(){
     fbu('orders/'+recOrdId,{status:'received',receivedAt:Date.now(),zone:recZone,received:receivedSummary});
     cm('m-rec');
-    toast('✅ Stock ajouté au '+(recZone==='atelier'?'Atelier':'Réserve')+' !');
+    toast('✅ Stock ajouté au '+(recZone==='atelier'?'BAT 1':'BAT 2')+' !');
     recRowsState = {};
     if (curTab==='commandes') renderComs();
   });
@@ -5852,7 +5853,7 @@ function ebpToolOpen(){
     var rows = [], deja = 0;
     (S.cats||[]).slice().sort(function(a,b){ return (a.order||99)-(b.order||99) || String(a.name).localeCompare(String(b.name),'fr'); }).forEach(function(cat){
       var byName = {}, order = [];
-      [['items','Atelier'],['reserve_items','Réserve']].forEach(function(z){
+      [['items','BAT 1'],['reserve_items','BAT 2']].forEach(function(z){
         (cat[z[0]]||[]).forEach(function(it){
           if(it.linked) return;
           var k = refNorm(it.name);
@@ -5864,7 +5865,7 @@ function ebpToolOpen(){
       order.forEach(function(k){
         var g = byName[k];
         if(!g.targets.length){ deja++; return; }
-        g.zone = g.zones.length>1 ? 'Atelier + Réserve' : g.zones[0];
+        g.zone = g.zones.length>1 ? 'BAT 1 + BAT 2' : g.zones[0];
         g.m = ebpMatch(g.cat, g.name);
         rows.push(g);
       });
@@ -7224,7 +7225,7 @@ function renderAlertes(){
   S.cats.forEach(function(cat){
     if(catFamille(cat) !== fam) return;
     ['items','reserve_items'].forEach(function(dbp){
-      var z=dbp==='items'?'Atelier':'Réserve',dz=dbp==='items'?'atelier':'reserve';
+      var z=dbp==='items'?'BAT 1':'BAT 2',dz=dbp==='items'?'atelier':'reserve';
       // Les lignes liées sont ignorées ici : la vraie référence est déjà
       // scannée une fois via sa propre catégorie, pas besoin de la compter
       // deux fois dans les alertes.
@@ -7237,7 +7238,7 @@ function renderAlertes(){
   S.cats.forEach(function(cat){
     if(catFamille(cat) !== fam) return;
     ['items','reserve_items'].forEach(function(dbp){
-      var z=dbp==='items'?'Atelier':'Réserve';
+      var z=dbp==='items'?'BAT 1':'BAT 2';
       (cat[dbp]||[]).forEach(function(item){
         if(item.linked || !item.muted) return;
         if(item.muted === 'auto' && iAm && !itemBelowThreshold(item)){
@@ -7340,7 +7341,7 @@ function invFindRow(iid){
   invCatsCur().some(function(cat){
     return ['items','reserve_items'].some(function(dbp){
       var item = (cat[dbp]||[]).find(function(i){ return i.id===iid; });
-      if(item){ found = {cat:cat, item:item, dbp:dbp, zone: dbp==='items'?'atelier':'reserve', zoneLabel: dbp==='items'?'🏭 Atelier':'🏢 Réserve'}; return true; }
+      if(item){ found = {cat:cat, item:item, dbp:dbp, zone: dbp==='items'?'atelier':'reserve', zoneLabel: dbp==='items'?'🏭 BAT 1':'🏢 BAT 2'}; return true; }
       return false;
     });
   });
@@ -7497,7 +7498,7 @@ function invCleanStaleFlags(){
 // Fonctions d'export appelées par les boutons CSV / PDF ci-dessous (retirées par erreur lors du nettoyage du 19/11, car appelées via un nom construit)
 function buildInventaireExportData(zone, famOpt){
   var dbp = zone==='atelier' ? 'items' : 'reserve_items';
-  var zoneLabel = zone==='atelier' ? 'Atelier' : 'Réserve';
+  var zoneLabel = zone==='atelier' ? 'BAT 1' : 'BAT 2';
   var fam = famOpt || zoneFamille[zone] || 'badge_magnet';
   var famLbl = famLabel(fam).replace(/^\S+\s/, '').replace('&amp;','&');
   zoneLabel = zoneLabel + ' · ' + famLbl;
@@ -7651,8 +7652,8 @@ function invExportBoxRender(){
     '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.9rem;margin-bottom:8px">📤 Exporter le stock</div>'+
     '<select id="inv-export-fam" onchange="invExportFam=this.value" style="width:100%;padding:9px;border-radius:10px;border:1.5px solid var(--brd);background:var(--card);color:var(--txt);font-family:Open Sans,sans-serif;font-weight:700;font-size:.84rem;margin-bottom:8px">'+
       fams.map(function(f){ return '<option value="'+f[0]+'"'+(f[0] === invExportFam ? ' selected' : '')+'>'+f[1]+'</option>'; }).join('')+'</select>'+
-    '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">🏭 Atelier</div><div style="display:flex;gap:8px;margin-bottom:8px">'+btn('atelier','csv')+btn('atelier','pdf')+'</div>'+
-    '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">🏢 Réserve</div><div style="display:flex;gap:8px">'+btn('reserve','csv')+btn('reserve','pdf')+'</div></div>';
+    '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">🏭 BAT 1</div><div style="display:flex;gap:8px;margin-bottom:8px">'+btn('atelier','csv')+btn('atelier','pdf')+'</div>'+
+    '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">🏢 BAT 2</div><div style="display:flex;gap:8px">'+btn('reserve','csv')+btn('reserve','pdf')+'</div></div>';
 }
 function renderInventaire(){
   var el = document.getElementById('inv-list');
@@ -7667,7 +7668,7 @@ function renderInventaire(){
     ['items','reserve_items'].forEach(function(dbp){
       (cat[dbp]||[]).forEach(function(item){
         if(item.linked || !item.needsInventoryCheck) return;
-        rows.push({cat:cat, item:item, dbp:dbp, zone: dbp==='items'?'atelier':'reserve', zoneLabel: dbp==='items'?'🏭 Atelier':'🏢 Réserve'});
+        rows.push({cat:cat, item:item, dbp:dbp, zone: dbp==='items'?'atelier':'reserve', zoneLabel: dbp==='items'?'🏭 BAT 1':'🏢 BAT 2'});
       });
     });
   });
@@ -7682,7 +7683,7 @@ function renderInventaire(){
     return '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.78rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 8px">'+title+' ('+list.length+')</div>'+
       list.map(invCardHtml).join('');
   }
-  el.innerHTML = section('🏭 Atelier', atelierRows) + section('🏢 Réserve', reserveRows);
+  el.innerHTML = section('🏭 BAT 1', atelierRows) + section('🏢 BAT 2', reserveRows);
 }
 
 // Pastille rouge : nombre d'articles en stock bas « non commandé » (même règle que Stock > Alertes > Non commandé), pôle affiché
@@ -8517,7 +8518,7 @@ function divAsk(){
   var todo = divPlan();
   if(!todo.length){ toast('Rien à créer : tous les codes ont déjà un article'); return; }
   document.getElementById('cf-title').textContent = 'Créer '+todo.length+' article(s) Divers ?';
-  document.getElementById('cf-msg').textContent = 'Un article par code (Atelier et Réserve, stock 0, comptés à la pièce). Rien d\'existant n\'est modifié.';
+  document.getElementById('cf-msg').textContent = 'Un article par code (BAT 1 et BAT 2, stock 0, comptés à la pièce). Rien d\'existant n\'est modifié.';
   cfCb = function(){ cm('m-confirm'); divCreate(); };
   om('m-confirm');
 }
@@ -9011,7 +9012,7 @@ function renderInventoryHistory(){
     var ok = e.conforme;
     return '<div class="inv-hist-row">'+
       '<div style="font-size:1.1rem">'+(ok?'✅':'⚠️')+'</div>'+
-      '<div style="flex:1"><strong>'+esc(e.itemName||'—')+'</strong> — '+esc(e.catName||'—')+' ('+(e.zone==='reserve'?'Réserve':'Atelier')+')'+
+      '<div style="flex:1"><strong>'+esc(e.itemName||'—')+'</strong> — '+esc(e.catName||'—')+' ('+(e.zone==='reserve'?'BAT 2':'BAT 1')+')'+
         '<br><span style="color:var(--mut);font-size:.72rem">'+dateStr+' · '+esc(e.who||'—')+' · théo. '+(e.theoreticalPieces||0).toLocaleString('fr-FR')+' pcs → compté '+(e.countedPieces||0).toLocaleString('fr-FR')+' pcs</span></div>'+
       '<div style="font-family:Open Sans,sans-serif;font-weight:800;color:'+(ok?'var(--grn)':'var(--red)')+'">'+(ok?'0':(e.ecartPieces>0?'+':'')+e.ecartPieces)+' pcs</div>'+
     '</div>';
@@ -14174,7 +14175,7 @@ function renderStockLog(){
         '<div class="jrn-ico '+k+'">'+icoMap[k]+'</div>'+
         '<div class="jrn-body">'+
           '<div class="jrn-item">'+(e.itemName||'—')+'</div>'+
-          '<div class="jrn-meta">'+(e.catName||'—')+' · '+(e.zone==='reserve'?'Réserve':'Atelier')+' · '+(e.motif||'')+' · '+(e.who||'—')+'</div>'+
+          '<div class="jrn-meta">'+(e.catName||'—')+' · '+(e.zone==='reserve'?'BAT 2':'BAT 1')+' · '+(e.motif||'')+' · '+(e.who||'—')+'</div>'+
         '</div>'+
         '<div class="jrn-right">'+
           '<div class="jrn-delta '+k+'">'+signe+(e.delta||0)+unite+'</div>'+
@@ -14641,7 +14642,7 @@ function mtgScanNotOrderedAlerts(){
     var fam = catFamille(cat);
     if(!byFam[fam]) byFam[fam] = [];
     ['items','reserve_items'].forEach(function(dbp){
-      var z = dbp==='items' ? 'Atelier' : 'Réserve';
+      var z = dbp==='items' ? 'BAT 1' : 'BAT 2';
       (cat[dbp]||[]).forEach(function(item){
         if(item.linked || !isLowStock(item)) return;
         if(findInProgressOrderForItem(S.orders, item.id)) return;
@@ -20417,7 +20418,7 @@ function alertLowItems(cats){
   (cats||[]).forEach(function(cat){
     ['items','reserve_items'].forEach(function(dbp){
       (cat[dbp]||[]).forEach(function(item){
-        if(item && item.id && !item.linked && isLowStock(item)) out.push({cat:cat, item:item, z:dbp==='items'?'Atelier':'Réserve'});
+        if(item && item.id && !item.linked && isLowStock(item)) out.push({cat:cat, item:item, z:dbp==='items'?'BAT 1':'BAT 2'});
       });
     });
   });
@@ -23510,7 +23511,7 @@ function adminCheckBatchesConsistency(){
             if(sum !== top){
               issues.push({
                 cat: cat.name||'—', name: it.name||'—',
-                zone: dbp==='items'?'Atelier':'Réserve',
+                zone: dbp==='items'?'BAT 1':'BAT 2',
                 top: top, sum: sum
               });
             }
@@ -23859,8 +23860,8 @@ function admQtyCorrSave(){
 // vers la Réserve, quantités à 0 — remplace entièrement le contenu réserve
 // existant, avec confirmation explicite avant écrasement.
 function askDuplicateAtelierToReserve(){
-  document.getElementById('cf-title').textContent = '📋 Dupliquer Atelier → Réserve';
-  document.getElementById('cf-msg').textContent = 'Ça va recréer dans la Réserve les mêmes références que l\'Atelier (quantités à 0), et remplacer tout ce qui existe déjà en Réserve. Continuer ?';
+  document.getElementById('cf-title').textContent = '📋 Dupliquer BAT 1 → BAT 2';
+  document.getElementById('cf-msg').textContent = 'Ça va recréer dans BAT 2 les mêmes références que BAT 1 (quantités à 0), et remplacer tout ce qui existe déjà en BAT 2. Continuer ?';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
   if(cfBtn) cfBtn.textContent = 'Oui, dupliquer';
   cfCb = function(){
@@ -23886,15 +23887,15 @@ function doDuplicateAtelierToReserve(){
     updates['categories/'+cat.id+'/reserve_items'] = newReserveItems;
   });
   db.ref('/').update(updates).then(function(){
-    toast('✅ Structure dupliquée en Réserve (quantités à 0)');
+    toast('✅ Structure dupliquée en BAT 2 (quantités à 0)');
   });
 }
 
 // Aligne uniquement l'ORDRE d'affichage de la Réserve sur celui de
 // l'Atelier (par nom), sans toucher aux quantités/lots déjà en place.
 function askReorderReserve(){
-  document.getElementById('cf-title').textContent = '🔀 Réordonner la Réserve';
-  document.getElementById('cf-msg').textContent = 'Aligne l\'ordre d\'affichage de la Réserve sur celui de l\'Atelier, référence par référence — les quantités ne sont jamais modifiées.';
+  document.getElementById('cf-title').textContent = '🔀 Réordonner BAT 2';
+  document.getElementById('cf-msg').textContent = 'Aligne l\'ordre d\'affichage de BAT 2 sur celui de BAT 1, référence par référence — les quantités ne sont jamais modifiées.';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
   if(cfBtn) cfBtn.textContent = 'Oui, réordonner';
   cfCb = function(){
@@ -23925,7 +23926,7 @@ function doReorderReserve(){
   });
   if(!Object.keys(updates).length){ toast('Rien à réordonner',1); return; }
   db.ref('/').update(updates).then(function(){
-    toast('✅ Ordre de la Réserve aligné sur l\'Atelier ('+touched+' référence(s))');
+    toast('✅ Ordre de BAT 2 aligné sur BAT 1 ('+touched+' référence(s))');
   });
 }
 
