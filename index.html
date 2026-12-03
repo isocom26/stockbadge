@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1030';
+var APP_VERSION = '2026.12.04-1100';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3055,6 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:133, d:'04/12/2026', tag:'all', t:'Retard livraison : mise en page équilibrée', x:'Les colonnes se répartissent sur toute la largeur et la colonne Réclamation met le décompte et les boutons côte à côte : plus de grand vide à droite sur un grand écran.'},
   {n:132, d:'04/12/2026', tag:'all', t:'Retard livraison : pastille uniquement sur son onglet, copie du n° de suivi', x:'La pastille « LIV » n\'apparaît plus sur Tableau de bord ni sur Commandes : seul l\'onglet Retard livraison affiche le nombre de colis à réclamer. Nouveau bouton « N° de suivi » pour copier le numéro avant d\'aller sur la plateforme du transporteur.'},
   {n:131, d:'04/12/2026', tag:'all', t:'Retard livraison : message de réclamation retiré', x:'Le bouton « Message » (texte pré-rempli à copier) est retiré : la réclamation se fait sur la plateforme du transporteur. Le lien « Formulaire » (réglable dans Admin) reste pour y accéder.'},
   {n:130, d:'04/12/2026', tag:'all', t:'Retard livraison : champ frais d\'envoi retiré', x:'La saisie des frais d\'envoi est retirée de l\'onglet Retard livraison (tableau, cartes et fenêtre de réclamation). Elle pourra revenir plus tard.'},
@@ -9591,22 +9592,22 @@ function rlvRender(){
   }
   var narrow = (el.clientWidth || window.innerWidth) < 900, cards = '';
   var th = function(t){ return '<th style="padding:6px 8px;font-weight:600;white-space:nowrap">'+t+'</th>'; };
-  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.8rem"><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
+  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.8rem"><colgroup><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:9%"><col style="width:6%"><col style="width:6%"><col style="width:10%"><col style="width:6%"><col style="width:23%"></colgroup><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
     th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Réclamation')+'</tr></thead><tbody>';
   list.forEach(function(it){
     var url = ''; try{ url = suiviTrackUrl(RLV_LAB[it.tkey], it.num); }catch(e){}
     var key = livKeyOfColis(it.k);
-    var rec;
+    var rec, recActs = '';
     if(it.state === 'areclamer'){
       var left = it.deadline - now, col = left < 6*36e5 ? 'var(--red)' : (left < 24*36e5 ? 'var(--acc)' : 'var(--grn)');
-      rec = '<div style="font-weight:800;color:'+col+'">⏰ reste '+rlvLeftText(left)+'</div><div style="font-size:.68rem;color:var(--mut)">jusqu\'au '+new Date(it.deadline).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})+' '+new Date(it.deadline).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})+'</div>'+
-        '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;max-width:230px"><button type="button" onclick="rlvCopyNum(\''+esc(it.num)+'\')" style="'+rlvBtn()+'">📋 N° de suivi</button>'+
+      rec = '<div style="font-weight:800;color:'+col+'">⏰ reste '+rlvLeftText(left)+'</div><div style="font-size:.68rem;color:var(--mut)">jusqu\'au '+new Date(it.deadline).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})+' '+new Date(it.deadline).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})+'</div>';
+      recActs = '<button type="button" onclick="rlvCopyNum(\''+esc(it.num)+'\')" style="'+rlvBtn()+'">📋 N° de suivi</button>'+
         (it.rule.url ? '<a href="'+esc(it.rule.url)+'" target="_blank" rel="noopener" style="'+rlvBtn()+';text-decoration:none;display:inline-block">↗ Formulaire</a>' : '')+
-        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button>' : '')+'</div>';
+        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button>' : '')+'';
     } else if(it.state === 'reclamee'){
       var r = it.reclam, stl = {envoyee:'⏳ envoyée', acceptee:'✅ acceptée', refusee:'❌ refusée'}[r.st] || '📨 faite';
-      rec = '<div style="font-weight:800;color:var(--grn)">'+stl+'</div><div style="font-size:.68rem;color:var(--mut)">le '+esc(livFmtDate(r.at))+(r.byName ? ' par '+esc(r.byName) : '')+(r.ref ? ' · dossier '+esc(r.ref) : '')+(r.st === 'acceptee' && r.montant ? ' · '+esc(rlvEur(parseFloat(String(r.montant).replace(',', '.')))) : '')+'</div>'+
-        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+';margin-top:5px">✏️ Modifier</button>' : '');
+      rec = '<div style="font-weight:800;color:var(--grn)">'+stl+'</div><div style="font-size:.68rem;color:var(--mut)">le '+esc(livFmtDate(r.at))+(r.byName ? ' par '+esc(r.byName) : '')+(r.ref ? ' · dossier '+esc(r.ref) : '')+(r.st === 'acceptee' && r.montant ? ' · '+esc(rlvEur(parseFloat(String(r.montant).replace(',', '.')))) : '')+'</div>';
+      recActs = (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">✏️ Modifier</button>' : '');
     } else if(it.state === 'enretard'){
       rec = '<div style="color:var(--mut);font-size:.74rem">Réclamation possible à la livraison</div>';
     } else {
@@ -9620,7 +9621,7 @@ function rlvRender(){
         '<div style="font-size:.76rem;margin:6px 0">'+esc(RLV_LAB[it.tkey])+(it.svc ? ' · '+esc(it.svc) : '')+' · '+(url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--acc)">'+esc(it.num)+'</a>' : esc(it.num))+'</div>'+
         '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">'+kv('Départ', esc(rlvDay(it.depart)))+kv('Prévue', esc(rlvDay(it.prevu)))+kv('Livré', it.livre ? esc(rlvDay(it.livre)) : '<span style="color:var(--mut)">non</span>')+
           kv('Retard', it.retardJ >= 1 ? '<span style="color:var(--red)">+'+it.retardJ+' j</span>' : '<span style="color:var(--acc)">signalé</span>')+'</div>'+
-        '<div style="border-top:1px solid var(--brd);padding-top:8px">'+rec+'</div></div>';
+        '<div style="border-top:1px solid var(--brd);padding-top:8px">'+rec+(recActs ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">'+recActs+'</div>' : '')+'</div></div>';
       return;
     }
     h += '<tr style="border-top:1px solid var(--brd);vertical-align:top">'+
@@ -9632,7 +9633,7 @@ function rlvRender(){
       '<td style="padding:8px;white-space:nowrap">'+esc(rlvDay(it.prevu))+'</td>'+
       '<td style="padding:8px;white-space:nowrap">'+(it.livre ? esc(livFmtDate(it.livre)) : '<span style="color:var(--mut)">pas livré</span>')+'</td>'+
       '<td style="padding:8px;white-space:nowrap;font-weight:800;color:var(--red)">'+(it.retardJ >= 1 ? '+'+it.retardJ+' j' : '<span style="color:var(--acc)">signalé</span>')+'</td>'+
-      '<td style="padding:8px;min-width:190px">'+rec+'</td></tr>';
+      '<td style="padding:8px"><div style="display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div>'+rec+'</div>'+(recActs ? '<div style="display:flex;gap:6px;flex-wrap:wrap">'+recActs+'</div>' : '')+'</div></td></tr>';
   });
   h += narrow ? cards : '</tbody></table></div>';
   _rlvNarrow = narrow;
