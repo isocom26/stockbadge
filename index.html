@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1200';
+var APP_VERSION = '2026.12.04-1215';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3055,7 +3055,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
-  {n:135, d:'04/12/2026', tag:'all', t:'Stock : Atelier devient BAT 1, Réserve devient BAT 2', x:'Dans Stock, les deux zones s\'appellent maintenant BAT 1 (ex-Atelier) et BAT 2 (ex-Réserve), pour mieux les différencier : onglets, transferts, alertes, exports, journal et réglages. Les données ne changent pas.'},
+  {n:135, d:'04/12/2026', tag:'all', t:'Stock : Atelier devient BAT 1, Réserve devient BAT 2', x:'Dans Stock, les deux zones s\'appellent maintenant BAT 1 (ex-Atelier) et BAT 2 (ex-Réserve), pour mieux les différencier : onglets, inventaire, transferts, alertes, exports, journal et réglages. Les données ne changent pas.'},
   {n:134, d:'04/12/2026', tag:'all', t:'Onglet « STATS »', x:'L\'onglet Statistiques de la barre du haut s\'appelle maintenant STATS pour gagner de la place.'},
   {n:133, d:'04/12/2026', tag:'all', t:'Retard livraison : mise en page équilibrée', x:'Les colonnes se répartissent sur toute la largeur et la colonne Réclamation met le décompte et les boutons côte à côte : plus de grand vide à droite sur un grand écran.'},
   {n:132, d:'04/12/2026', tag:'all', t:'Retard livraison : pastille uniquement sur son onglet, copie du n° de suivi', x:'La pastille « LIV » n\'apparaît plus sur Tableau de bord ni sur Commandes : seul l\'onglet Retard livraison affiche le nombre de colis à réclamer. Nouveau bouton « N° de suivi » pour copier le numéro avant d\'aller sur la plateforme du transporteur.'},
@@ -7753,8 +7753,8 @@ function invcPick(){
   if(!S_invc || nid !== _invcLastId){ invcBloc = null; invcPane = null; }
   _invcLastId = nid;
 }
-function invcPoleLabel(){ return (S_invc && S_invc.pole === 'numerique') ? '🖨️ Numérique' : '🏭 Atelier'; }
-function invcPoleWord(){ return (S_invc && S_invc.pole === 'numerique') ? 'Numérique' : 'Atelier'; }
+function invcPoleLabel(){ return (S_invc && S_invc.pole === 'numerique') ? '🖨️ Numérique' : '🏭 BAT 1'; }
+function invcPoleWord(){ return (S_invc && S_invc.pole === 'numerique') ? 'Numérique' : 'BAT 1'; }
 function invApplyPole(){
   var p = invPole();
   var sw = document.getElementById('inv-pole-switch'); if(sw) sw.style.display = poleCanSwitch() ? 'flex' : 'none';
@@ -7835,7 +7835,7 @@ function invcRender(){
     if(list) list.style.display = ''; if(hist) hist.style.display = '';
     box.innerHTML = iAm
       ? '<div class="inv-card" style="text-align:center"><div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.95rem;margin-bottom:4px">📋 Inventaire complet</div>'+
-        '<div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Lance une campagne : toutes les fournitures '+(invPole()==='numerique' ? 'du pôle numérique' : 'de l\'Atelier')+' sont à compter par l\'équipe, bloc par bloc, sans voir le stock théorique.</div>'+
+        '<div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Lance une campagne : toutes les fournitures '+(invPole()==='numerique' ? 'du pôle numérique' : 'de BAT 1')+' sont à compter par l\'équipe, bloc par bloc, sans voir le stock théorique.</div>'+
         '<button class="btn bpri" style="width:100%;margin-bottom:8px" onclick="invcStart(false)">🚀 Lancer le vrai inventaire</button>'+
         '<button class="btn bsec" style="width:100%" onclick="invcStart(true)">🧪 Lancer un essai (rien n\'est conservé)</button></div>'
       : '';
@@ -7928,7 +7928,7 @@ function invcStart(essai){
   document.getElementById('cf-title').textContent = (essai ? '🧪 Lancer un essai ?' : '🚀 Lancer « '+nom+' » ?');
   document.getElementById('cf-msg').textContent = essai
     ? 'Même fonctionnement que le vrai inventaire, pour s\'entraîner. Tu pourras le supprimer ensuite. Le stock de l\'app n\'est pas modifié.'
-    : 'Toutes les fournitures '+(invPole()==='numerique' ? 'du pôle numérique' : 'de l\'Atelier')+' seront à compter. Le stock de l\'app n\'est pas modifié par le comptage.';
+    : 'Toutes les fournitures '+(invPole()==='numerique' ? 'du pôle numérique' : 'de BAT 1')+' seront à compter. Le stock de l\'app n\'est pas modifié par le comptage.';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan'); if(cfBtn) cfBtn.textContent = 'Oui, lancer';
   cfCb = function(){
     var nc = {nom:nom, zone:'atelier', statut:'ouvert', essai:!!essai, creeLe:Date.now(), creePar:getMyName()};
@@ -8975,7 +8975,7 @@ function invcSheetPDF(){
     y = doc.lastAutoTable.finalY + 20;
   });
   pdfFooterAllPages(doc);
-  doc.save('inventaire_atelier_feuille_'+dateLabel.replace(/\//g,'-')+'.pdf');
+  doc.save('inventaire_bat1_feuille_'+dateLabel.replace(/\//g,'-')+'.pdf');
   toast('✅ Feuille PDF exportée');
 }
 
