@@ -2089,7 +2089,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1215';
+var APP_VERSION = '2026.12.04-1245';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2426,6 +2426,8 @@ function showNotif(title, body, tag, navTab, navSubTab, clickCb){
 
 // ── STATE ──
 var S = { cats: [], orders: [], allCats: [], allOrders: [] };
+// Vrai dès que la liste des commandes est arrivée de Firebase : tant qu'elle manque, impossible de savoir quelles alertes sont déjà couvertes par une commande
+var ordersLoaded = false;
 var me = null, iAm = false, isDir = false, me_role = 'employee', me_perms = {}, me_machineType = 'semi', permsLoaded = false;
 var catId = null, fromZone = 'atelier', editCatId = null, editItemId = null, editRecId = null;
 var recOrdId = null, recZone = 'atelier';
@@ -3055,6 +3057,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:136, d:'04/12/2026', tag:'all', t:'Alertes : plus de faux chiffre au chargement', x:'Au démarrage, la pastille et la liste des alertes pouvaient afficher trop d\'alertes (ex. 11 au lieu de 2) le temps que les commandes se chargent. Elles attendent maintenant les commandes et se mettent à jour toutes seules.'},
   {n:135, d:'04/12/2026', tag:'all', t:'Stock : Atelier devient BAT 1, Réserve devient BAT 2', x:'Dans Stock, les deux zones s\'appellent maintenant BAT 1 (ex-Atelier) et BAT 2 (ex-Réserve), pour mieux les différencier : onglets, inventaire, transferts, alertes, exports, journal et réglages. Les données ne changent pas.'},
   {n:134, d:'04/12/2026', tag:'all', t:'Onglet « STATS »', x:'L\'onglet Statistiques de la barre du haut s\'appelle maintenant STATS pour gagner de la place.'},
   {n:133, d:'04/12/2026', tag:'all', t:'Retard livraison : mise en page équilibrée', x:'Les colonnes se répartissent sur toute la largeur et la colonne Réclamation met le décompte et les boutons côte à côte : plus de grand vide à droite sur un grand écran.'},
@@ -3678,8 +3681,11 @@ function startDB() {
   db.ref('orders').on('value', function(snap) {
     var raw = snap.val();
     S.allOrders = raw ? Object.keys(raw).map(function(id){ return Object.assign({},raw[id],{id:id}); }) : [];
+    ordersLoaded = true;
     stockApplyPole();
     if (curTab==='commandes') renderComs();
+    if (curTab==='alertes') renderAlertes();
+    try{ alertSyncSoon(); }catch(e){}
     try{ if(typeof ecranScheduleRender==='function') ecranScheduleRender(); }catch(e){}
   });
 
@@ -7221,6 +7227,7 @@ function switchAlertesSubTab(tab){ alertesSubTab = tab; renderAlertes(); }
 
 function renderAlertes(){
   var el=document.getElementById('alist'); var rows=[];
+  if(!ordersLoaded){ el.innerHTML = '<div class="empty"><div class="e">⏳</div><p>Chargement des commandes…</p></div>'; return; }
   var fam = zoneFamille.alertes || 'badge_magnet';
   S.cats.forEach(function(cat){
     if(catFamille(cat) !== fam) return;
@@ -7700,7 +7707,8 @@ function alertesNotOrderedCount(fam){
   return n;
 }
 function updateAlertesBadge(){
-  var n = alertesNotOrderedCount();
+  // Commandes pas encore chargées : on n'affiche pas un chiffre faux (ex. 11 au lieu de 2)
+  var n = ordersLoaded ? alertesNotOrderedCount() : 0;
   ['alertes-badge-grp','alertes-badge-sub'].forEach(function(id){
     var elB = document.getElementById(id);
     if(!elB) return;
@@ -20450,7 +20458,7 @@ function alertSyncSoon(){
 }
 function alertSyncRun(){
   try{
-    if(!me || !ALERT_SEEN_LOADED || !S.cats || !S.cats.length) return;
+    if(!me || !ALERT_SEEN_LOADED || !ordersLoaded || !S.cats || !S.cats.length) return;
     var low = alertLowItems(S.cats).map(function(x){ return x.item.id; });
     var plan = alertSyncPlan(low, ALERT_SEEN, ALERT_SEEN_INIT, Date.now());
     var upd = {}, n = 0;
