@@ -239,6 +239,7 @@ input[type=file]{display:none}
 .ff label{display:block;font-size:.78rem;font-weight:500;color:var(--mut);margin-bottom:5px}
 .ff input,.ff select{width:100%;background:var(--card);border:1.5px solid var(--brd);border-radius:10px;color:var(--txt);font-family:'DM Sans',sans-serif;font-size:.95rem;padding:11px 14px;outline:none}
 .ff input:focus{border-color:var(--acc)}
+.news-x{position:sticky;top:0;float:right;margin:-10px -8px 0 8px;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--brd);background:var(--card);color:var(--txt);font-size:1rem;line-height:1;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center;padding:0}
 /* Téléphone : aucun champ ne doit dépasser son bloc (un champ dans une ligne flex garde sinon sa largeur propre ; sur iPhone, les champs date/heure aussi) */
 .ff input,.ff select,.ff textarea,.recqinp{min-width:0;max-width:100%}
 input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:2.5em;line-height:1.2}
@@ -1596,6 +1597,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 
 <div class="mover" id="m-news" onclick="cm('m-news')">
   <div class="modal" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto">
+    <button class="news-x" onclick="newsClose()" aria-label="Fermer" title="Fermer">✕</button>
     <div class="dh"></div>
     <h3 id="news-title" style="text-align:center">🆕 Nouveautés</h3>
     <div id="news-body"></div>
@@ -2069,7 +2071,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.03-1630';
+var APP_VERSION = '2026.12.03-1700';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3035,6 +3037,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:127, d:'03/12/2026', tag:'all', t:'Nouveautés : croix de fermeture, réimpressions plus discrètes', x:'La fenêtre Nouveautés a une croix en haut à droite, toujours visible même en faisant défiler. L\'administrateur ne reçoit plus les notifications de nouvelle demande de réimpression (cela reste réglable pour les autres dans Admin › Droits).'},
   {n:126, d:'03/12/2026', tag:'all', t:'Notification PC « à confirmer » et alertes de réimpression réglables', x:'Les personnes qui reçoivent l\'alerte « à confirmer » ont maintenant aussi une notification sur leur PC (IsoProd doit rester ouvert dans un onglet), une seule fois par colis, plus un rappel unique à 16h30 s\'il reste des commandes à confirmer ; une bannière propose d\'activer les notifications. Dans Admin › Droits › Réimpressions, deux nouvelles cases : « Reçoit les nouvelles demandes de réimpression » (l\'imprimeur) et « Reçoit l\'alerte ma réimpression est prête » (le demandeur). Tant qu\'on n\'y touche pas, le comportement reste celui d\'avant.'},
   {n:125, d:'03/12/2026', tag:'all', t:'L\'administrateur s\'appelle ALEX partout', x:'Dans les rapports, les listes de production, les étapes supplémentaires, les statistiques, les exports, Mon compte et les profils de l\'écran de connexion, le compte administrateur apparaît sous le nom ALEX (et non plus « Admin »).'},
   {n:124, d:'03/12/2026', tag:'all', t:'Téléphone : les champs ne dépassent plus des blocs', x:'Sur téléphone, les champs de saisie (quantités reçues, date de départ…) restaient plus larges que leur bloc et sortaient sur le côté. Ils respectent maintenant la largeur de leur bloc.'},
@@ -10846,7 +10849,7 @@ var PERMS_LIST = [
   {key:'maintenance', label:'🔩 Peut gérer la maintenance'},
   {key:'machCats',    label:'🗂️ Peut gérer les catégories de machines (Maintenance) — admin et direction l\'ont toujours'},
   {key:'reprint',     label:'🖨️ Peut valider les réimpressions'},
-  {key:'rpNewAlert',  label:'🖨️ Reçoit les nouvelles demandes de réimpression (notification + fenêtre) : l\'imprimeur — admin les reçoit toujours'},
+  {key:'rpNewAlert',  label:'🖨️ Reçoit les nouvelles demandes de réimpression (notification + fenêtre) : l\'imprimeur. L\'administrateur ne les reçoit pas'},
   {key:'rpReadyAlert', label:'📬 Reçoit l\'alerte « ma réimpression est prête » (pour ses propres demandes)'},
   {key:'orders',      label:'🛒 Peut créer des commandes'},
   {key:'production',  label:'📋 Remplit Ma production (rapport hebdomadaire)'},
@@ -16602,9 +16605,8 @@ function canReprint(){
 //  - nouvelles demandes (l'imprimeur) : avant, toute personne pouvant valider les réimpressions
 //  - « ma réimpression est prête » (le demandeur) : avant, tout demandeur pour ses propres demandes
 function canRpNewAlert(){
-  if(iAm) return true;
   if(permsLoaded && me_perms && typeof me_perms.rpNewAlert === 'boolean') return me_perms.rpNewAlert;
-  return canReprint();
+  return iAm ? false : canReprint();   // l'administrateur ne reçoit plus ces notifications (il n'est pas l'imprimeur)
 }
 function canRpReadyAlert(){
   if(permsLoaded && me_perms && typeof me_perms.rpReadyAlert === 'boolean') return me_perms.rpReadyAlert;
