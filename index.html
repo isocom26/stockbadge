@@ -2099,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1400';
+var APP_VERSION = '2026.12.04-1430';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2536,6 +2536,15 @@ function getCachedPerms(uid){
     return raw ? JSON.parse(raw) : null;
   } catch(e){ return null; }
 }
+// Rafraîchit le nom affiché en haut et dans Mon compte (après lecture de la fiche)
+function myNameRefreshUi(){
+  try{
+    if(!me || iAm) return;
+    var nm = getMyName();
+    var a = document.getElementById('uav'); if(a) a.textContent = (nm || '?').slice(0,2).toUpperCase();
+    var n = document.getElementById('uname'); if(n) n.textContent = nm;
+  }catch(e){}
+}
 function saveCachedPerms(uid, data){
   try { localStorage.setItem(PERMS_CACHE_PREFIX+uid, JSON.stringify(data)); } catch(e){}
 }
@@ -2855,6 +2864,7 @@ auth.onAuthStateChanged(function(u) {
     // sur cet appareil — pas d'attente réseau pour afficher l'app.
     var cached = getCachedPerms(u.uid);
     if(cached){
+      me_dispName = cached.dispName || ''; myNameRefreshUi();
       applyPermsValues(cached.role, cached.perms, cached.machineType, cached.pole, cached.numHelp);
       permsLoaded = true;
       renderAfterPermsKnown();
@@ -2890,6 +2900,7 @@ auth.onAuthStateChanged(function(u) {
         freshMachineType = ud.machineType || 'semi';
         freshPole = ud.pole || 'badges';
         freshNumHelp = ud.numHelp === true;
+        me_dispName = ud.dispName || ''; myNameRefreshUi();
         // Garde la fiche /users à jour : e-mail changé (Mon compte) et titre du compte admin
         try {
           var upd = {};
@@ -2913,7 +2924,7 @@ auth.onAuthStateChanged(function(u) {
         forceSignOutDisabled(u.uid, 'Compte introuvable. Contacte un administrateur.');
         return;
       }
-      saveCachedPerms(u.uid, {role:freshRole, perms:freshPerms, machineType:freshMachineType, pole:freshPole, numHelp:freshNumHelp});
+      saveCachedPerms(u.uid, {role:freshRole, perms:freshPerms, machineType:freshMachineType, pole:freshPole, numHelp:freshNumHelp, dispName:me_dispName});
 
       var changed = !cached || cached.role !== freshRole ||
         JSON.stringify(cached.perms||{}) !== JSON.stringify(freshPerms) ||
@@ -3067,6 +3078,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:139, d:'04/12/2026', tag:'admin', t:'Admin : le nom d\'un compte est modifiable', x:'Dans Admin › Droits, la fenêtre de chaque compte a un champ « Nom affiché » (modifiable par ceux qui ont accès à Admin). Le nouveau nom s\'applique aux listes et, pour la personne concernée, à ses prochains enregistrements. Le mot de passe et l\'e-mail restent à changer par l\'utilisateur dans Mon compte.'},
   {n:138, d:'04/12/2026', tag:'all', t:'Croix ✕ dans toutes les fenêtres', x:'Toutes les fenêtres pop-up ont maintenant une petite croix en haut à droite pour les fermer, comme dans Nouveautés.'},
   {n:137, d:'04/12/2026', tag:'all', t:'Inventaire : un article compté ne revient plus à chaque retrait', x:'Un article déjà sous son seuil et qui vient d\'être compté n\'est plus redemandé à chaque carton retiré : il revient après 14 jours (réglable dans Admin › Stock), ou tout de suite s\'il tombe à 0 carton, ou s\'il repasse au-dessus du seuil puis redescend.'},
   {n:136, d:'04/12/2026', tag:'all', t:'Alertes : plus de faux chiffre au chargement', x:'Au démarrage, la pastille et la liste des alertes pouvaient afficher trop d\'alertes (ex. 11 au lieu de 2) le temps que les commandes se chargent. Elles attendent maintenant les commandes et se mettent à jour toutes seules.'},
@@ -3616,9 +3628,11 @@ function userDispName(u, uid){
   if(u.role === 'admin' || (typeof isAdminEmail === 'function' && isAdminEmail(u.email))) return 'ALEX';
   return u.name || u.email || uid || '?';
 }
+// Nom choisi par un admin dans Admin › Droits (champ additif users/{uid}/dispName) : prioritaire pour le compte concerné ; sans lui, comportement inchangé
+var me_dispName = '';
 function getMyName(){
   if(iAm) return 'ALEX';
-  return me ? (me.displayName || me.email.split('@')[0]) : '—';
+  return me ? (me_dispName || me.displayName || me.email.split('@')[0]) : '—';
 }
 var PRODUCT_FORMATS = [];   // rempli depuis Firebase (« referentiel ») au démarrage : voir refBoot()
 var DIGITAL_FORMATS = [];   // rempli depuis Firebase (« referentiel ») au démarrage : voir refBoot()
@@ -9147,8 +9161,8 @@ function createEmp(){
 // ── MON COMPTE — changement de mot de passe (accessible à tous, y compris admin) ──
 function openCompteTab(){
   if(!me) return;
-  document.getElementById('compte-ico').textContent = (me.displayName || me.email || '?').slice(0,2).toUpperCase();
-  document.getElementById('compte-name').textContent = iAm ? 'ALEX' : (me.displayName || me.email.split('@')[0]);
+  document.getElementById('compte-ico').textContent = (iAm ? 'AL' : getMyName()).slice(0,2).toUpperCase();
+  document.getElementById('compte-name').textContent = getMyName();
   document.getElementById('compte-email').textContent = me.email;
   ['compte-pwd-cur','compte-pwd-new','compte-pwd-new2'].forEach(function(id){ document.getElementById(id).value=''; });
   document.getElementById('compte-pwd-err').style.display='none';
@@ -11375,6 +11389,9 @@ function openPermsPanel(uid){
     document.getElementById('cf-msg').innerHTML =
       '<div style="text-align:left;margin-top:8px">'+
       '<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--brd)">'+
+      '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Nom affiché</label>'+
+      '<input id="perm-name" type="text" maxlength="40" value="'+esc(u.name||'')+'" placeholder="Prénom Nom" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:2px">'+
+      '<div style="font-size:.7rem;color:var(--mut);margin-bottom:10px">Les anciens rapports et historiques gardent l\'ancien nom. Le mot de passe et l\'e-mail se changent dans « Mon compte » par l\'utilisateur lui-même.</div>'+
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Rôle</label>'+
       '<select id="perm-role" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px">'+
         '<option value="employee"'+(u.role==='employee'||!u.role?' selected':'')+'>👷 Collaborateur</option>'+
@@ -11409,13 +11426,17 @@ function openPermsPanel(uid){
       var treePerms = rightsTreeCollect(perms);
       var jt = document.getElementById('perm-jobtitle');
       var jobTitle = jt ? jt.value.trim() : '';
+      var nmEl = document.getElementById('perm-name');
+      var nmVal = nmEl ? nmEl.value.trim().slice(0,40) : '';
+      var nmUpd = {};
+      if(nmVal && nmVal !== (u.name||'')){ nmUpd.name = nmVal; nmUpd.dispName = nmVal; }
       var newRole = document.getElementById('perm-role');
       var roleVal = newRole ? newRole.value : 'employee';
       var isProducerEl = document.getElementById('perm-is-producer');
       var isProducerVal = isProducerEl ? isProducerEl.checked : (roleVal==='employee');
       var poleEl = document.getElementById('perm-pole');
       var poleVal = poleEl ? poleEl.value : 'badges';
-      fbu('users/'+permsUserId,{perms:treePerms,jobTitle:jobTitle||null,role:roleVal,isProducer:isProducerVal,pole:(poleVal==='numerique'||poleVal==='tous')?poleVal:null,numHelp:(document.getElementById('perm-numhelp')&&document.getElementById('perm-numhelp').checked)?true:null,inPlanning:(document.getElementById('perm-in-planning')&&!document.getElementById('perm-in-planning').checked)?false:null});
+      fbu('users/'+permsUserId,Object.assign({perms:treePerms,jobTitle:jobTitle||null,role:roleVal,isProducer:isProducerVal,pole:(poleVal==='numerique'||poleVal==='tous')?poleVal:null,numHelp:(document.getElementById('perm-numhelp')&&document.getElementById('perm-numhelp').checked)?true:null,inPlanning:(document.getElementById('perm-in-planning')&&!document.getElementById('perm-in-planning').checked)?false:null}, nmUpd)).then(function(){ try{ renderAdmin(); }catch(e){} });
       // Reset confirm button
       document.querySelector('#m-confirm .btn.bdan').textContent = 'Oui, confirmer';
       document.querySelector('#m-confirm .btn.bdan').style.background = 'var(--red)';
