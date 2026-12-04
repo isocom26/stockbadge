@@ -1472,6 +1472,16 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     </div>
   </div>
 
+  <!-- Stock : délai avant nouvelle demande d'inventaire -->
+  <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
+    <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🔁 Inventaire : délai avant nouvelle demande</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Quand un article déjà sous son seuil vient d'être compté (inventaire validé), il n'est pas redemandé à chaque retrait de carton : il ne revient qu'après ce nombre de jours. Exception : s'il tombe à 0 carton, il est redemandé tout de suite. Un article qui repasse au-dessus du seuil puis redescend est redemandé normalement. Mettre 0 pour l'ancien comportement (redemandé à chaque retrait).</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="number" id="admin-invcool-inp" min="0" max="365" value="14" style="width:90px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 10px;outline:none"> <span style="font-size:.85rem">jours</span>
+      <button onclick="saveInvCooldown()" style="padding:8px 14px;border-radius:8px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem;cursor:pointer">Enregistrer</button>
+    </div>
+  </div>
+
   <!-- Fournisseurs -->
   <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
     <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:10px">🚚 Fournisseurs</div>
@@ -2089,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1245';
+var APP_VERSION = '2026.12.04-1330';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3057,6 +3067,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:137, d:'04/12/2026', tag:'all', t:'Inventaire : un article compté ne revient plus à chaque retrait', x:'Un article déjà sous son seuil et qui vient d\'être compté n\'est plus redemandé à chaque carton retiré : il revient après 14 jours (réglable dans Admin › Stock), ou tout de suite s\'il tombe à 0 carton, ou s\'il repasse au-dessus du seuil puis redescend.'},
   {n:136, d:'04/12/2026', tag:'all', t:'Alertes : plus de faux chiffre au chargement', x:'Au démarrage, la pastille et la liste des alertes pouvaient afficher trop d\'alertes (ex. 11 au lieu de 2) le temps que les commandes se chargent. Elles attendent maintenant les commandes et se mettent à jour toutes seules.'},
   {n:135, d:'04/12/2026', tag:'all', t:'Stock : Atelier devient BAT 1, Réserve devient BAT 2', x:'Dans Stock, les deux zones s\'appellent maintenant BAT 1 (ex-Atelier) et BAT 2 (ex-Réserve), pour mieux les différencier : onglets, inventaire, transferts, alertes, exports, journal et réglages. Les données ne changent pas.'},
   {n:134, d:'04/12/2026', tag:'all', t:'Onglet « STATS »', x:'L\'onglet Statistiques de la barre du haut s\'appelle maintenant STATS pour gagner de la place.'},
@@ -3641,6 +3652,7 @@ function looseMatchKey(str){
 }
 
 function startDB() {
+  loadInvCooldown();
   db.ref('categories').on('value', function(snap) {
     var raw = snap.val();
     var unsorted = raw ? Object.keys(raw).map(function(id) {
@@ -3804,6 +3816,26 @@ function savePresqueBasPct(){
 // jamais de façon permanente tant que rien ne bouge.
 // Appelé après chaque écriture de stock réussie (ajout/retrait/transfert),
 // sur l'état final de l'article. Best-effort, jamais bloquant.
+// Délai (jours) pendant lequel un article déjà compté et toujours bas n'est pas redemandé à chaque retrait (settings/invCooldownDays, 14 par défaut ; 0 = ancien comportement).
+var INV_COOLDOWN_DAYS = 14;
+function loadInvCooldown(){
+  fbg('settings/invCooldownDays').then(function(snap){
+    var v = snap.val(); if(v !== null && v !== undefined && v !== ''){ v = parseInt(v, 10); if(v >= 0 && v <= 365) INV_COOLDOWN_DAYS = v; }
+    var inp = document.getElementById('admin-invcool-inp'); if(inp) inp.value = INV_COOLDOWN_DAYS;
+  }).catch(function(){});
+}
+function saveInvCooldown(){
+  var inp = document.getElementById('admin-invcool-inp'); if(!inp) return;
+  var v = parseInt(inp.value, 10);
+  if(!(v >= 0 && v <= 365)){ toast('Entre un nombre de jours entre 0 et 365', 1); return; }
+  fbs('settings/invCooldownDays', v).then(function(){ INV_COOLDOWN_DAYS = v; toast('✓ Délai enregistré'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+// Vrai si l'article vient d'être compté et qu'il reste du stock : pas de nouvelle demande pour l'instant
+function invRecentlyCounted(item, now){
+  if(!item || !item.invDoneAt || !(INV_COOLDOWN_DAYS > 0)) return false;
+  if(itemTotalPieces(item) <= 0) return false;
+  return (now || Date.now()) - item.invDoneAt < INV_COOLDOWN_DAYS * 864e5;
+}
 function checkInventoryFlag(cid, iid, dbp, item){
   if(!item || item.linked) return;
   if(item.muted === 'auto' && !itemBelowThreshold(item)){
@@ -3812,8 +3844,11 @@ function checkInventoryFlag(cid, iid, dbp, item){
   }
   var low = isLowStock(item);
   var flagged = !!item.needsInventoryCheck;
+  // Repassé au-dessus du seuil : le prochain passage sous le seuil sera redemandé normalement
+  if(!low && item.invDoneAt) fbu('categories/'+cid+'/'+dbp+'/'+iid, {invDoneAt:null}).catch(function(){});
   if(low === flagged) return; // déjà dans le bon état
   var path = 'categories/'+cid+'/'+dbp+'/'+iid;
+  if(low && invRecentlyCounted(item)) return;   // compté récemment et toujours bas : on ne redemande pas à chaque retrait
   if(low){
     fbu(path, {needsInventoryCheck:true, inventoryFlagAt:Date.now()}).catch(function(){});
   } else {
@@ -7465,7 +7500,8 @@ function validateInventoryItem(cid, iid, dbp, zone){
       ppc: cur.ppc || (stockLines[0] && stockLines[0].ppc) || (cleanLines[0] && cleanLines[0].ppc) || null,
       needsInventoryCheck: null,
       inventoryFlagAt: null,
-      pendingCount: null
+      pendingCount: null,
+      invDoneAt: Date.now()
     });
   }).then(function(res){
     if(!res.committed){ toast('Erreur, réessaie',1); return; }
@@ -16597,7 +16633,7 @@ function delPrestataire(id){
 }
 
 function renderSuppliers(){
-  loadPresqueBasPct();
+  loadPresqueBasPct(); loadInvCooldown();
   ensureDefaultSuppliers().then(function(data){
     var el = document.getElementById('admin-supplier-list');
     if(!el) return;
