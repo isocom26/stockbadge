@@ -239,7 +239,7 @@ input[type=file]{display:none}
 .ff label{display:block;font-size:.78rem;font-weight:500;color:var(--mut);margin-bottom:5px}
 .ff input,.ff select{width:100%;background:var(--card);border:1.5px solid var(--brd);border-radius:10px;color:var(--txt);font-family:'DM Sans',sans-serif;font-size:.95rem;padding:11px 14px;outline:none}
 .ff input:focus{border-color:var(--acc)}
-.news-x{position:sticky;top:0;float:right;margin:-10px -8px 0 8px;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--brd);background:var(--card);color:var(--txt);font-size:1rem;line-height:1;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center;padding:0}
+.news-x,.modal-x{position:sticky;top:0;float:right;margin:-10px -8px 0 8px;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--brd);background:var(--card);color:var(--txt);font-size:1rem;line-height:1;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center;padding:0}
 /* Téléphone : aucun champ ne doit dépasser son bloc (un champ dans une ligne flex garde sinon sa largeur propre ; sur iPhone, les champs date/heure aussi) */
 .ff input,.ff select,.ff textarea,.recqinp{min-width:0;max-width:100%}
 input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:2.5em;line-height:1.2}
@@ -2099,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1330';
+var APP_VERSION = '2026.12.04-1400';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3067,6 +3067,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:138, d:'04/12/2026', tag:'all', t:'Croix ✕ dans toutes les fenêtres', x:'Toutes les fenêtres pop-up ont maintenant une petite croix en haut à droite pour les fermer, comme dans Nouveautés.'},
   {n:137, d:'04/12/2026', tag:'all', t:'Inventaire : un article compté ne revient plus à chaque retrait', x:'Un article déjà sous son seuil et qui vient d\'être compté n\'est plus redemandé à chaque carton retiré : il revient après 14 jours (réglable dans Admin › Stock), ou tout de suite s\'il tombe à 0 carton, ou s\'il repasse au-dessus du seuil puis redescend.'},
   {n:136, d:'04/12/2026', tag:'all', t:'Alertes : plus de faux chiffre au chargement', x:'Au démarrage, la pastille et la liste des alertes pouvaient afficher trop d\'alertes (ex. 11 au lieu de 2) le temps que les commandes se chargent. Elles attendent maintenant les commandes et se mettent à jour toutes seules.'},
   {n:135, d:'04/12/2026', tag:'all', t:'Stock : Atelier devient BAT 1, Réserve devient BAT 2', x:'Dans Stock, les deux zones s\'appellent maintenant BAT 1 (ex-Atelier) et BAT 2 (ex-Réserve), pour mieux les différencier : onglets, inventaire, transferts, alertes, exports, journal et réglages. Les données ne changent pas.'},
@@ -5482,6 +5483,25 @@ function om(id){
   document.getElementById(id).classList.add('open');
 }
 function cm(id){ document.getElementById(id).classList.remove('open'); }
+// Petite croix ✕ en haut à droite de toutes les fenêtres pop-up (comme dans Nouveautés) : équivaut à cliquer à côté de la fenêtre,
+// donc chaque fenêtre garde sa propre façon de se fermer. Ajoutée automatiquement à l'ouverture.
+function modalXEnsure(){
+  try{
+    var list = document.querySelectorAll('.mover.open');
+    for(var i=0;i<list.length;i++){
+      var ov = list[i], md = ov.querySelector(':scope > .modal, :scope > .cmod');
+      if(!md || md.querySelector(':scope > .news-x, :scope > .modal-x')) continue;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'modal-x'; b.textContent = '✕';
+      b.setAttribute('aria-label', 'Fermer'); b.title = 'Fermer';
+      b.onclick = (function(o){ return function(e){ e.stopPropagation(); o.click(); }; })(ov);
+      md.insertBefore(b, md.firstChild);
+    }
+  }catch(e){}
+}
+try{
+  new MutationObserver(function(){ modalXEnsure(); }).observe(document.documentElement, {subtree:true, childList:true, attributes:true, attributeFilter:['class']});
+}catch(e){}
 
 // ── Import des produits du stock numérique depuis la liste des formats numériques ──
 // Rangement automatique d'après le code ; les formats non reconnus sont « Ne pas créer » par défaut (à choisir en un clic).
