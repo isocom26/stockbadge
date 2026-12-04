@@ -2099,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1445';
+var APP_VERSION = '2026.12.04-1500';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3078,6 +3078,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:141, d:'04/12/2026', tag:'admin', t:'Droits : libellé de la réclamation de retard', x:'Le droit « Peut gérer les réclamations de retard de livraison » ne parle plus de frais d\'envoi (champ retiré de l\'onglet).'},
   {n:140, d:'04/12/2026', tag:'all', t:'Liste des statuts : « Avec SAV » en dernier', x:'Dans Tableau de bord › Commandes, le filtre « Avec SAV » est maintenant tout en bas de la liste des statuts.'},
   {n:139, d:'04/12/2026', tag:'admin', t:'Admin : le nom d\'un compte est modifiable', x:'Dans Admin › Droits, la fenêtre de chaque compte a un champ « Nom affiché » (modifiable par ceux qui ont accès à Admin). Le nouveau nom s\'applique aux listes et, pour la personne concernée, à ses prochains enregistrements. Le mot de passe et l\'e-mail restent à changer par l\'utilisateur dans Mon compte.'},
   {n:138, d:'04/12/2026', tag:'all', t:'Croix ✕ dans toutes les fenêtres', x:'Toutes les fenêtres pop-up ont maintenant une petite croix en haut à droite pour les fermer, comme dans Nouveautés.'},
@@ -11240,7 +11241,7 @@ var PERMS_LIST = [
   {key:'savAlert',   label:'🔔 Reçoit les alertes SAV (bandeau + pastille quand un SAV est déclaré) — admin les reçoit toujours'},
   {key:'emportAlert', label:'🚶 Reçoit les alertes « Disponible à l\'emport » (bandeau + notification quand une commande est déposée à l\'accueil) — admin et direction les reçoivent toujours'},
   {key:'suiviSaisie', label:'📮 Peut saisir les suivis d\'expédition (colis, n° de suivi) — admin et direction l\'ont toujours'},
-  {key:'reclamLiv', label:'📨 Peut gérer les réclamations de retard de livraison (« Réclamation faite », frais d\'envoi) — admin et direction l\'ont toujours'},
+  {key:'reclamLiv', label:'📨 Peut gérer les réclamations de retard de livraison (« Réclamation faite ») — admin et direction l\'ont toujours'},
   {key:'livAlert',  label:'⏱ Reçoit les alertes de livraison (bandeau « Colis en retard » / « Problème de livraison » + pastille LIV) — admin et direction les reçoivent toujours'},
   {key:'suiviConf',  label:'✅ Peut confirmer les expéditions (bouton « Confirmé (mail envoyé) ») — admin et direction l\'ont toujours'},
   {key:'suiviConfAlert',  label:'🟠 Reçoit l\'alerte « à confirmer » (bandeau + pastille CONF) — admin et direction la reçoivent toujours'},
