@@ -2099,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.08-1000';
+var APP_VERSION = '2026.12.08-1100';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3078,6 +3078,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:143, d:'08/12/2026', tag:'admin', t:'Retard livraison : choix « Non éligible »', x:'Quand une réclamation est impossible, le bouton « 🚫 Non éligible » (ou le choix dans la fenêtre de réclamation) sort le colis de la liste « À réclamer » et du compteur LIV. Il apparaît dans un nouveau filtre « Non éligibles », avec la date, le nom et un motif facultatif ; il peut être modifié ou retiré.'},
   {n:142, d:'08/12/2026', tag:'all', t:'Suivi d\'expédition : plusieurs colis d\'un coup', x:'Dans « Ajouter un colis », le champ n° de suivi accepte plusieurs numéros (un par ligne, ou collés ensemble, séparés par espace, virgule ou point-virgule) : un colis est créé par numéro, avec le même transporteur et la même date. Les numéros déjà présents sur la commande sont ignorés. Dans les tableaux, tous les colis d\'une commande sont maintenant affichés (plus de « +N autres »).'},
   {n:141, d:'04/12/2026', tag:'admin', t:'Droits : libellé de la réclamation de retard', x:'Le droit « Peut gérer les réclamations de retard de livraison » ne parle plus de frais d\'envoi (champ retiré de l\'onglet).'},
   {n:140, d:'04/12/2026', tag:'all', t:'Liste des statuts : « Avec SAV » en dernier', x:'Dans Tableau de bord › Commandes, le filtre « Avec SAV » est maintenant tout en bas de la liste des statuts.'},
@@ -9604,7 +9605,7 @@ function rlvBuild(c, cid, k, now){
   if(!late) return null;
   if(livre ? (now - livre > RLV_HORIZON) : (now - depart > RLV_HORIZON)) return null;
   var reclam = k.reclam || null, deadline = livre ? livre + rule.fenetre*864e5 : 0, state;
-  if(reclam) state = 'reclamee'; else if(!livre) state = 'enretard'; else if(now < deadline) state = 'areclamer'; else state = 'expiree';
+  if(reclam) state = (reclam.st === 'noneligible' ? 'noneligible' : 'reclamee'); else if(!livre) state = 'enretard'; else if(now < deadline) state = 'areclamer'; else state = 'expiree';
   return {cmdId:cid, c:c, k:k, kid:k.id, num:String(k.num).trim(), transp:k.transp, tkey:rule.key, svc:k.svc || '', rule:rule,
     depart:depart, prevu:prevuD.getTime(), livre:livre, retardJ:retardJ, flag:flag, deadline:deadline, state:state, reclam:reclam};
 }
@@ -9615,7 +9616,7 @@ function rlvItems(now){
     var c = byId[cid]; if(!c) return;
     colisList(c).forEach(function(k){ var it = rlvBuild(c, cid, k, now); if(it) out.push(it); });
   });
-  var ord = {areclamer:0, enretard:1, reclamee:2, expiree:3};
+  var ord = {areclamer:0, enretard:1, reclamee:2, noneligible:3, expiree:4};
   return out.sort(function(a, b){
     if(a.state !== b.state) return ord[a.state] - ord[b.state];
     if(a.state === 'areclamer') return a.deadline - b.deadline;
@@ -9656,15 +9657,15 @@ function rlvRender(){
   var el = document.getElementById('dash-panel-retard'); if(!el) return;
   var now = Date.now(), all = rlvItems(now), canEdit = canReclamLiv();
   var base = _rlvT ? all.filter(function(it){ return it.tkey === _rlvT; }) : all;
-  var cnt = {areclamer:0, enretard:0, reclamee:0, expiree:0}; base.forEach(function(it){ cnt[it.state]++; });
+  var cnt = {areclamer:0, enretard:0, reclamee:0, noneligible:0, expiree:0}; base.forEach(function(it){ cnt[it.state]++; });
   var list = _rlvF === 'all' ? base : base.filter(function(it){ return it.state === _rlvF; });
   var aRec = base.filter(function(it){ return it.state === 'areclamer'; });
   var got = 0, nbOk = 0, nbRec = 0;
-  base.forEach(function(it){ if(it.reclam){ nbRec++; if(it.reclam.st === 'acceptee'){ nbOk++; got += parseFloat(String(it.reclam.montant||0).replace(',', '.')) || 0; } } });
+  base.forEach(function(it){ if(it.reclam && it.reclam.st !== 'noneligible'){ nbRec++; if(it.reclam.st === 'acceptee'){ nbOk++; got += parseFloat(String(it.reclam.montant||0).replace(',', '.')) || 0; } } });
   var chip = function(k, label){ var on = _rlvF === k; return '<button type="button" onclick="rlvSetF(\''+k+'\')" style="font-size:.76rem;font-weight:700;padding:6px 11px;border-radius:99px;border:1.5px solid '+(on ? 'var(--acc)' : 'var(--brd)')+';background:'+(on ? 'var(--acc)' : 'var(--sur)')+';color:'+(on ? '#000' : 'var(--txt)')+';cursor:pointer;font-family:Open Sans,sans-serif;white-space:nowrap">'+label+'</button>'; };
   var h = '<div style="font-size:.76rem;color:var(--mut);margin-bottom:8px">Colis livrés en retard (ou en retard en ce moment). Le délai de réclamation court à partir de la livraison. Délais et fenêtres : Admin › Réglages › Expédition › Retards de livraison.</div>';
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;overflow-x:auto">'+
-    chip('areclamer', '⏰ À réclamer ('+cnt.areclamer+')')+chip('enretard', '🚚 En retard ('+cnt.enretard+')')+chip('reclamee', '📨 Réclamées ('+cnt.reclamee+')')+chip('expiree', '⛔ Expirées ('+cnt.expiree+')')+chip('all', 'Tout ('+base.length+')')+'</div>';
+    chip('areclamer', '⏰ À réclamer ('+cnt.areclamer+')')+chip('enretard', '🚚 En retard ('+cnt.enretard+')')+chip('reclamee', '📨 Réclamées ('+cnt.reclamee+')')+chip('noneligible', '🚫 Non éligibles ('+cnt.noneligible+')')+chip('expiree', '⛔ Expirées ('+cnt.expiree+')')+chip('all', 'Tout ('+base.length+')')+'</div>';
   h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><select onchange="rlvSetT(this.value)" style="background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none">'+
     '<option value=""'+(_rlvT ? '' : ' selected')+'>Tous les transporteurs</option><option value="chronopost"'+(_rlvT === 'chronopost' ? ' selected' : '')+'>Chronopost</option><option value="colissimo"'+(_rlvT === 'colissimo' ? ' selected' : '')+'>Colissimo</option></select>'+
     '<span style="font-size:.76rem;color:var(--mut)">À réclamer : <strong style="color:var(--txt)">'+aRec.length+'</strong>'+
@@ -9686,13 +9687,18 @@ function rlvRender(){
       rec = '<div style="font-weight:800;color:'+col+'">⏰ reste '+rlvLeftText(left)+'</div><div style="font-size:.68rem;color:var(--mut)">jusqu\'au '+new Date(it.deadline).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'})+' '+new Date(it.deadline).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})+'</div>';
       recActs = '<button type="button" onclick="rlvCopyNum(\''+esc(it.num)+'\')" style="'+rlvBtn()+'">📋 N° de suivi</button>'+
         (it.rule.url ? '<a href="'+esc(it.rule.url)+'" target="_blank" rel="noopener" style="'+rlvBtn()+';text-decoration:none;display:inline-block">↗ Formulaire</a>' : '')+
-        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button>' : '')+'';
+        (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn(true)+'">📨 Réclamation faite</button><button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',\'noneligible\')" style="'+rlvBtn()+'">🚫 Non éligible</button>' : '')+'';
     } else if(it.state === 'reclamee'){
       var r = it.reclam, stl = {envoyee:'⏳ envoyée', acceptee:'✅ acceptée', refusee:'❌ refusée'}[r.st] || '📨 faite';
       rec = '<div style="font-weight:800;color:var(--grn)">'+stl+'</div><div style="font-size:.68rem;color:var(--mut)">le '+esc(livFmtDate(r.at))+(r.byName ? ' par '+esc(r.byName) : '')+(r.ref ? ' · dossier '+esc(r.ref) : '')+(r.st === 'acceptee' && r.montant ? ' · '+esc(rlvEur(parseFloat(String(r.montant).replace(',', '.')))) : '')+'</div>';
       recActs = (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">✏️ Modifier</button>' : '');
+    } else if(it.state === 'noneligible'){
+      var rn = it.reclam;
+      rec = '<div style="font-weight:800;color:var(--mut)">🚫 non éligible</div><div style="font-size:.68rem;color:var(--mut)">le '+esc(livFmtDate(rn.at))+(rn.byName ? ' par '+esc(rn.byName) : '')+(rn.note ? ' · '+esc(rn.note) : '')+'</div>';
+      recActs = (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\')" style="'+rlvBtn()+'">✏️ Modifier</button>' : '');
     } else if(it.state === 'enretard'){
       rec = '<div style="color:var(--mut);font-size:.74rem">Réclamation possible à la livraison</div>';
+      recActs = (canEdit ? '<button type="button" onclick="rlvOpen(\''+esc(it.cmdId)+'\',\''+esc(it.kid)+'\',\'noneligible\')" style="'+rlvBtn()+'">🚫 Non éligible</button>' : '');
     } else {
       rec = '<div style="color:var(--red);font-weight:700;font-size:.78rem">⛔ délai dépassé</div><div style="font-size:.68rem;color:var(--mut)">depuis le '+esc(rlvDay(it.deadline))+'</div>';
     }
@@ -9736,20 +9742,20 @@ function rlvCopyNum(num){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).then(function(){ toast('📋 N° de suivi copié'); }).catch(fallback); else fallback();
 }
 var _rlvSel = null;
-function rlvOpen(cid, kid){
+function rlvOpen(cid, kid, pre){
   if(!canReclamLiv()) return;
   var it = rlvFind(cid, kid); if(!it) return;
   _rlvSel = {cid:cid, kid:kid};
-  var r = it.reclam || {}, inp = 'width:100%;background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px 10px;outline:none';
+  var r = it.reclam || {}, cur = r.st || pre || 'envoyee', inp = 'width:100%;background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px 10px;outline:none';
   var b = document.getElementById('rlv-modal-body'); if(!b) return;
   b.innerHTML = '<div style="font-weight:800">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.76rem;color:var(--mut);margin-bottom:10px">'+esc(RLV_LAB[it.tkey] || '')+' · '+esc(it.num)+'</div>'+
     '<div class="ff"><label>N° de dossier / réclamation (si on vous en a donné un)</label><input type="text" id="rlv-ref" value="'+esc(r.ref || '')+'" style="'+inp+'"></div>'+
     '<div class="ff"><label>Résultat</label><select id="rlv-st" onchange="document.getElementById(\'rlv-mont-wrap\').style.display = this.value === \'acceptee\' ? \'\' : \'none\'" style="'+inp+'">'+
-      [['envoyee', '⏳ Envoyée, en attente de réponse'], ['acceptee', '✅ Acceptée (remboursement obtenu)'], ['refusee', '❌ Refusée']].map(function(o){ return '<option value="'+o[0]+'"'+((r.st || 'envoyee') === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
-    '<div class="ff" id="rlv-mont-wrap" style="display:'+(r.st === 'acceptee' ? '' : 'none')+'"><label>Montant remboursé (€)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="rlv-mont" value="'+(r.montant == null ? '' : esc(r.montant))+'" style="'+inp+'"></div>'+
-    '<div class="ff"><label>Note</label><textarea rows="2" id="rlv-note" style="'+inp+';resize:vertical;font-family:inherit">'+esc(r.note || '')+'</textarea></div>'+
+      [['envoyee', '⏳ Envoyée, en attente de réponse'], ['acceptee', '✅ Acceptée (remboursement obtenu)'], ['refusee', '❌ Refusée'], ['noneligible', '🚫 Non éligible (réclamation impossible)']].map(function(o){ return '<option value="'+o[0]+'"'+(cur === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
+    '<div class="ff" id="rlv-mont-wrap" style="display:'+(cur === 'acceptee' ? '' : 'none')+'"><label>Montant remboursé (€)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="rlv-mont" value="'+(r.montant == null ? '' : esc(r.montant))+'" style="'+inp+'"></div>'+
+    '<div class="ff"><label>Note (pour « Non éligible » : le motif)</label><textarea rows="2" id="rlv-note" style="'+inp+';resize:vertical;font-family:inherit">'+esc(r.note || '')+'</textarea></div>'+
     '<div class="macts"><button class="btn bsec" onclick="cm(\'m-rlv\')">Annuler</button><button class="btn bsuc" onclick="rlvSave()">✅ Enregistrer</button></div>'+
-    (it.reclam ? '<button type="button" onclick="rlvUndo()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--mut);font-size:.78rem;cursor:pointer">Retirer « Réclamation faite »</button>' : '');
+    (it.reclam ? '<button type="button" onclick="rlvUndo()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--mut);font-size:.78rem;cursor:pointer">Retirer cette décision</button>' : '');
   om('m-rlv');
 }
 function rlvSave(){
@@ -9763,11 +9769,11 @@ function rlvSave(){
   if(v('rlv-note')) rc.note = v('rlv-note');
   if(st === 'acceptee' && mont !== ''){ var m = parseFloat(mont.replace(',', '.')); if(isNaN(m) || m < 0){ toast('Montant remboursé invalide', 1); return; } rc.montant = m; }
   var u = {}; u['colis/'+_rlvSel.kid+'/reclam'] = rc;
-  fbu('commandes/'+_rlvSel.cid, u).then(function(){ cm('m-rlv'); toast('📨 Réclamation enregistrée'); try{ livAlertsUpdate(); rlvUpdateDot(); }catch(e){} }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+  fbu('commandes/'+_rlvSel.cid, u).then(function(){ cm('m-rlv'); toast(st === 'noneligible' ? '🚫 Marqué non éligible' : '📨 Réclamation enregistrée'); try{ livAlertsUpdate(); rlvUpdateDot(); }catch(e){} }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 function rlvUndo(){
   if(!_rlvSel || !canReclamLiv()) return;
-  if(!confirm('Retirer « Réclamation faite » ? Le colis redevient à réclamer (si le délai court encore).')) return;
+  if(!confirm('Retirer cette décision (réclamation faite ou non éligible) ? Le colis redevient à réclamer si le délai court encore.')) return;
   var u = {}; u['colis/'+_rlvSel.kid+'/reclam'] = null;
   fbu('commandes/'+_rlvSel.cid, u).then(function(){ cm('m-rlv'); toast('Réclamation retirée'); try{ livAlertsUpdate(); rlvUpdateDot(); }catch(e){} }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
