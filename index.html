@@ -2099,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.04-1500';
+var APP_VERSION = '2026.12.08-1000';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3078,6 +3078,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:142, d:'08/12/2026', tag:'all', t:'Suivi d\'expédition : plusieurs colis d\'un coup', x:'Dans « Ajouter un colis », le champ n° de suivi accepte plusieurs numéros (un par ligne, ou collés ensemble, séparés par espace, virgule ou point-virgule) : un colis est créé par numéro, avec le même transporteur et la même date. Les numéros déjà présents sur la commande sont ignorés. Dans les tableaux, tous les colis d\'une commande sont maintenant affichés (plus de « +N autres »).'},
   {n:141, d:'04/12/2026', tag:'admin', t:'Droits : libellé de la réclamation de retard', x:'Le droit « Peut gérer les réclamations de retard de livraison » ne parle plus de frais d\'envoi (champ retiré de l\'onglet).'},
   {n:140, d:'04/12/2026', tag:'all', t:'Liste des statuts : « Avec SAV » en dernier', x:'Dans Tableau de bord › Commandes, le filtre « Avec SAV » est maintenant tout en bas de la liste des statuts.'},
   {n:139, d:'04/12/2026', tag:'admin', t:'Admin : le nom d\'un compte est modifiable', x:'Dans Admin › Droits, la fenêtre de chaque compte a un champ « Nom affiché » (modifiable par ceux qui ont accès à Admin). Le nouveau nom s\'applique aux listes et, pour la personne concernée, à ses prochains enregistrements. Le mot de passe et l\'e-mail restent à changer par l\'utilisateur dans Mon compte.'},
@@ -9968,15 +9969,17 @@ function suiviShipDatesHtml(c){
 function suiviRowLinksHtml(c){
   var list = colisList(c);
   if(!list.length) return (c && c.livraison && c.livraison.mode) ? '<span style="font-size:.72rem;color:var(--mut)">'+esc(c.livraison.mode)+'</span>' : '<span style="color:var(--mut)">—</span>';
-  var out = list.slice(0,3).map(function(k){
-    var u = suiviTrackUrl(k.transp, k.num);
-    return '<div style="line-height:1.25">'+
-      '<div style="font-size:.66rem;font-weight:700;color:var(--mut)">'+esc(k.transp||'—')+'</div>'+
+  // Tous les colis sont affichés (le libellé du transporteur n'est répété que lorsqu'il change)
+  var out = [], lastT = null;
+  list.forEach(function(k){
+    var u = suiviTrackUrl(k.transp, k.num), t = k.transp || '—';
+    out.push('<div style="line-height:1.25">'+
+      (t !== lastT ? '<div style="font-size:.66rem;font-weight:700;color:var(--mut)">'+esc(t)+'</div>' : '')+
       (u ? '<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="Ouvrir le suivi chez le transporteur" style="font-size:.72rem;font-family:monospace;color:var(--blu);text-decoration:underline;white-space:nowrap">'+esc(k.num||'')+'</a>'
          : '<span style="font-size:.72rem;font-family:monospace;color:var(--txt);white-space:nowrap">'+esc(k.num||'')+'</span>')+
-    '</div>';
+    '</div>');
+    lastT = t;
   });
-  if(list.length > 3) out.push('<div style="font-size:.66rem;color:var(--mut)">+'+(list.length-3)+' autre(s)</div>');
   return '<div style="display:flex;flex-direction:column;gap:4px">'+out.join('')+'</div>';
 }
 function suiviFindColis(cmdId, kid){
@@ -10046,7 +10049,8 @@ function dashSuiviBlockHtml(c){
       '</div>'+
       '<div id="dash-suivi-form" style="display:none;margin-top:8px">'+
         '<select id="dash-suivi-transp" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px;margin-bottom:8px">'+opts+'</select>'+
-        '<input type="text" id="dash-suivi-num" maxlength="40" placeholder="N° de suivi" autocomplete="off" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px;margin-bottom:8px">'+
+        '<textarea id="dash-suivi-num" rows="2" maxlength="2000" placeholder="N° de suivi (plusieurs colis : un n° par ligne, ou collés ensemble)" autocomplete="off" oninput="dashSuiviCount()" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px;margin-bottom:4px;font-family:monospace;resize:vertical"></textarea>'+
+        '<div id="dash-suivi-cnt" style="font-size:.72rem;color:var(--mut);margin-bottom:8px"></div>'+
         '<label style="display:block;font-size:.74rem;color:var(--mut);margin-bottom:4px">Date d\'expédition</label>'+
         '<input type="date" id="dash-suivi-date" value="'+suiviTodayIso()+'" max="'+suiviTodayIso()+'" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px;margin-bottom:8px">'+
         '<button onclick="dashSuiviSubmit(\''+c.id+'\')" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:.86rem;cursor:pointer">Valider</button>'+
@@ -10214,17 +10218,40 @@ function dashSuiviRefreshAll(cmdId){
   if(typeof dashRunSearch === 'function') dashRunSearch();
   var mb = document.getElementById('suivi-list-body'); if(mb && document.getElementById('m-suivi').classList.contains('open')) mb.innerHTML = suiviModalHtml();
 }
+// Lit une liste de n° de suivi collée ou saisie : séparés par retour à la ligne, espace, virgule ou point-virgule ; doublons retirés
+function dashSuiviParse(txt){
+  var seen = {}, out = [];
+  String(txt||'').split(/[\s,;]+/).forEach(function(x){
+    x = x.trim(); if(x && x.length <= 40 && !seen[x]){ seen[x] = 1; out.push(x); }
+  });
+  return out;
+}
+function dashSuiviCount(){
+  var nEl = document.getElementById('dash-suivi-num'), o = document.getElementById('dash-suivi-cnt');
+  if(!nEl || !o) return;
+  var n = dashSuiviParse(nEl.value).length;
+  o.textContent = n > 1 ? n+' colis seront ajoutés' : '';
+}
 function dashSuiviSubmit(cmdId){
   if(!canSuiviSaisie()) return;
   var tEl = document.getElementById('dash-suivi-transp'), nEl = document.getElementById('dash-suivi-num');
-  var transp = tEl ? tEl.value : '', num = nEl ? nEl.value.trim() : '';
-  if(!num){ toast('Saisis le n° de suivi', 1); return; }
+  var transp = tEl ? tEl.value : '', nums = dashSuiviParse(nEl ? nEl.value : '');
+  if(!nums.length){ toast('Saisis le n° de suivi', 1); return; }
   if(!transp){ toast('Choisis un transporteur', 1); return; }
-  var entry = {transp:transp, num:num, at:Date.now(), shipAt:suiviReadDate('dash-suivi-date'), byName:getMyName()};
-  if(me && me.uid) entry.byUid = me.uid;
-  fbs('commandes/'+cmdId+'/colis/'+gid(), entry)
-    .then(function(){ toast('✅ Colis ajouté — à confirmer'); dashSuiviRefreshAll(cmdId); })
-    .catch(function(){ toast('Erreur d\'enregistrement du colis', 1); });
+  var c = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId];
+  var have = {}; if(c) colisList(c).forEach(function(k){ have[String(k.num||'').trim()] = 1; });
+  var fresh = nums.filter(function(n){ return !have[n]; }), skipped = nums.length - fresh.length;
+  if(!fresh.length){ toast('Ces n° sont déjà sur la commande', 1); return; }
+  var at = Date.now(), shipAt = suiviReadDate('dash-suivi-date'), upd = {};
+  fresh.forEach(function(num){
+    var entry = {transp:transp, num:num, at:at, shipAt:shipAt, byName:getMyName()};
+    if(me && me.uid) entry.byUid = me.uid;
+    var kid = gid(); while(upd['colis/'+kid]) kid = gid();
+    upd['colis/'+kid] = entry;
+  });
+  fbu('commandes/'+cmdId, upd)
+    .then(function(){ toast('✅ '+(fresh.length > 1 ? fresh.length+' colis ajoutés' : 'Colis ajouté')+' — à confirmer'+(skipped ? ' ('+skipped+' déjà présent'+(skipped > 1 ? 's' : '')+')' : '')); dashSuiviRefreshAll(cmdId); })
+    .catch(function(){ toast('Erreur d\'enregistrement des colis', 1); });
 }
 function suiviConfirm(cmdId){
   if(!canSuiviConf()) return;
