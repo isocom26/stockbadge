@@ -3096,7 +3096,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
-  {n:146, d:'09/12/2026', tag:'dashboard', t:'Nouvel onglet « Suivi transporteur » (et Aujourd\'hui + Capacité fusionnés)', x:'Tableau de bord › Suivi transporteur remplace le tableau Excel des envois par transporteurs (DSV, Safal) et coursiers (TBF, Transeco). On choisit d\'abord le transporteur ou le coursier, on saisit le client, l\'adresse (mémorisée et reproposée la fois suivante), le poids et le demandeur : le prix se calcule tout seul (DSV : zone du département, forfait ou prix aux 100 kg, frais, indexation carburant du mois ; TBF : zone de la commune et tranche de poids). Le prix total s\'affiche en gros, avec dessous le prix et le carburant. Safal et Transeco : prix saisi à la main. On suit l\'enlèvement demandé / effectué et on contrôle la facture (écart). Tarifs, zones, frais et indexation sont réglables dans Admin › Réglages › Expédition › Suivi transporteurs, avec l\'import de l\'ancien tableau Excel. Droit : sous-onglet « Suivi transporteur » dans les droits du Tableau de bord. Par ailleurs, « Capacité » est maintenant affichée sous « Aujourd\'hui » (un seul onglet).'},
+  {n:146, d:'09/12/2026', tag:'dashboard', t:'Nouvel onglet « Suivi transporteur » (et Aujourd\'hui + Capacité fusionnés)', x:'Tableau de bord › Suivi transporteur remplace le tableau Excel des envois par transporteurs (DSV, Safal) et coursiers (TBF, Transeco). On choisit d\'abord le transporteur ou le coursier, on saisit le client, l\'adresse (mémorisée et reproposée la fois suivante), le poids et le demandeur : le prix se calcule tout seul (DSV : zone du département, forfait ou prix aux 100 kg, frais, indexation carburant du mois ; TBF : zone de la commune et tranche de poids). Le prix total s\'affiche en gros, avec dessous le prix et le carburant. Safal et Transeco : prix saisi à la main. On suit l\'enlèvement demandé / effectué. Contrôle des factures : bouton « OK » sur chaque course (ou « Tout le mois OK »), commentaire, montant de facture facultatif avec écart, filtre « À contrôler » ; les mois sont séparés par des bandeaux grisés en alternance. Tarifs, zones, frais et indexation sont réglables dans Admin › Réglages › Expédition › Suivi transporteurs, avec l\'import de l\'ancien tableau Excel. Droit : sous-onglet « Suivi transporteur » dans les droits du Tableau de bord. Par ailleurs, « Capacité » est maintenant affichée sous « Aujourd\'hui » (un seul onglet).'},
   {n:145, d:'09/12/2026', tag:'maint', t:'Notifications de maintenance : uniquement les rappels', x:'La notification quotidienne de maintenance ne compte plus les machines hors service ou en entretien (ni les plateaux et têtes à problème) : seulement les rappels de maintenance à faire. Ces machines restent signalées par la pastille rouge de l\'onglet Maintenance et dans les tableaux.'},
   {n:144, d:'09/12/2026', tag:'all', t:'Dépiautage : tirets des formats corrigés automatiquement', x:'Quand un format du QR n\'existe pas tel quel mais qu\'une seule référence du catalogue lui correspond sans tenir compte des tirets et espaces (ex. PCAREC1850 devient PCAREC-1850), l\'aperçu la prend directement et l\'indique (« corrigé, lu : … »). Plus besoin de cliquer sur « corriger ». S\'il y a un doute (plusieurs correspondances) ou aucune, le format reste signalé en orange comme avant.'},
   {n:143, d:'08/12/2026', tag:'admin', t:'Retard livraison : choix « Non éligible »', x:'Quand une réclamation est impossible, le bouton « 🚫 Non éligible » (ou le choix dans la fenêtre de réclamation) sort le colis de la liste « À réclamer » et du compteur LIV. Il apparaît dans un nouveau filtre « Non éligibles », avec la date, le nom et un motif facultatif ; il peut être modifié ou retiré.'},
@@ -10061,7 +10061,8 @@ function trpItems(){
 }
 
 // ── Écran : liste ──
-var _trpK = '', _trpM = '', _trpC = '', _trpQ = '', _trpMax = 120;
+var _trpK = '', _trpM = '', _trpC = '', _trpQ = '', _trpMax = 120, _trpTodo = false;
+function trpSetTodo(){ _trpTodo = !_trpTodo; _trpMax = 120; trpRenderFilters(); trpRenderList(); }
 function trpOpen(){ trpLoadData(); trpRender(); }
 function trpRenderIfOpen(){ var p = trpEl('dash-panel-transport'); if(p && p.style.display !== 'none') trpRender(); }
 function trpSetK(k){ _trpK = k; _trpC = ''; _trpMax = 120; trpRenderFilters(); trpRenderList(); }
@@ -10085,7 +10086,7 @@ function trpRender(){
 function trpRenderFilters(){
   var cfg = trpCfg(), items = trpItems(), ch = trpEl('trp-chips'); if(!ch) return;
   var chip = function(k, label){ var on = _trpK === k; return '<button type="button" onclick="trpSetK(\''+k+'\')" style="font-size:.76rem;font-weight:700;padding:6px 11px;border-radius:99px;border:1.5px solid '+(on ? 'var(--acc)' : 'var(--brd)')+';background:'+(on ? 'var(--acc)' : 'var(--sur)')+';color:'+(on ? '#000' : 'var(--txt)')+';cursor:pointer;font-family:Open Sans,sans-serif;white-space:nowrap">'+label+'</button>'; };
-  ch.innerHTML = chip('', 'Tout') + chip('transporteur', '🚛 Transporteurs') + chip('coursier', '🏍️ Coursiers');
+  ch.innerHTML = chip('', 'Tout') + chip('transporteur', '🚛 Transporteurs') + chip('coursier', '🏍️ Coursiers') + '<button type="button" onclick="trpSetTodo()" style="font-size:.76rem;font-weight:700;padding:6px 11px;border-radius:99px;border:1.5px solid '+(_trpTodo ? 'var(--acc)' : 'var(--brd)')+';background:'+(_trpTodo ? 'var(--acc)' : 'var(--sur)')+';color:'+(_trpTodo ? '#000' : 'var(--txt)')+';cursor:pointer;font-family:Open Sans,sans-serif;white-space:nowrap">⏳ À contrôler</button>';
   var months = {}; items.forEach(function(e){ if(e.date) months[trpMonthKey(e.date)] = 1; });
   var ml = Object.keys(months).sort().reverse(), fm = trpEl('trp-fm');
   if(fm) fm.innerHTML = '<option value="">Tous les mois</option>' + ml.map(function(k){ return '<option value="'+k+'"'+(_trpM === k ? ' selected' : '')+'>'+esc(trpMonthLabel(k))+'</option>'; }).join('');
@@ -10093,14 +10094,35 @@ function trpRenderFilters(){
   if(fc) fc.innerHTML = '<option value="">Tous</option>' + cfg.carriers.filter(function(c){ return !_trpK || c.kind === _trpK; }).map(function(c){ return '<option value="'+esc(c.id)+'"'+(_trpC === c.id ? ' selected' : '')+'>'+esc(c.nom)+'</option>'; }).join('');
 }
 function trpFactureInfo(e){
-  var f = e.facture;
-  if(f && f.tot != null && !isNaN(f.tot)){
-    if(e.tot == null) return {cls:'mut', txt:'🧾 Facture ' + trpEur(f.tot), todo:false};
+  var f = e.facture || {}, hasTot = f.tot != null && !isNaN(f.tot), who = f.by ? ' · ' + f.by + (f.at ? ' le ' + new Date(f.at).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) : '') : '';
+  if(f.ok) return {cls:'grn', txt:'✅ Facture OK' + (hasTot ? ' (' + trpEur(f.tot) + ')' : '') + who, todo:false, ok:true};
+  if(hasTot){
+    if(e.tot == null) return {cls:'mut', txt:'🧾 Facture ' + trpEur(f.tot), todo:true};
     var ec = trpR2(f.tot - e.tot);
-    return Math.abs(ec) <= 0.05 ? {cls:'grn', txt:'✅ Facture conforme (' + trpEur(f.tot) + ')', todo:false} : {cls:'red', txt:'⚠ Facture ' + trpEur(f.tot) + ' · écart ' + (ec > 0 ? '+' : '') + trpEur(ec), todo:false, ecart:ec};
+    return Math.abs(ec) <= 0.05 ? {cls:'grn', txt:'✅ Facture conforme (' + trpEur(f.tot) + ')', todo:false, ok:true} : {cls:'red', txt:'⚠ Facture ' + trpEur(f.tot) + ' · écart ' + (ec > 0 ? '+' : '') + trpEur(ec), todo:true, ecart:ec};
   }
-  if(f && f.ok) return {cls:'grn', txt:'✅ Facture OK', todo:false};
   return {cls:'mut', txt:'⏳ Facture à contrôler', todo:true};
+}
+// Contrôle de facture en un clic (sans ouvrir la fiche) : « OK » = le prix correspond à la facture reçue
+function trpQuickOk(id){
+  var e = S_trpData && S_trpData[id]; if(!e) return;
+  var f = e.facture || {};
+  if(f.ok){ if(!confirm('Retirer le « Facture OK » de cette course ?')) return; var g = Object.assign({}, f); delete g.ok; delete g.by; var u0 = {}; u0[id + '/facture'] = (g.tot != null) ? g : null; return fbu('transports', u0).then(function(){ toast('Contrôle retiré'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); }); }
+  var nf = Object.assign({}, f, {ok:true, at:Date.now(), by:getMyName()});
+  fbu('transports/' + id, {facture:nf}).then(function(){ toast('✅ Facture marquée OK'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+// Tout marquer OK pour un mois (après contrôle de toutes les factures du mois)
+function trpMonthOk(mk){
+  var u = {}, n = 0, now = Date.now(), me0 = getMyName();
+  trpItems().forEach(function(e){
+    if(!e.date || trpMonthKey(e.date) !== mk || e.tot == null) return;
+    if(_trpK && e.kind !== _trpK) return; if(_trpC && e.carrier !== _trpC) return;
+    var f = e.facture || {}; if(f.ok) return;
+    u[e.id + '/facture'] = Object.assign({}, f, {ok:true, at:now, by:me0}); n++;
+  });
+  if(!n){ toast('Rien à marquer'); return; }
+  if(!confirm('Marquer « Facture OK » les ' + n + ' course(s) de ' + trpMonthLabel(mk) + ' encore à contrôler ?\n(à faire une fois toutes les factures du mois vérifiées)')) return;
+  fbu('transports', u).then(function(){ toast('✅ ' + n + ' facture(s) marquée(s) OK'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 function trpRenderList(){
   var el = trpEl('trp-list'); if(!el) return;
@@ -10109,6 +10131,7 @@ function trpRenderList(){
     if(_trpK && e.kind !== _trpK) return false;
     if(_trpC && e.carrier !== _trpC) return false;
     if(_trpM && (!e.date || trpMonthKey(e.date) !== _trpM)) return false;
+    if(_trpTodo && !(trpFactureInfo(e).todo && e.tot != null)) return false;
     if(q && trpNormCommune([e.client, e.rue, e.ville, e.cp, e.demandeur, e.cmd, e.note].join(' ')).indexOf(q) < 0) return false;
     return true;
   });
@@ -10117,9 +10140,19 @@ function trpRenderList(){
   if(sum) sum.innerHTML = '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin:2px 0 10px;font-size:.78rem;color:var(--mut)"><span>'+list.length+' course'+(list.length > 1 ? 's' : '')+'</span>'+
     (nbP ? '<span>Total <strong style="font-size:1.05rem;color:var(--txt)">'+esc(trpEur(trpR2(tot)))+'</strong> HT <span style="font-size:.7rem">dont carburant '+esc(trpEur(trpR2(carb)))+'</span></span>' : '')+
     (nbF ? '<span>Factures à contrôler : <strong style="color:var(--txt)">'+nbF+'</strong></span>' : '')+(nbEcart ? '<span style="color:var(--red)">Écarts de facture : <strong>'+nbEcart+'</strong></span>' : '')+'</div>';
-  if(!list.length){ el.innerHTML = '<div style="text-align:center;color:var(--mut);padding:24px 8px;font-size:.84rem">Aucune course. Utilise « ＋ Nouvelle course » pour en ajouter une.</div>'; return; }
-  var h = '';
-  list.slice(0, _trpMax).forEach(function(e){
+  if(!list.length){ el.innerHTML = '<div style="text-align:center;color:var(--mut);padding:24px 8px;font-size:.84rem">'+(_trpTodo ? '✅ Aucune facture à contrôler.' : 'Aucune course. Utilise « ＋ Nouvelle course » pour en ajouter une.')+'</div>'; return; }
+  var h = '', curM = '', shade = false, shown = 0;
+  var mstat = {}; list.forEach(function(e){ var k = e.date ? trpMonthKey(e.date) : '0'; var m = mstat[k] = mstat[k] || {n:0, tot:0, todo:0}; m.n++; if(e.tot != null){ m.tot += e.tot; if(trpFactureInfo(e).todo) m.todo++; } });
+  list.forEach(function(e){
+    if(shown >= _trpMax) return; shown++;
+    var mk = e.date ? trpMonthKey(e.date) : '0';
+    if(mk !== curM){
+      curM = mk; var ms = mstat[mk];
+      shade = (Object.keys(mstat).indexOf(mk) % 2) === 1;
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:'+(h ? '16px' : '4px')+' 0 6px;padding:6px 10px;border-radius:8px;background:'+(shade ? 'var(--brd)' : 'var(--sur)')+';font-size:.78rem"><strong style="font-size:.86rem">'+esc(mk === '0' ? 'Sans date' : trpMonthLabel(mk))+'</strong>'+
+        '<span style="color:var(--mut)">'+ms.n+' course'+(ms.n > 1 ? 's' : '')+(ms.tot ? ' · '+esc(trpEur(trpR2(ms.tot)))+' HT' : '')+(ms.todo ? ' · <span style="color:var(--acc)">'+ms.todo+' à contrôler</span>' : (ms.tot ? ' · <span style="color:var(--grn)">tout contrôlé</span>' : ''))+'</span>'+
+        (ms.todo && mk !== '0' ? '<button type="button" onclick="trpMonthOk(\''+mk+'\')" style="'+trpBtn()+';padding:4px 9px;font-size:.72rem">✅ Tout le mois OK</button>' : '')+'</div>';
+    }
     var car = trpCarrier(cfg, e.carrier), fi = trpFactureInfo(e), ville = [e.cp, e.ville].filter(Boolean).join(' ');
     var price = e.tot != null
       ? '<div style="font-weight:800;font-size:1.08rem;white-space:nowrap">'+esc(trpEur(e.tot))+' <span style="font-size:.66rem;font-weight:600;color:var(--mut)">HT</span></div>'+
@@ -10128,10 +10161,12 @@ function trpRenderList(){
     var meta = [trpDay(e.date), car ? car.nom : e.carrier, ville || (e.rue ? String(e.rue).slice(0, 38) : ''), e.kg ? e.kg + ' kg' : '', e.demandeur ? 'par ' + e.demandeur : ''].filter(Boolean).join(' · ');
     var badges = '';
     if(e.enlOk) badges += '<span style="color:var(--grn)">✅ Enlevé</span>'; else if(e.enlDem) badges += '<span style="color:var(--acc)">📦 Enlèvement demandé</span>';
-    badges += (badges ? ' · ' : '') + '<span style="color:var(--' + fi.cls + ')">'+esc(fi.txt)+'</span>';
-    h += '<div onclick="trpOpenForm(\''+esc(e.id)+'\')" style="cursor:pointer;background:var(--card);border:1.5px solid var(--brd);border-radius:12px;padding:10px 12px;margin-bottom:8px">'+
+    if(e.tot != null || fi.ok) badges += (badges ? ' · ' : '') + '<span style="color:var(--' + fi.cls + ')">'+esc(fi.txt)+'</span>';
+    var okBtn = e.tot != null ? '<button type="button" onclick="event.stopPropagation();trpQuickOk(\''+esc(e.id)+'\')" style="'+trpBtn(false)+';padding:3px 9px;font-size:.7rem;margin-left:8px;'+(fi.ok ? 'color:var(--grn)' : '')+'">'+(fi.ok ? '↩ Retirer OK' : '✅ OK')+'</button>' : '';
+    h += '<div onclick="trpOpenForm(\''+esc(e.id)+'\')" style="cursor:pointer;background:'+(shade ? 'var(--sur)' : 'var(--card)')+';border:1.5px solid var(--brd);border-radius:12px;padding:10px 12px;margin-bottom:8px">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:800;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.client || e.rue || '—')+'</div><div style="font-size:.72rem;color:var(--mut);margin-top:2px">'+esc(meta)+'</div></div><div style="text-align:right;flex-shrink:0">'+price+'</div></div>'+
-      '<div style="font-size:.72rem;margin-top:6px">'+badges+'</div></div>';
+      '<div style="font-size:.72rem;margin-top:6px;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px"><span>'+badges+'</span>'+okBtn+'</div>'+
+      (e.note ? '<div style="font-size:.72rem;color:var(--mut);margin-top:5px;border-top:1px dashed var(--brd);padding-top:4px">💬 '+esc(e.note)+'</div>' : '')+'</div>';
   });
   if(list.length > _trpMax) h += '<button type="button" onclick="trpMore()" style="'+trpBtn()+';width:100%">Afficher plus ('+(list.length - _trpMax)+' restantes)</button>';
   el.innerHTML = h;
@@ -10140,7 +10175,7 @@ function trpRenderList(){
 // ── Formulaire de saisie ──
 var _trpS = null;
 function trpNewState(){
-  return {id:'', date:trpParseDateInput(trpDateInput()), carrier:'', client:'', rue:'', cp:'', ville:'', kg:'', frais:[], geo:'', zone:'', man:false, xs:'', cs:'', pct:'', enlDem:false, enlOk:false, demandeur:getMyName(), cmd:'', note:'', fact:''};
+  return {id:'', date:trpParseDateInput(trpDateInput()), carrier:'', client:'', rue:'', cp:'', ville:'', kg:'', frais:[], geo:'', zone:'', man:false, xs:'', cs:'', pct:'', enlDem:false, enlOk:false, demandeur:getMyName(), cmd:'', note:'', fact:'', factOk:false};
 }
 function trpStateOf(e){
   var s = trpNewState();
@@ -10152,6 +10187,7 @@ function trpStateOf(e){
   if(s.man){ s.xs = e.x != null ? String(e.x) : ''; s.cs = e.carb ? String(e.carb) : ''; }
   else { s.pct = e.pct != null ? String(e.pct) : ''; if(e.zone && car && car.calc === 'zones') s.zone = String(e.zone); }
   if(e.facture && e.facture.tot != null) s.fact = String(e.facture.tot);
+  s.factOk = !!(e.facture && e.facture.ok);
   s._old = e;
   return s;
 }
@@ -10173,7 +10209,7 @@ function trpRead(){
   s.carrier = v('trp-car', s.carrier); s.client = v('trp-cl', s.client); s.rue = v('trp-rue', s.rue); s.cp = v('trp-cp', s.cp); s.ville = v('trp-ville', s.ville);
   s.kg = v('trp-kg', s.kg); s.geo = v('trp-geo', s.geo); s.zone = v('trp-zone', s.zone); s.man = ck('trp-man', s.man);
   s.xs = v('trp-x', s.xs); s.cs = v('trp-c', s.cs); s.pct = v('trp-pct', s.pct);
-  s.enlDem = ck('trp-enlDem', s.enlDem); s.enlOk = ck('trp-enlOk', s.enlOk); s.demandeur = v('trp-dem', s.demandeur); s.cmd = v('trp-cmd', s.cmd); s.note = v('trp-note', s.note); s.fact = v('trp-fact', s.fact);
+  s.enlDem = ck('trp-enlDem', s.enlDem); s.enlOk = ck('trp-enlOk', s.enlOk); s.demandeur = v('trp-dem', s.demandeur); s.cmd = v('trp-cmd', s.cmd); s.note = v('trp-note', s.note); s.fact = v('trp-fact', s.fact); s.factOk = ck('trp-factok', s.factOk);
   var cfg = trpCfg(); if(trpEl('trp-frais')){ s.frais = []; cfg.dsv.frais.forEach(function(f){ var c = trpEl('trp-f-' + f.id); if(c && c.checked) s.frais.push(f.id); }); }
 }
 function trpCompute(s){
@@ -10212,8 +10248,10 @@ function trpFormRender(){
   h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
     fld('Demandé / programmé par', '<input type="text" id="trp-dem" list="trp-dem-l" value="'+esc(s.demandeur)+'" style="'+TRP_INP+'"><datalist id="trp-dem-l">'+nl.map(function(n){ return '<option value="'+esc(n)+'">'; }).join('')+'</datalist>')+
     fld('N° de commande (facultatif)', '<input type="text" id="trp-cmd" value="'+esc(s.cmd)+'" style="'+TRP_INP+'">')+'</div>';
-  h += fld('Facture reçue, HT (contrôle) €', '<input type="number" id="trp-fact" value="'+esc(s.fact)+'" min="0" step="0.01" inputmode="decimal" placeholder="à remplir à réception de la facture" style="'+TRP_INP+'">');
-  h += fld('Note', '<textarea id="trp-note" rows="2" style="'+TRP_INP+';resize:vertical;font-family:inherit">'+esc(s.note)+'</textarea>');
+  h += '<div style="border:1.5px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:10px"><div style="font-size:.76rem;font-weight:700;margin-bottom:6px">🧾 Contrôle de la facture</div>'+
+    '<label style="display:flex;align-items:center;gap:8px;font-size:.88rem;margin-bottom:8px"><input type="checkbox" id="trp-factok"'+(s.factOk ? ' checked' : '')+' style="width:20px;height:20px;accent-color:var(--grn)"> Facture contrôlée : le prix est juste (OK)</label>'+
+    fld('Montant de la facture, HT (€) : facultatif, calcule l\'écart', '<input type="number" id="trp-fact" value="'+esc(s.fact)+'" min="0" step="0.01" inputmode="decimal" style="'+TRP_INP+'">')+'</div>';
+  h += fld('Commentaire', '<textarea id="trp-note" rows="2" placeholder="ex. écart expliqué, surtaxe, litige…" style="'+TRP_INP+';resize:vertical;font-family:inherit">'+esc(s.note)+'</textarea>');
   h += '<div class="macts"><button class="btn bsec" onclick="cm(\'m-trp\')">Annuler</button><button class="btn bsuc" onclick="trpSave()">✅ Enregistrer</button></div>';
   if(s.id && trpCanDelete()) h += '<button type="button" onclick="trpDelete()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--red);font-size:.78rem;cursor:pointer">🗑 Supprimer cette course</button>';
   var b = trpEl('trp-modal-body'); if(b) b.innerHTML = h;
@@ -10308,9 +10346,11 @@ function trpSave(){
     e.zone = res.manual ? undefined : res.zone; e.opts = (res.manual || car.calc !== 'dsv' || !s.frais.length) ? undefined : s.frais; e.geo = (res.manual || car.calc !== 'dsv') ? undefined : (s.geo || undefined);
     e.prixTexte = undefined;
   } else { e.x = undefined; e.carb = undefined; e.tot = undefined; e.pct = undefined; e.zone = undefined; e.opts = undefined; e.geo = undefined; if(!e.prixTexte) e.mode = undefined; }
-  var ft = trpNum(s.fact);
-  if(isFinite(ft)) e.facture = {tot:trpR2(ft), at:(old.facture && old.facture.at) || Date.now()};
-  else if(old.facture && old.facture.ok) e.facture = old.facture; else e.facture = undefined;
+  var ft = trpNum(s.fact), of = old.facture || {}, nf = {};
+  if(isFinite(ft)) nf.tot = trpR2(ft);
+  if(s.factOk){ nf.ok = true; nf.at = of.ok ? (of.at || Date.now()) : Date.now(); nf.by = of.ok ? (of.by || getMyName()) : getMyName(); }
+  else if(nf.tot != null) nf.at = of.at || Date.now();
+  e.facture = (nf.tot != null || nf.ok) ? nf : undefined;
   if(isNew){ e.createdAt = Date.now(); e.createdBy = getMyName(); } else { e.editedAt = Date.now(); e.editedBy = getMyName(); }
   trpClean(e);
   fbs('transports/' + id, e).then(function(){
