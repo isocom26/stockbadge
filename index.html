@@ -2117,7 +2117,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.09-1500';
+var APP_VERSION = '2026.12.09-1600';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3096,6 +3096,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:147, d:'09/12/2026', tag:'dashboard', t:'Suivi transporteur : tarifs coursier 2025, hors zone au km, manutention', x:'Grille TBF / Jouve mise à jour avec les tarifs ISOCOM 2025 et la liste des communes par zone. Hors zone : choix « Hors zone » puis nombre de km (0,68 € du km). Manutention : nombre de demi-heures (13 € chacune). Tarifs modifiables dans Admin › Réglages › Expédition › Suivi transporteurs.'},
   {n:146, d:'09/12/2026', tag:'dashboard', t:'Nouvel onglet « Suivi transporteur » (et Aujourd\'hui + Capacité fusionnés)', x:'Tableau de bord › Suivi transporteur remplace le tableau Excel des envois par transporteurs (DSV, Safal) et coursiers (TBF, Transeco). On choisit d\'abord le transporteur ou le coursier, on saisit le client, l\'adresse (mémorisée et reproposée la fois suivante), le poids et le demandeur : le prix se calcule tout seul (DSV : zone du département, forfait ou prix aux 100 kg, frais, indexation carburant du mois ; TBF : zone de la commune et tranche de poids). Le prix total s\'affiche en gros, avec dessous le prix et le carburant. Safal et Transeco : prix saisi à la main. On suit l\'enlèvement demandé / effectué. Contrôle des factures : bouton « OK » sur chaque course (ou « Tout le mois OK »), commentaire, montant de facture facultatif avec écart, filtre « À contrôler » ; les mois sont séparés par des bandeaux grisés en alternance. Tarifs, zones, frais et indexation sont réglables dans Admin › Réglages › Expédition › Suivi transporteurs, avec l\'import de l\'ancien tableau Excel. Droit : sous-onglet « Suivi transporteur » dans les droits du Tableau de bord. Par ailleurs, « Capacité » est maintenant affichée sous « Aujourd\'hui » (un seul onglet).'},
   {n:145, d:'09/12/2026', tag:'maint', t:'Notifications de maintenance : uniquement les rappels', x:'La notification quotidienne de maintenance ne compte plus les machines hors service ou en entretien (ni les plateaux et têtes à problème) : seulement les rappels de maintenance à faire. Ces machines restent signalées par la pastille rouge de l\'onglet Maintenance et dans les tableaux.'},
   {n:144, d:'09/12/2026', tag:'all', t:'Dépiautage : tirets des formats corrigés automatiquement', x:'Quand un format du QR n\'existe pas tel quel mais qu\'une seule référence du catalogue lui correspond sans tenir compte des tirets et espaces (ex. PCAREC1850 devient PCAREC-1850), l\'aperçu la prend directement et l\'indique (« corrigé, lu : … »). Plus besoin de cliquer sur « corriger ». S\'il y a un doute (plusieurs correspondances) ou aucune, le format reste signalé en orange comme avant.'},
@@ -9870,13 +9871,15 @@ var TRP_DEF = {
       {id:'saison',     label:'Ajustement saisonnier (01/06 au 31/08, +15 %)',   type:'pct', val:15}
     ]
   },
-  tbf: {
+  tbf: {   // Tarifs ISOCOM 2025 (Jouve / TBF)
     bornes: [50,100,250],
-    prix: {'1':[14,15.9,20.7,29.9], '2':[21.3,25,30.4,34.4], '3':[26.5,30,35,39.7]},
+    prix: {'1':[14.6,16.6,21.6,31.1], '2':[22.2,26,31.7,35.8], '3':[27.6,31.2,36.4,41.3]},
+    km: 0.68,      // hors zones : prix au km
+    manut: 13,     // manutention : prix par ½ heure
     communes: {
-      '1':'BASSE GOULAINE, BOUGUENAIS, CARQUEFOU, COUERON, HAUTE GOULAINE, LA CHAPELLE S/ERDRE, LES SORINIERES, NANTES, ORVAULT, REZE, SAUTRON, ST AIGNAN AEROPORT, ST HERBLAIN, ST SEBASTIEN, STE LUCE, THOUARE, TREILLIERES RAGON',
-      '2':'LA CHAPELLE HEULIN, LA HAIE FOUASSIERE, LA MONTAGNE, LA PAQUELAIS, LE BIGNON, LE CELLIER, LE PALLET, LOROUX BOTTEREAU, MAUVES, PONT ST MARTIN, ST AIGNAN GL, ST JULIEN DE CONCELLES, TREILLIERES, VIAIS',
-      '3':'BOUAYE, BRAINS, CHATEAUD THEBAUD, LA CHAPELLE BASSE MER, LA CHEVROLIERE, LE PELLERIN, ST ETIENNE DE MONTLUC, ST FIACRE, ST JEAN DE BOISEAU, ST MARS DU DESERT, SUCE SUR ERDRE, TEMPLE DE BRETAGNE, VIGNEUX DE BRETAGNE'
+      '1':'BOUGUENAIS, BASSE GOULAINE, LES SORINIERES, SAINT SEBASTIEN SUR LOIRE, HAUTE GOULAINE, SAINT AIGNAN AEROPORT, SAINT HERBLAIN, ORVAULT, SAUTRON, LA CHAPELLE SUR ERDRE, CARQUEFOU, THOUARE, SAINTE LUCE SUR LOIRE, COUERON, TREILLIERES RAGON, NANTES, REZE',
+      '2':'SAINT JULIEN DE CONCELLES, LE PALLET, SAINT AIGNAN DE GRAND LIEU, SAINT AIGNAN GRAND LIEU, LE LOROUX BOTTEREAU, MAUVES, LE CELLIER, LA CHAPELLE HEULIN, LA HAIE FOUASSIERE, PONT SAINT MARTIN, LA MONTAGNE, LE BIGNON, VIAIS, LA PAQUELAIS, TREILLIERES',
+      '3':'LA CHEVROLIERE, SAINT FIACRE, CHATEAUD THEBAUD, BOUAYE, BRAINS, SAINT JEAN DE BOISEAU, SAINT ETIENNE DE MONTLUC, TEMPLE DE BRETAGNE, VIGNEUX DE BRETAGNE, SAINT MARS DU DESERT, SUCE SUR ERDRE, LE PELLERIN, LA CHAPELLE BASSE MER'
     }
   }
 };
@@ -9918,7 +9921,7 @@ function trpCfg(){
   };
   ['1', '2', '3', '4'].forEach(function(z){ var a = sd.prix && trpArr(sd.prix[z]); cfg.dsv.prix[z] = (a && a.length) ? a.map(Number) : dd.prix[z]; });
   var st = s.tbf || {}, dt = d.tbf;
-  cfg.tbf = {bornes: trpArr(st.bornes).length ? trpArr(st.bornes).map(Number) : dt.bornes, prix:{}, communes: Object.assign({}, dt.communes, st.communes || {})};
+  cfg.tbf = {bornes: trpArr(st.bornes).length ? trpArr(st.bornes).map(Number) : dt.bornes, prix:{}, communes: Object.assign({}, dt.communes, st.communes || {}), km: isFinite(trpNum(st.km)) ? trpNum(st.km) : dt.km, manut: isFinite(trpNum(st.manut)) ? trpNum(st.manut) : dt.manut};
   ['1', '2', '3'].forEach(function(z){ var a = st.prix && trpArr(st.prix[z]); cfg.tbf.prix[z] = (a && a.length) ? a.map(Number) : dt.prix[z]; });
   cfg.carburant = s.carburant || {};
   return cfg;
@@ -9984,16 +9987,24 @@ function trpZoneOfCommune(cfg, commune){
   });
   return best;
 }
-// Calcul coursier par zone : tranche de poids
+// Calcul coursier par zone : tranche de poids ; « hz » = hors zone au km ; manutention à la ½ heure
 function trpCalcZones(cfg, p){
-  var kg = trpNum(p.kg), z = +p.zone || trpZoneOfCommune(cfg, p.commune);
-  if(!(kg > 0)) return {err:'Indique le poids.'};
-  if(!z) return {err:'Commune non reconnue : choisis la zone, ou saisis le prix à la main.', noZone:true};
-  var b = cfg.tbf.bornes, i = 0; while(i < b.length && kg > b[i]) i++;
-  var pr = cfg.tbf.prix[z] && cfg.tbf.prix[z][i];
-  if(pr == null || isNaN(pr)) return {err:'Tarif manquant dans les réglages.'};
-  var lab = (i === 0 ? '0 à ' + b[0] : (i < b.length ? (b[i - 1] + 1) + ' à ' + b[i] : (b[b.length - 1] + 1) + ' kg et +')) + (i < b.length ? ' kg' : '');
-  return {ok:true, zone:z, x:trpR2(pr), lignes:[{l:'Zone ' + z + ' · ' + lab, v:trpR2(pr)}]};
+  var kg = trpNum(p.kg), tb = cfg.tbf, lignes = [], x = 0, z = p.zone === 'hz' ? 'hz' : (+p.zone || trpZoneOfCommune(cfg, p.commune));
+  if(z === 'hz'){
+    var km = trpNum(p.km); if(!(km > 0)) return {err:'Hors zone : indique le nombre de km (' + trpEur(tb.km) + ' par km).', needKm:true};
+    var v = trpR2(km * tb.km); lignes.push({l:'Hors zone : ' + km + ' km × ' + trpEur(tb.km), v:v}); x = v;
+  } else {
+    if(!z) return {err:'Commune non reconnue : choisis la zone (ou « Hors zone » au km), ou saisis le prix à la main.', noZone:true};
+    if(!(kg > 0)) return {err:'Indique le poids.'};
+    var b = tb.bornes, i = 0; while(i < b.length && kg > b[i]) i++;
+    var pr = tb.prix[z] && tb.prix[z][i];
+    if(pr == null || isNaN(pr)) return {err:'Tarif manquant dans les réglages.'};
+    var lab = (i === 0 ? '0 à ' + b[0] : (i < b.length ? (b[i - 1] + 1) + ' à ' + b[i] : (b[b.length - 1] + 1) + ' kg et +')) + (i < b.length ? ' kg' : '');
+    lignes.push({l:'Zone ' + z + ' · ' + lab, v:trpR2(pr)}); x = trpR2(pr);
+  }
+  var man = trpNum(p.manut);
+  if(man > 0 && tb.manut > 0){ var mv = trpR2(man * tb.manut); lignes.push({l:'Manutention : ' + man + ' × ½ h (' + trpEur(tb.manut) + ')', v:mv}); x += mv; }
+  return {ok:true, zone:z, x:trpR2(x), lignes:lignes};
 }
 // Indexation carburant du mois (en %) : celle du mois de la course, sinon la dernière connue avant
 function trpFuel(cfg, ms){
@@ -10175,12 +10186,12 @@ function trpRenderList(){
 // ── Formulaire de saisie ──
 var _trpS = null;
 function trpNewState(){
-  return {id:'', date:trpParseDateInput(trpDateInput()), carrier:'', client:'', rue:'', cp:'', ville:'', kg:'', frais:[], geo:'', zone:'', man:false, xs:'', cs:'', pct:'', enlDem:false, enlOk:false, demandeur:getMyName(), cmd:'', note:'', fact:'', factOk:false};
+  return {id:'', date:trpParseDateInput(trpDateInput()), carrier:'', client:'', rue:'', cp:'', ville:'', kg:'', frais:[], geo:'', zone:'', man:false, xs:'', cs:'', pct:'', enlDem:false, enlOk:false, demandeur:getMyName(), cmd:'', note:'', fact:'', factOk:false, km:'', manut:''};
 }
 function trpStateOf(e){
   var s = trpNewState();
   s.id = e.id; s.date = e.date || s.date; s.carrier = e.carrier || ''; s.client = e.client || ''; s.rue = e.rue || ''; s.cp = e.cp || ''; s.ville = e.ville || '';
-  s.kg = e.kg != null ? String(e.kg) : ''; s.frais = trpArr(e.opts); s.geo = e.geo || ''; s.zone = e.zone != null && e.mode !== 'auto' ? '' : '';
+  s.kg = e.kg != null ? String(e.kg) : ''; s.frais = trpArr(e.opts); s.geo = e.geo || ''; s.km = e.km != null ? String(e.km) : ''; s.manut = e.manut != null ? String(e.manut) : '';
   s.enlDem = !!e.enlDem; s.enlOk = !!e.enlOk; s.demandeur = e.demandeur || ''; s.cmd = e.cmd || ''; s.note = e.note || '';
   var car = trpCarrier(trpCfg(), e.carrier);
   s.man = e.mode === 'manuel' || e.mode === 'import' || (car && car.calc === 'manuel');
@@ -10207,7 +10218,7 @@ function trpRead(){
   var ck = function(id, cur){ var x = trpEl(id); return x ? !!x.checked : cur; };
   var d = trpParseDateInput(v('trp-date', '')); if(!isNaN(d)) s.date = d;
   s.carrier = v('trp-car', s.carrier); s.client = v('trp-cl', s.client); s.rue = v('trp-rue', s.rue); s.cp = v('trp-cp', s.cp); s.ville = v('trp-ville', s.ville);
-  s.kg = v('trp-kg', s.kg); s.geo = v('trp-geo', s.geo); s.zone = v('trp-zone', s.zone); s.man = ck('trp-man', s.man);
+  s.kg = v('trp-kg', s.kg); s.geo = v('trp-geo', s.geo); s.zone = v('trp-zone', s.zone); s.km = v('trp-km', s.km); s.manut = v('trp-manut', s.manut); s.man = ck('trp-man', s.man);
   s.xs = v('trp-x', s.xs); s.cs = v('trp-c', s.cs); s.pct = v('trp-pct', s.pct);
   s.enlDem = ck('trp-enlDem', s.enlDem); s.enlOk = ck('trp-enlOk', s.enlOk); s.demandeur = v('trp-dem', s.demandeur); s.cmd = v('trp-cmd', s.cmd); s.note = v('trp-note', s.note); s.fact = v('trp-fact', s.fact); s.factOk = ck('trp-factok', s.factOk);
   var cfg = trpCfg(); if(trpEl('trp-frais')){ s.frais = []; cfg.dsv.frais.forEach(function(f){ var c = trpEl('trp-f-' + f.id); if(c && c.checked) s.frais.push(f.id); }); }
@@ -10221,7 +10232,7 @@ function trpCompute(s){
     var c = trpNum(s.cs); if(!isFinite(c)) c = 0;
     return {ok:true, manual:true, x:trpR2(x), carb:trpR2(c), tot:trpR2(x + c), pct:(x > 0 && c > 0) ? Math.round(c / x * 1000) / 10 : 0, lignes:[], car:car};
   }
-  var r = car.calc === 'dsv' ? trpCalcDsv(cfg, {dep:trpDepOf(s.cp), kg:s.kg, frais:s.frais, geo:s.geo}) : trpCalcZones(cfg, {commune:s.ville, kg:s.kg, zone:s.zone});
+  var r = car.calc === 'dsv' ? trpCalcDsv(cfg, {dep:trpDepOf(s.cp), kg:s.kg, frais:s.frais, geo:s.geo}) : trpCalcZones(cfg, {commune:s.ville, kg:s.kg, zone:s.zone, km:s.km, manut:s.manut});
   if(r.err) return {err:r.err, car:car, noZone:r.noZone, aff:r.aff};
   var fuel = trpFuel(cfg, s.date), pct = 0;
   if(car.carb){ var pn = trpNum(s.pct); pct = isFinite(pn) ? pn : fuel.pct; }
@@ -10257,6 +10268,7 @@ function trpFormRender(){
   var b = trpEl('trp-modal-body'); if(b) b.innerHTML = h;
   trpDynRender(); trpRecalc();
 }
+function trpOnZone(){ trpRead(); trpDynRender(); trpRecalc(); }
 function trpOnCarrier(){ trpRead(); var car = trpCarrier(trpCfg(), _trpS.carrier); if(car && car.calc === 'manuel') _trpS.man = true; else if(!_trpS.id) _trpS.man = false; trpDynRender(); trpRecalc(); }
 function trpDynRender(){
   var el = trpEl('trp-dyn'); if(!el) return;
@@ -10276,8 +10288,10 @@ function trpDynRender(){
         (more.length ? '<details'+(hasMore ? ' open' : '')+' style="margin-top:2px"><summary style="font-size:.76rem;color:var(--mut);cursor:pointer">Autres frais ('+more.length+')</summary>'+more.map(function(f){ return cb('trp-f-' + f.id, esc(f.label), s.frais.indexOf(f.id) >= 0, ' <span style="color:var(--mut);font-size:.74rem">('+(f.type === 'pct' ? f.val + ' %' : esc(trpEur(trpNum(f.val))))+')</span>'); }).join('')+'</details>' : '')+'</div>';
     }
   } else if(car.calc === 'zones' && !s.man){
-    h += '<div class="ff"><label>Zone de livraison <span id="trp-zdet" style="color:var(--mut);font-weight:400"></span></label><select id="trp-zone" onchange="trpRecalc()" style="'+TRP_INP+'">'+
-      '<option value="">Automatique (d\'après la ville)</option>'+['1', '2', '3'].map(function(z){ return '<option value="'+z+'"'+(s.zone === z ? ' selected' : '')+'>Zone '+z+'</option>'; }).join('')+'</select></div>';
+    h += '<div class="ff"><label>Zone de livraison <span id="trp-zdet" style="color:var(--mut);font-weight:400"></span></label><select id="trp-zone" onchange="trpOnZone()" style="'+TRP_INP+'">'+
+      '<option value="">Automatique (d\'après la ville)</option>'+['1', '2', '3'].map(function(z){ return '<option value="'+z+'"'+(s.zone === z ? ' selected' : '')+'>Zone '+z+'</option>'; }).join('')+'<option value="hz"'+(s.zone === 'hz' ? ' selected' : '')+'>Hors zone (au km : '+esc(trpEur(cfg.tbf.km))+' / km)</option></select></div>';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+(s.zone === 'hz' ? '<div class="ff"><label>Distance (km)</label><input type="number" id="trp-km" value="'+esc(s.km)+'" min="0" step="0.1" inputmode="decimal" oninput="trpRecalc()" style="'+TRP_INP+'"></div>' : '')+
+      '<div class="ff"><label>Manutention (nb de ½ heure, '+esc(trpEur(cfg.tbf.manut))+' chacune)</label><input type="number" id="trp-manut" value="'+esc(s.manut)+'" min="0" step="1" inputmode="numeric" placeholder="0" oninput="trpRecalc()" style="'+TRP_INP+'"></div></div>';
   }
   if(car.calc !== 'manuel') h += cb('trp-man', 'Saisir le prix à la main (au lieu du calcul)', !!s.man);
   if(car.calc === 'manuel' || s.man){
@@ -10343,9 +10357,9 @@ function trpSave(){
     enlDem:s.enlDem || s.enlOk || undefined, enlOk:s.enlOk || undefined});
   if(res.ok){
     e.x = res.x; e.carb = res.carb; e.tot = res.tot; e.pct = res.pct || undefined; e.mode = res.manual ? 'manuel' : 'auto';
-    e.zone = res.manual ? undefined : res.zone; e.opts = (res.manual || car.calc !== 'dsv' || !s.frais.length) ? undefined : s.frais; e.geo = (res.manual || car.calc !== 'dsv') ? undefined : (s.geo || undefined);
+    e.zone = res.manual ? undefined : res.zone; e.km = (res.manual || car.calc !== 'zones' || res.zone !== 'hz') ? undefined : trpNum(s.km); e.manut = (res.manual || car.calc !== 'zones' || !(trpNum(s.manut) > 0)) ? undefined : trpNum(s.manut); e.opts = (res.manual || car.calc !== 'dsv' || !s.frais.length) ? undefined : s.frais; e.geo = (res.manual || car.calc !== 'dsv') ? undefined : (s.geo || undefined);
     e.prixTexte = undefined;
-  } else { e.x = undefined; e.carb = undefined; e.tot = undefined; e.pct = undefined; e.zone = undefined; e.opts = undefined; e.geo = undefined; if(!e.prixTexte) e.mode = undefined; }
+  } else { e.x = undefined; e.carb = undefined; e.tot = undefined; e.pct = undefined; e.zone = undefined; e.km = undefined; e.manut = undefined; e.opts = undefined; e.geo = undefined; if(!e.prixTexte) e.mode = undefined; }
   var ft = trpNum(s.fact), of = old.facture || {}, nf = {};
   if(isFinite(ft)) nf.tot = trpR2(ft);
   if(s.factOk){ nf.ok = true; nf.at = of.ok ? (of.at || Date.now()) : Date.now(); nf.by = of.ok ? (of.by || getMyName()) : getMyName(); }
@@ -10516,7 +10530,7 @@ function trpAdminRender(dataOnly){
   h += '<button type="button" onclick="trpAdmAddFrais()" style="'+trpBtn()+'">＋ Ajouter un frais</button>';
   h += sec('🏍️ Grille coursier (TBF)')+'<div style="'+lab+';margin-bottom:6px">Communes par zone (une par ligne ou séparées par des virgules, sans accent de préférence). Une commune absente se règle à la saisie (choix de la zone ou prix à la main).</div>';
   ['1', '2', '3'].forEach(function(z){ h += '<div style="margin-bottom:6px"><label style="'+lab+'">Zone '+z+'</label><textarea id="trpa-tc-'+z+'" rows="3" style="'+inp+';width:100%;font-family:inherit">'+esc(String(t.communes[z] || '').split(/[\n,;]+/).map(function(x){ return x.trim(); }).filter(Boolean).join(', '))+'</textarea></div>'; });
-  h += '<label style="'+lab+'">Bornes de poids (kg, la dernière tranche est « et + »)<br><input type="text" id="trpa-tb" value="'+t.bornes.join(', ')+'" style="'+inp+';width:190px"></label>'+
+  h += '<div style="display:flex;gap:10px;flex-wrap:wrap"><label style="'+lab+'">Bornes de poids (kg, la dernière tranche est « et + »)<br><input type="text" id="trpa-tb" value="'+t.bornes.join(', ')+'" style="'+inp+';width:190px"></label><label style="'+lab+'">Hors zone : € par km<br><input type="number" step="0.01" id="trpa-tkm" value="'+t.km+'" style="'+inp+';width:90px"></label><label style="'+lab+'">Manutention : € par ½ heure<br><input type="number" step="0.01" id="trpa-tman" value="'+t.manut+'" style="'+inp+';width:90px"></label></div>'+
     '<div style="overflow-x:auto;margin-top:6px"><table style="border-collapse:collapse;font-size:.78rem"><thead><tr style="color:var(--mut);text-align:left"><th style="padding:4px 8px 4px 0">Tranche</th>'+['1', '2', '3'].map(function(z){ return '<th style="padding:4px">Zone '+z+'</th>'; }).join('')+'</tr></thead><tbody>';
   for(var j = 0; j <= t.bornes.length; j++){
     var nm2 = j === 0 ? '0 à ' + t.bornes[0] + ' kg' : (j < t.bornes.length ? (t.bornes[j - 1] + 1) + ' à ' + t.bornes[j] + ' kg' : (t.bornes[t.bornes.length - 1] + 1) + ' kg et +');
@@ -10591,7 +10605,7 @@ function trpAdminSave(){
     var f = _trpAdm.frais[i], val = trpNum(f.val); if(!String(f.label).trim() || !isFinite(val)) return fail('Un frais est incomplet (nom ou montant)');
     var o = {id:f.id, label:String(f.label).trim(), type:f.type === 'pct' ? 'pct' : 'eur', val:val}; var mn = trpNum(f.min); if(isFinite(mn)) o.min = mn; if(f.auto) o.auto = true; if(f.on === false) o.on = false; frais.push(o);
   }
-  var upd = {carriers:carriers, dsv:{zones:zones, bornes:bornes, aux:aux, maxKg:trpNum(v('trpa-max')) || 800, corse:trpNum(v('trpa-corse')) || 0, ile:trpNum(v('trpa-ile')) || 0, prix:prix, frais:frais}, tbf:{bornes:tb, prix:tprix, communes:communes}};
+  var upd = {carriers:carriers, dsv:{zones:zones, bornes:bornes, aux:aux, maxKg:trpNum(v('trpa-max')) || 800, corse:trpNum(v('trpa-corse')) || 0, ile:trpNum(v('trpa-ile')) || 0, prix:prix, frais:frais}, tbf:{bornes:tb, prix:tprix, communes:communes, km:trpNum(v('trpa-tkm')) || 0, manut:trpNum(v('trpa-tman')) || 0}};
   fbu('settings/transport', upd).then(function(){ toast('✅ Réglages enregistrés'); _trpAdm = null; var el = trpEl('admin-trp-body'); if(el) delete el.dataset.built; trpAdminRender(false); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 
