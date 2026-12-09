@@ -2099,7 +2099,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.09-1000';
+var APP_VERSION = '2026.12.09-1100';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3078,6 +3078,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:145, d:'09/12/2026', tag:'maint', t:'Notifications de maintenance : uniquement les rappels', x:'La notification quotidienne de maintenance ne compte plus les machines hors service ou en entretien (ni les plateaux et têtes à problème) : seulement les rappels de maintenance à faire. Ces machines restent signalées par la pastille rouge de l\'onglet Maintenance et dans les tableaux.'},
   {n:144, d:'09/12/2026', tag:'all', t:'Dépiautage : tirets des formats corrigés automatiquement', x:'Quand un format du QR n\'existe pas tel quel mais qu\'une seule référence du catalogue lui correspond sans tenir compte des tirets et espaces (ex. PCAREC1850 devient PCAREC-1850), l\'aperçu la prend directement et l\'indique (« corrigé, lu : … »). Plus besoin de cliquer sur « corriger ». S\'il y a un doute (plusieurs correspondances) ou aucune, le format reste signalé en orange comme avant.'},
   {n:143, d:'08/12/2026', tag:'admin', t:'Retard livraison : choix « Non éligible »', x:'Quand une réclamation est impossible, le bouton « 🚫 Non éligible » (ou le choix dans la fenêtre de réclamation) sort le colis de la liste « À réclamer » et du compteur LIV. Il apparaît dans un nouveau filtre « Non éligibles », avec la date, le nom et un motif facultatif ; il peut être modifié ou retiré.'},
   {n:142, d:'08/12/2026', tag:'all', t:'Suivi d\'expédition : plusieurs colis d\'un coup', x:'Dans « Ajouter un colis », le champ n° de suivi accepte plusieurs numéros (un par ligne, ou collés ensemble, séparés par espace, virgule ou point-virgule) : un colis est créé par numéro, avec le même transporteur et la même date. Les numéros déjà présents sur la commande sont ignorés. Dans les tableaux, tous les colis d\'une commande sont maintenant affichés (plus de « +N autres »).'},
@@ -16746,7 +16747,7 @@ function delSupplier(id){
 
 // ── Badge maintenance ──
 // Compter rappels échus pour les machines d'un type donné
-function countMachDue(type){
+function countMachDue(type, remOnly){
   var count = 0;
   S_mach.filter(function(m){ return (m.type||'semi')===type; }).forEach(function(m){
     var reminders = m.reminders ? Object.values(m.reminders) : [];
@@ -16755,24 +16756,24 @@ function countMachDue(type){
       var daysSince = (Date.now()-r.lastDoneAt)/(1000*60*60*24);
       if(daysSince >= r.freqDays) count++;
     });
-    if(m.status==='panne'||m.status==='entretien_isocom'||m.status==='entretien_prestataire') count++;
+    if(!remOnly && (m.status==='panne'||m.status==='entretien_isocom'||m.status==='entretien_prestataire')) count++;
   });
   return count;
 }
 
 // Compter alertes plateaux
-function countPlateauxDue(){
+function countPlateauxDue(remOnly){
   var count = 0;
   if(!S_plateaux.length) return 0;
   S_plateaux.forEach(function(fmt){
     var emps = fmt.emplacements||{};
     Object.values(emps).forEach(function(emp){
       Object.values(emp.plateaux||{}).forEach(function(p){
-        if((p.status||'ok')!=='ok') count++;
+        if(!remOnly && (p.status||'ok')!=='ok') count++;
         else if(getReminderStatus(p)==='due') count++;
       });
       Object.values(emp.tetes||{}).forEach(function(t){
-        if((t.status||'ok')!=='ok') count++;
+        if(!remOnly && (t.status||'ok')!=='ok') count++;
         else if(getReminderStatus(t)==='due') count++;
       });
     });
@@ -16784,10 +16785,10 @@ function updateMaintBadge(){
   updateMaintBadgeAll();
 }
 // Nombre de rappels / pannes par sous-onglet (tous pôles) ; le total de l'onglet et les notifications ne comptent que les pôles visibles
-function maintCountsAll(){
+function maintCountsAll(remOnly){
   var out = {};
   MACH_CATS.badges.concat(MACH_CATS.numerique).forEach(function(it){
-    out[it.key] = (it.key === 'plateaux') ? countPlateauxDue() : countMachDue(it.key);
+    out[it.key] = (it.key === 'plateaux') ? countPlateauxDue(remOnly) : countMachDue(it.key, remOnly);
   });
   return out;
 }
@@ -16812,7 +16813,7 @@ function updateMaintBadgeAll(){
   }
   var counts = maintCountsAll(), vis = maintVisibleCounts(counts);
   var total = Object.keys(vis).reduce(function(a, k){ return a + vis[k]; }, 0);
-  maintNotifCheck(vis);
+  maintNotifCheck();
 
   // Badge sur l'onglet Maintenance
   var btn = document.getElementById('grp-maintenance');
@@ -16845,7 +16846,8 @@ var MAINT_NOTIF_HOUR = 8;
 function maintNotifEnabled(){
   return !!(me && permsLoaded && me_perms && me_perms.maintNotif === true);
 }
-function maintNotifCounts(){ return maintVisibleCounts(); }
+// Les notifications ne comptent que les rappels échus : une machine hors service ou en entretien n'y entre pas (elle reste dans la pastille de l'onglet)
+function maintNotifCounts(){ return maintVisibleCounts(maintCountsAll(true)); }
 function maintNotifText(c){
   var parts = [];
   if(c.semi) parts.push(c.semi+' semi-auto');
