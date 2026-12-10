@@ -2133,7 +2133,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1730';
+var APP_VERSION = '2026.12.10-1800';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3112,6 +3112,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:149, d:'10/12/2026', tag:'admin', t:'Inventaire : appliquer le comptage validé au stock', x:'Une fois l\'inventaire validé et figé, un bouton « Appliquer l\'inventaire au stock » (admin et direction) remplace le stock de BAT 1 par le total compté : cartons fermés, cartons ouverts et bacs de production. Un aperçu avant/après est affiché et il faut taper APPLIQUER. L\'état d\'avant est sauvegardé et l\'admin peut annuler (les articles modifiés depuis ne sont pas touchés). Désactivé pour un essai.'},
   {n:148, d:'10/12/2026', tag:'all', t:'Retard livraison : tableau plus net', x:'Les lignes sont centrées et alignées, les colonnes ont des largeurs fixes, et dans la colonne Réclamation le bouton « Modifier » est toujours à droite au même endroit. Pour un colis à réclamer, le décompte est au-dessus et les boutons en dessous. Les statuts de réclamation ont chacun leur couleur : envoyée en orange, acceptée en vert, refusée en rouge.'},
   {n:147, d:'09/12/2026', tag:'dashboard', t:'Suivi transporteur : tarifs coursier 2025, hors zone au km, manutention', x:'Grille TBF / Jouve mise à jour avec les tarifs ISOCOM 2025 et la liste des communes par zone. Hors zone : choix « Hors zone » puis nombre de km (0,68 € du km). Manutention : nombre de demi-heures (13 € chacune). Tarifs modifiables dans Admin › Réglages › Expédition › Suivi transporteurs.'},
   {n:146, d:'09/12/2026', tag:'dashboard', t:'Nouvel onglet « Suivi transporteur » (et Aujourd\'hui + Capacité fusionnés)', x:'Tableau de bord › Suivi transporteur remplace le tableau Excel des envois par transporteurs (DSV, Safal) et coursiers (TBF, Transeco). On choisit d\'abord le transporteur ou le coursier, on saisit le client, l\'adresse (mémorisée et reproposée la fois suivante), le poids et le demandeur : le prix se calcule tout seul (DSV : zone du département, forfait ou prix aux 100 kg, frais, indexation carburant du mois ; TBF : zone de la commune et tranche de poids). Le prix total s\'affiche en gros, avec dessous le prix et le carburant. Safal et Transeco : prix saisi à la main. On suit l\'enlèvement demandé / effectué. Contrôle des factures : bouton « OK » sur chaque course (ou « Tout le mois OK »), commentaire, montant de facture facultatif avec écart, filtre « À contrôler » ; les mois sont séparés par des bandeaux grisés en alternance. Tarifs, zones, frais et indexation sont réglables dans Admin › Réglages › Expédition › Suivi transporteurs, avec l\'import de l\'ancien tableau Excel. Droit : sous-onglet « Suivi transporteur » dans les droits du Tableau de bord. Par ailleurs, « Capacité » est maintenant affichée sous « Aujourd\'hui » (un seul onglet).'},
@@ -8976,6 +8977,7 @@ function invcValidHtml(){
   if(canV1) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px'+(lacks?';opacity:.5':'')+'" onclick="invcValidate1()">✅ Valider (toi)'+(lacks?' — '+lacks+' commentaire(s) manquant(s)':'')+'</button>';
   if(canV2) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px" onclick="invcValidate2()">🔒 Valider et figer (direction)</button>';
   if(iAm && (p === 'soumis' || p === 'valide1')) btns += '<button class="btn bsec" style="width:100%;margin-top:8px" onclick="invcReopen()">🔓 Rouvrir le comptage</button>';
+  try{ btns += invcApplyBtnsHtml(); }catch(e){}
   return '<div class="inv-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.95rem">✅ Validation</div>'+
     '<button class="btn bsec" style="font-size:.78rem;padding:8px 12px" onclick="invcPane=null;invcRender()">↩︎ Retour</button></div>'+invcPhaseBar()+
     '<div style="font-size:.8rem;margin-bottom:10px">✅ '+cnt.ok+' conformes · 🟠 '+cnt.rec+' · 🔴 '+cnt.crit+' · ⚪ '+(cnt.nc+cnt.neg)+' non comparables</div>'+
@@ -22208,6 +22210,19 @@ function dedShortage(fmts, comp, avail){
   });
   return out;
 }
+// Deux niveaux : insuffisant en BAT 1 mais couvert par BAT 2 = « réassort » ; insuffisant même avec BAT 2 = « à commander ».
+// a1 = disponible BAT 1, a2 = stock BAT 2 (pièces). Chaque manque reçoit niveau, bat2 et (à commander) manqueTotal.
+function dedShortageZones(fmts, comp, a1, a2){
+  var r1 = dedShortage(fmts, comp, a1), sum = {}, tm = {};
+  Object.keys(a1||{}).forEach(function(k){ sum[k] = a1[k] + Math.max(0, (a2||{})[k] || 0); });
+  dedShortage(fmts, comp, sum).forEach(function(f){ f.miss.forEach(function(m){ tm[qtyFmtKey(f.label)+'|'+dedRk(m.ref)] = m; }); });
+  r1.forEach(function(f){ f.miss.forEach(function(m){
+    var t = tm[qtyFmtKey(f.label)+'|'+dedRk(m.ref)];
+    m.bat2 = Math.max(0, (a2||{})[dedRk(m.ref)] || 0);
+    if(t){ m.niveau = 'commander'; m.manqueTotal = t.manque; } else m.niveau = 'reassort';
+  }); });
+  return r1;
+}
 //DED-CORE-END
 
 //DED-UI-START
@@ -22224,10 +22239,10 @@ function startDedListener(){
   });
 }
 // Tous les articles de stock de TOUS les pôles (invcItems() ne renvoie que ceux du pôle affiché)
-function dedAllItems(){
-  if(typeof invAllCats !== 'function') return invcItems();
-  var out = [];
-  invAllCats().forEach(function(cat){ (cat.items||[]).forEach(function(item){ if(!item.linked) out.push({cat:cat, item:item}); }); });
+function dedAllItems(zone){
+  if(typeof invAllCats !== 'function') return zone === 'res' ? [] : invcItems();
+  var out = [], key = zone === 'res' ? 'reserve_items' : 'items';   // par défaut BAT 1 ; 'res' = BAT 2 (réserve)
+  invAllCats().forEach(function(cat){ (cat[key]||[]).forEach(function(item){ if(!item.linked) out.push({cat:cat, item:item}); }); });
   return out;
 }
 function dedRefMap(){
@@ -22531,13 +22546,14 @@ function dedAdminDraw(){
   var trs = {}; Object.keys(d.tr).forEach(function(k){ var t = d.tr[k]; if(t && t.statut === 'valide' && t.mode === S_ded.mode) trs[k] = t; });
   var tot = dedTotals(d.ledger, trs, alive, S_ded.since), keys = Object.keys(tot).sort();
   var stock = {}; dedAllItems().forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock[k] = (stock[k]||0) + itemTotalPieces(r.item); });
+  var stock2 = {}; dedAllItems('res').forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock2[k] = (stock2[k]||0) + itemTotalPieces(r.item); });
   h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Déduction '+(S_ded.mode==='test'?'de test':'ombre')+' par référence (pièces)</div>';
   if(!keys.length) h += '<div style="font-size:.78rem;color:var(--mut)">Rien à afficher pour l\'instant.</div>';
   else {
-    h += '<div style="overflow:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:.74rem"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Réf.</th><th>Déduit</th><th>Réservé</th><th>Mvts</th><th>Stock app</th><th>Dispo</th></tr>'+
+    h += '<div style="overflow:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:.74rem"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Réf.</th><th>Déduit</th><th>Réservé</th><th>Mvts</th><th>Stock BAT 1</th><th>Dispo BAT 1</th><th>BAT 2</th></tr>'+
       keys.map(function(k){ var r = tot[k], st = stock[k], mv = dedRound(r.tin - r.tout), dis = st==null ? null : dedRound(st + r.dispo);
-        return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left">'+esc(r.ref)+'</td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(r.res?r.res.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((dis!=null && dis<0)?'var(--red)':'var(--txt)')+'">'+(dis==null?'n/a':dis.toLocaleString('fr-FR'))+'</td></tr>'; }).join('')+'</table></div>'+
-      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo = stock app − déduit − réservé ± mouvements. Réservé = ce qu\'il reste à produire sur les commandes ajoutées.</div>';
+        return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left">'+esc(r.ref)+'</td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(r.res?r.res.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((dis!=null && dis<0)?'var(--red)':'var(--txt)')+'">'+(dis==null?'n/a':dis.toLocaleString('fr-FR'))+'</td><td>'+(stock2[k]||0).toLocaleString('fr-FR')+'</td></tr>'; }).join('')+'</table></div>'+
+      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo BAT 1 = stock BAT 1 − déduit − réservé ± mouvements ; BAT 2 = stock de la réserve (réassort possible). Réservé = ce qu\'il reste à produire sur les commandes ajoutées.</div>';
   }
   var miss = [];
   Object.keys(d.ledger).forEach(function(cid){ if(!alive[cid]) return; var fm = (d.ledger[cid].fmts||{}); Object.keys(fm).forEach(function(fk){ if(fm[fk].miss && (fm[fk].good>0 || fm[fk].defects || fm[fk].ord>0)) miss.push((d.cmds[cid].cmd||cid)+' : '+fm[fk].label); }); });
@@ -22605,7 +22621,12 @@ function dedStockHtml(al, intro){
   var h = intro ? '<div style="font-size:.86rem;margin-bottom:10px">'+intro+'</div>' : '';
   (al.fmts||[]).forEach(function(f){
     h += '<div style="border:1.5px solid var(--red);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--sur)"><div style="font-weight:800;font-size:.88rem">❌ '+esc(f.label)+' <span style="font-weight:600;color:var(--mut)">('+f.qty+' pièces)</span></div>'+
-      (f.miss||[]).map(function(m){ return '<div style="font-size:.8rem;margin-top:3px"><b>'+esc(m.ref)+'</b> : il manque <b style="color:var(--red)">'+m.manque.toLocaleString('fr-FR')+'</b> <span style="color:var(--mut)">(besoin '+m.besoin.toLocaleString('fr-FR')+', disponible '+m.dispo.toLocaleString('fr-FR')+')</span></div>'; }).join('')+'</div>';
+      (f.miss||[]).map(function(m){
+        var n = function(x){ return (x||0).toLocaleString('fr-FR'); };
+        var l1 = '<div style="font-size:.8rem;margin-top:3px"><b>'+esc(m.ref)+'</b> : il manque <b style="color:var(--red)">'+n(m.manque)+'</b> en BAT 1 <span style="color:var(--mut)">(besoin '+n(m.besoin)+', disponible '+n(m.dispo)+')</span></div>';
+        var l2 = m.niveau === 'reassort' ? '<div style="font-size:.78rem;color:var(--acc);font-weight:700">🔁 Réassort à faire depuis BAT 2 ('+n(m.bat2)+' en stock)</div>'
+          : m.niveau === 'commander' ? '<div style="font-size:.78rem;color:var(--red);font-weight:700">🛒 À commander : il manque encore '+n(m.manqueTotal)+' même avec BAT 2 ('+n(m.bat2)+' en stock)</div>' : '';
+        return l1+l2; }).join('')+'</div>';
   });
   if((al.ok||[]).length) h += '<div style="font-size:.78rem;color:var(--grn)">✅ Stock suffisant pour : '+esc(al.ok.join(', '))+'</div>';
   return h;
@@ -22616,19 +22637,20 @@ function dedCheckStock(id, data){
     var ledger = r[0].val() || {}, tr = r[1].val() || {}; delete ledger[id];
     var alive = {}; Object.keys((S_cmdIndex && S_cmdIndex.byId) || {}).forEach(function(k){ if(k !== id) alive[k] = 1; });
     var trs = {}; Object.keys(tr).forEach(function(k){ var t = tr[k]; if(t && t.statut === 'valide' && t.mode === S_ded.mode) trs[k] = t; });
-    var tot = dedTotals(ledger, trs, alive, S_ded.since), stock = {};
+    var tot = dedTotals(ledger, trs, alive, S_ded.since), stock = {}, stock2 = {};
     dedAllItems().forEach(function(x){ if(!x.item.refIso) return; var k = dedRk(x.item.refIso); stock[k] = (stock[k] || 0) + (itemTotalPieces(x.item) || 0); });
+    dedAllItems('res').forEach(function(x){ if(!x.item.refIso) return; var k = dedRk(x.item.refIso); stock2[k] = (stock2[k] || 0) + (itemTotalPieces(x.item) || 0); });
     var avail = {}; Object.keys(stock).forEach(function(k){ avail[k] = dedRound(stock[k] + (tot[k] ? tot[k].dispo : 0)); });
     var fm = (Array.isArray(data.formats) ? data.formats : Object.keys(data.formats).map(function(k){ return data.formats[k]; }))
       .filter(function(f){ return f && f.format; }).map(function(f){ return {label:String(f.format).trim(), qty:qtyParse(f.qty)}; });
-    var res = dedShortage(fm, S_comp, avail), bad = res.filter(function(x){ return x.miss.length; });
+    var res = dedShortageZones(fm, S_comp, avail, stock2), bad = res.filter(function(x){ return x.miss.length; });
     if(!bad.length) return;
     var al = {at:Date.now(), by:getMyName(), fmts:bad.map(function(x){ return {label:x.label, qty:x.qty, miss:x.miss}; })};
     var okl = res.filter(function(x){ return !x.miss.length; }).map(function(x){ return x.label; }); if(okl.length) al.ok = okl;
     fbs('commandes/'+id+'/stockAlert', al);
     if(S_ded.mode === 'ombre' || iAm){
-      var multi = res.length > 1, nom = data.nom || data.cmd || '';
-      esupOpenModal('⚠️ Stock insuffisant', dedStockHtml(al, 'La commande <b>'+esc(data.site||'')+' '+esc(data.cmd||'')+(nom && nom !== data.cmd ? ' ('+esc(nom)+')' : '')+'</b> est bien ajoutée, mais le stock est insuffisant pour la produire'+(multi ? ' (commande à plusieurs formats : voir le détail par format)' : '')+'. <b>À signaler au responsable de production</b> pour commander les composants.')+
+      var multi = res.length > 1, nom = data.nom || data.cmd || '', needCmd = al.fmts.some(function(f){ return f.miss.some(function(m){ return m.niveau === 'commander'; }); });
+      esupOpenModal('⚠️ Stock insuffisant', dedStockHtml(al, 'La commande <b>'+esc(data.site||'')+' '+esc(data.cmd||'')+(nom && nom !== data.cmd ? ' ('+esc(nom)+')' : '')+'</b> est bien ajoutée, mais le stock de BAT 1 est insuffisant pour la produire'+(multi ? ' (commande à plusieurs formats : voir le détail par format)' : '')+'. <b>À signaler au responsable de production</b>'+(needCmd ? ' pour commander les composants (certains manquent aussi en BAT 2).' : ' : un réassort depuis BAT 2 suffit.'))+
         '<div class="macts" style="margin-top:10px"><button class="btn bsuc" onclick="cm(\'m-esup\')">OK, compris</button></div>');
     }
   }).catch(function(e){ try{ console.warn('dedCheckStock', e); }catch(x){} });
@@ -22643,7 +22665,8 @@ function dedStockBannerUpdate(){
   var list = (dedModeOn() && dedStockCanSee()) ? dedStockUnseen() : [];
   if(!list.length){ hideTopBanner('stk-banner'); return; }
   var tx = document.getElementById('stk-banner-text');
-  if(tx) tx.textContent = list.length === 1 ? '⚠️ Stock insuffisant : '+(list[0].c.nom || list[0].c.cmd || '?')+' ('+(list[0].c.stockAlert.fmts||[]).map(function(f){ return f.label; }).join(', ')+')' : '⚠️ Stock insuffisant sur '+list.length+' commandes';
+  var anyCmd = list.some(function(it){ return (it.c.stockAlert.fmts||[]).some(function(f){ return (f.miss||[]).some(function(m){ return m.niveau !== 'reassort'; }); }); });
+  if(tx) tx.textContent = list.length === 1 ? (anyCmd ? '⚠️ Stock insuffisant : ' : '🔁 Réassort BAT 1 à faire : ')+(list[0].c.nom || list[0].c.cmd || '?')+' ('+(list[0].c.stockAlert.fmts||[]).map(function(f){ return f.label; }).join(', ')+')' : (anyCmd ? '⚠️ Stock insuffisant' : '🔁 Réassort BAT 1 à faire')+' sur '+list.length+' commandes';
   showTopBanner('stk-banner');
 }
 function dedStockOpen(){
@@ -22660,6 +22683,139 @@ function dedStockSeen(id){
 }
 function dedStockSeenAll(){ dedStockUnseen().forEach(function(it){ fbs('commandes/'+it.id+'/stockAlert/vu', {by:getMyName(), at:Date.now()}); }); hideTopBanner('stk-banner'); }
 //DED-UI-END
+//INVAPPLY-START
+// ══ Application de l'inventaire validé au stock de l'app (BAT 1) ══
+// inventaires/{id}/applique = {at, by, n, err, items:{iid:{cid, av:{q,p,b}, ap:pièces}}}   (av = état d'avant, pour annuler)
+// Le stock de l'app devient exactement le total compté : cartons fermés + cartons ouverts (1 lot chacun) + bacs de production (1 lot en pièces).
+function invcApplyBatches(l, unitPiece){
+  var raw = [], tot = 0;
+  function add(ppc, q){ ppc = parseInt(ppc) || 0; q = parseInt(q) || 0; if(ppc > 0 && q > 0){ raw.push({ppc:ppc, qty:q}); tot += ppc*q; } }
+  (l.cartons||[]).forEach(function(c){ add(c.ppc, c.qty); });
+  (l.ouverts||[]).forEach(function(n){ add(n, 1); });
+  add(l.vrac, 1);
+  var out = [];
+  if(unitPiece){ if(tot > 0) out.push({ppc:1, qty:tot}); }
+  else raw.forEach(function(b){ var f = out.filter(function(x){ return x.ppc === b.ppc; })[0]; if(f) f.qty += b.qty; else out.push({ppc:b.ppc, qty:b.qty}); });
+  return {batches:out, pcs:tot, qty:out.reduce(function(s, b){ return s + b.qty; }, 0)};
+}
+// Nouvel état d'un article (BAT 1). Un article à taille unique reste en mode simple (qty x ppc), comme avant.
+function invcApplyBuild(cur, ap){
+  var nxt = Object.assign({}, cur), had = !!(cur.batches && cur.batches.length), b = ap.batches;
+  if(b.length === 1 && !had && b[0].ppc === (cur.ppc || 0)){ nxt.qty = b[0].qty; delete nxt.batches; }
+  else if(!b.length){ nxt.qty = 0; if(had) nxt.batches = []; else delete nxt.batches; }
+  else { nxt.batches = b.map(function(x){ return {ppc:x.ppc, qty:x.qty}; }); nxt.qty = ap.qty; if(!nxt.ppc) nxt.ppc = b[0].ppc; }
+  nxt.lastActivity = {action:'recomptés (inventaire)', qty:nxt.qty || 0, at:Date.now(), note:null};
+  return nxt;
+}
+// items = [{iid, cid, name, cat, unitPiece, cur}] ; lignes = campagne ; fige = photo validée
+function invcApplyPlan(lignes, fige, items){
+  var plan = {ok:[], same:0, err:[], skip:0};
+  items.forEach(function(it){
+    var l = (lignes||{})[it.iid];
+    if(!l || l.statut !== 'compte'){ plan.skip++; return; }
+    var f = fige && fige.lignes && fige.lignes[it.iid];
+    if(!f || (f.t || 0) !== (l.totalPcs || 0)){ plan.err.push({name:it.name, why:'comptage différent de la photo figée'}); return; }
+    var ap = invcApplyBatches(l, it.unitPiece);
+    if(ap.pcs !== (l.totalPcs || 0)){ plan.err.push({name:it.name, why:'total reconstruit ('+ap.pcs+') différent du total compté ('+(l.totalPcs||0)+')'}); return; }
+    var before = itemTotalPieces(it.cur);
+    if(before === ap.pcs){ plan.same++; return; }
+    plan.ok.push({iid:it.iid, cid:it.cid, name:it.name, cat:it.cat, ap:ap, before:before, after:ap.pcs, cur:it.cur});
+  });
+  return plan;
+}
+function invcApplyItems(){
+  return invcItems().map(function(r){ return {iid:r.item.id, cid:r.cat.id, name:r.item.name, cat:r.cat.name, unitPiece:catUnit(r.cat) === 'piece', cur:r.item}; });
+}
+function invcApplyBtnsHtml(){
+  if(!S_invc || invcPhase() !== 'valide' || !(iAm || isDir)) return '';
+  if(S_invc.essai) return '<div style="font-size:.76rem;color:var(--mut);margin-top:10px">🧪 Essai : l\'application au stock est désactivée.</div>';
+  var a = S_invc.applique;
+  if(!a) return '<button class="btn bsuc" style="width:100%;margin-top:12px" onclick="invcApplyPreview()">📥 Appliquer l\'inventaire au stock de l\'app</button>';
+  var h = '<div style="margin-top:12px;padding:8px 12px;background:rgba(34,197,94,.1);border:1.5px solid var(--brd);border-radius:10px;font-size:.78rem;font-weight:700">📥 Appliqué au stock le '+esc(invcFmtWhen({le:a.at}))+' par '+esc(a.by||'')+' · '+(a.n||0)+' article(s)'+(a.err ? ' · <span style="color:var(--red)">'+a.err+' en erreur</span>' : '')+'</div>';
+  if(a.err) h += '<button class="btn bsec" style="width:100%;margin-top:8px" onclick="invcApplyPreview()">🔁 Relancer pour les articles restants</button>';
+  if(iAm) h += '<button class="btn bsec" style="width:100%;margin-top:8px" onclick="invcApplyUndo()">↩︎ Annuler l\'application (revenir au stock d\'avant)</button>';
+  return h;
+}
+function invcApplyPreview(){
+  if(!(iAm || isDir) || !S_invc || invcPhase() !== 'valide' || S_invc.essai) return;
+  var plan = invcApplyPlan(S_invc.lignes, S_invc.fige, invcApplyItems()), f = function(n){ return n.toLocaleString('fr-FR'); };
+  var rows = plan.ok.slice().sort(function(a, b){ return Math.abs(b.after - b.before) - Math.abs(a.after - a.before); });
+  var h = '<div style="font-size:.84rem;margin-bottom:8px">Le stock de l\'app va devenir <b>exactement le total compté</b> (cartons fermés + cartons ouverts + bacs). Une copie de l\'état d\'avant est gardée pour pouvoir annuler.</div>'+
+    '<div style="font-size:.8rem;margin-bottom:8px">✅ <b>'+plan.ok.length+'</b> article(s) à mettre à jour · ⚪ '+plan.same+' déjà au bon total · ⏭ '+plan.skip+' non compté(s), laissés tels quels'+(plan.err.length ? ' · <span style="color:var(--red)"><b>'+plan.err.length+' en erreur (non modifiés)</b></span>' : '')+'</div>';
+  if(plan.err.length) h += '<div style="font-size:.76rem;color:var(--red);margin-bottom:8px">'+plan.err.map(function(e){ return esc(e.name)+' : '+esc(e.why); }).join('<br>')+'</div>';
+  h += '<div style="max-height:260px;overflow:auto;border:1px solid var(--brd);border-radius:8px;padding:6px;font-size:.74rem"><table style="width:100%;border-collapse:collapse"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Article</th><th>Avant</th><th>Après</th><th>Écart</th></tr>'+
+    rows.map(function(r){ var d = r.after - r.before; return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left">'+esc(r.name)+' <span style="color:var(--mut)">'+esc(r.cat||'')+'</span></td><td>'+f(r.before)+'</td><td><b>'+f(r.after)+'</b></td><td style="color:'+(d<0?'var(--red)':'var(--grn)')+'">'+(d>0?'+':'')+f(d)+'</td></tr>'; }).join('')+'</table></div>';
+  if(!plan.ok.length){ h += '<div style="margin-top:10px;font-size:.82rem">Rien à appliquer.</div><div class="macts" style="margin-top:10px"><button class="btn bsec" onclick="cm(\'m-esup\')">Fermer</button></div>'; }
+  else h += '<div style="margin-top:12px;font-size:.78rem;color:var(--mut)">Pour confirmer, tape <b>APPLIQUER</b> :</div><input id="invc-apl-conf" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:9px;margin-top:4px;text-transform:uppercase">'+
+    '<div class="macts" style="margin-top:10px"><button class="btn bsec" onclick="cm(\'m-esup\')">Annuler</button><button class="btn bsuc" id="invc-apl-go" onclick="invcApplyDo()">📥 Appliquer</button></div>';
+  esupOpenModal('📥 Appliquer l\'inventaire au stock', h);
+}
+var _invcApplying = false;
+function invcApplyDo(){
+  if(_invcApplying || !(iAm || isDir) || !S_invc || invcPhase() !== 'valide' || S_invc.essai) return;
+  var v = document.getElementById('invc-apl-conf');
+  if(!v || String(v.value||'').trim().toUpperCase() !== 'APPLIQUER'){ toast('Tape APPLIQUER pour confirmer', 1); return; }
+  var plan = invcApplyPlan(S_invc.lignes, S_invc.fige, invcApplyItems()), campId = S_invc.id, prevApp = S_invc.applique || null;
+  if(!plan.ok.length){ cm('m-esup'); return; }
+  _invcApplying = true; var go = document.getElementById('invc-apl-go'); if(go){ go.disabled = true; go.textContent = '⏳ Application…'; }
+  var done = {}, errs = 0;
+  Promise.all(plan.ok.map(function(p){
+    var prev = null;
+    return fbtx('categories/'+p.cid+'/items/'+p.iid, function(cur){
+      if(!cur) return cur;
+      prev = {q:cur.qty || 0, p:cur.ppc || null, b:(cur.batches && cur.batches.length) ? cur.batches : null};
+      return invcApplyBuild(cur, p.ap);
+    }).then(function(res){
+      if(!res.committed || !prev){ errs++; return; }
+      var nw = res.snapshot.val();
+      if(!nw || itemTotalPieces(nw) !== p.ap.pcs){ errs++; return; }     // relecture : le total écrit doit être exactement le total compté
+      done[p.iid] = {cid:p.cid, nm:p.name, av:prev, ap:p.ap.pcs};
+      logStockMovement(p.cid, p.iid, p.name, 'atelier', (nw.qty || 0) - prev.q, 'Inventaire (recalage)');
+    }).catch(function(){ errs++; });
+  })).then(function(){
+    var items = Object.assign({}, (prevApp && prevApp.items) || {}, done);
+    return fbs('inventaires/'+campId+'/applique', {at:Date.now(), by:getMyName(), n:Object.keys(items).length, err:errs + plan.err.length, items:items});
+  }).then(function(){
+    _invcApplying = false; cm('m-esup');
+    toast(errs || plan.err.length ? '⚠️ Appliqué avec '+(errs + plan.err.length)+' article(s) en erreur' : '✅ Inventaire appliqué au stock ('+Object.keys(done).length+' articles)', errs ? 1 : 0);
+    try{ invcRender(); }catch(e){}
+  }).catch(function(e){ _invcApplying = false; toast('⚠️ Échec : '+(e && e.message || e), 1); });
+}
+function invcApplyUndo(){
+  if(!iAm || !S_invc || !S_invc.applique || !S_invc.applique.items) return;
+  var campId = S_invc.id, items = S_invc.applique.items, n = Object.keys(items).length;
+  document.getElementById('cf-title').textContent = '↩︎ Annuler l\'application ?';
+  document.getElementById('cf-msg').textContent = 'Le stock de '+n+' article(s) revient à ce qu\'il était avant l\'application. Les articles modifiés depuis (réception, mouvement) ne sont pas touchés.';
+  var b = document.querySelector('#m-confirm .btn.bdan'); if(b) b.textContent = 'Oui, annuler';
+  cfCb = function(){
+    cm('m-confirm');
+    var keep = {}, restored = 0;
+    Promise.all(Object.keys(items).map(function(iid){
+      var it = items[iid], curQ = 0;
+      return fbtx('categories/'+it.cid+'/items/'+iid, function(cur){
+        if(!cur) return cur;
+        if(itemTotalPieces(cur) !== it.ap) return;                          // modifié depuis : on ne touche pas
+        curQ = cur.qty || 0;
+        var nxt = Object.assign({}, cur, {qty:it.av.q});
+        if(it.av.p != null) nxt.ppc = it.av.p;
+        if(it.av.b) nxt.batches = it.av.b; else delete nxt.batches;
+        nxt.lastActivity = {action:'restaurés (annulation inventaire)', qty:it.av.q || 0, at:Date.now(), note:null};
+        return nxt;
+      }).then(function(res){
+        if(res.committed){ restored++; logStockMovement(it.cid, iid, it.nm || '', 'atelier', it.av.q - curQ, 'Inventaire (annulation)'); }
+        else keep[iid] = it;
+      }).catch(function(){ keep[iid] = it; });
+    })).then(function(){
+      var left = Object.keys(keep).length;
+      return fbs('inventaires/'+campId+'/applique', left ? Object.assign({}, S_invc.applique, {items:keep, n:left}) : null).then(function(){
+        toast(left ? '↩︎ '+restored+' restauré(s), '+left+' modifié(s) depuis et laissé(s) tel(s) quel(s)' : '↩︎ Stock restauré ('+restored+' articles)');
+        try{ invcRender(); }catch(e){}
+      });
+    }).catch(function(e){ toast('⚠️ Échec : '+(e && e.message || e), 1); });
+  };
+  om('m-confirm');
+}
+//INVAPPLY-END
 
 // ── Tri des commandes urgentes (Dépiautage + choix de commande du Rapport) ──
 // Retourne 0 si les deux commandes sont du même "camp" (toutes deux urgentes
