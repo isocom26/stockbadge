@@ -2125,7 +2125,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1600';
+var APP_VERSION = '2026.12.10-1630';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -8736,7 +8736,7 @@ function compRender(){
   var ek = function(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); };
   var list = shown.slice(0, 400).map(function(r){
     var st = compStatus(r), sug = st === 'sugg' ? compSuggest(r.code) : null, right = '', sub = '';
-    if(st === 'ok'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--grn)">✅ '+esc(compCompText(r.comp.comps))+'</div>'; right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Modifier</button>'; }
+    if(st === 'ok'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--grn)">✅ '+esc(compCompText(r.comp.comps))+'</div>'+(Array.isArray(r.comp.tableComps) && r.comp.tableComps.length ? '<div style="font-size:.76rem;margin-top:2px;color:var(--grn)">🧲 si table : '+esc(compCompText(r.comp.tableComps))+'</div>' : ''); right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Modifier</button>'; }
     else if(st === 'self'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--mut)">✓ Déjà compté tel quel dans l\'app (rien à faire)</div>'; right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Ajouter un composant</button>'; }
     else if(st === 'ign'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--mut)">Ignoré (pas un produit fini de nos composants)</div>'; right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compUnignore(\''+ek(r.code)+'\')">Réactiver</button>'; }
     else if(st === 'sugg'){ sub = '<div style="font-size:.76rem;margin-top:4px">💡 Suggestion : '+esc(compCompText(sug))+'</div>'; right = '<button class="btn bsuc" style="font-size:.74rem;padding:6px 10px" onclick="compAcceptSugg(\''+ek(r.code)+'\')">✓ Valider</button><button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Modifier</button>'; }
@@ -8758,7 +8758,12 @@ function compRender(){
     '<div style="margin-top:8px">'+(list || '<div class="empty"><div class="e">🔍</div><p>Aucun produit à afficher.</p></div>')+(shown.length>400?'<div style="font-size:.74rem;color:var(--mut);text-align:center">… '+(shown.length-400)+' autres : affine la recherche</div>':'')+'</div>'+
     '<div class="macts" style="margin-top:12px"><button class="btn bsec" onclick="compClose()">Fermer</button></div>';
 }
-function compPut(code, obj){ fbs('compositions/'+fmtKey(invcNormCode(code)), Object.assign({code:code, maj:Date.now(), par:getMyName()}, obj)); }
+function compPut(code, obj){
+  var key = fmtKey(invcNormCode(code)), ex = (S_comp||{})[key];
+  // Les valideurs automatiques ne connaissent pas la recette « passage en table » : on la conserve telle quelle
+  if(!obj.ignore && !('tableComps' in obj) && ex && Array.isArray(ex.tableComps) && ex.tableComps.length) obj = Object.assign({tableComps:ex.tableComps}, obj);
+  fbs('compositions/'+key, Object.assign({code:code, maj:Date.now(), par:getMyName()}, obj));
+}
 function compAcceptSugg(code){
   if(!iAm) return; var s = compSuggest(code); if(!s) return;
   compPut(code, {comps:s, ok:true}); toast('✅ '+code+' validé');
@@ -8795,41 +8800,60 @@ function compEditOpen(code){
   var c = code ? S_comp[fmtKey(invcNormCode(code))] : null, comps;
   if(c && Array.isArray(c.comps) && c.comps.length) comps = c.comps.map(function(x){ return {ref:x.ref, qty:x.qty}; });
   else comps = (code && compSuggest(code)) || [{ref:'', qty:1}];
-  compEdit = {code:code||'', isNew:!code, comps:comps};
+  var tc = (c && Array.isArray(c.tableComps) && c.tableComps.length) ? c.tableComps.map(function(x){ return {ref:x.ref, qty:x.qty}; }) : null;
+  compEdit = {code:code||'', isNew:!code, comps:comps, tcomps:tc};
   compRender();
 }
 function compEditRender(){
   var box = document.getElementById('m-prod-body'); if(!box || !compEdit) return;
   var refs = compAppRefs(), dl = Object.keys(refs).sort().map(function(k){ return '<option value="'+esc(k)+'" label="'+esc(refs[k].join(' / '))+'"></option>'; }).join('');
   var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px 10px;outline:none;min-width:0';
-  var rows = compEdit.comps.map(function(c, i){
-    return '<div class="inv-line-row"><input type="text" list="comp-dl" value="'+esc(c.ref||'')+'" placeholder="Réf. du composant (ex. 56COQUES)" oninput="compEdit.comps['+i+'].ref=this.value" style="flex:2;'+inp+';text-transform:uppercase">'+
-      '<span style="color:var(--mut);font-size:.8rem">×</span><input type="text" inputmode="decimal" value="'+esc(String(c.qty))+'" oninput="compEdit.comps['+i+'].qty=this.value" style="flex:0 0 60px;text-align:center;'+inp+'">'+
-      (compEdit.comps.length>1 ? '<button onclick="compEdit.comps.splice('+i+',1);compEditRender()" style="background:none;border:none;color:var(--red);font-size:1.1rem;cursor:pointer;padding:0 4px">✕</button>' : '')+'</div>';
-  }).join('');
+  function rowsHtml(key, minOne){
+    return compEdit[key].map(function(c, i){
+      return '<div class="inv-line-row"><input type="text" list="comp-dl" value="'+esc(c.ref||'')+'" placeholder="Réf. du composant (ex. 56COQUES)" oninput="compEdit.'+key+'['+i+'].ref=this.value" style="flex:2;'+inp+';text-transform:uppercase">'+
+        '<span style="color:var(--mut);font-size:.8rem">×</span><input type="text" inputmode="decimal" value="'+esc(String(c.qty))+'" oninput="compEdit.'+key+'['+i+'].qty=this.value" style="flex:0 0 60px;text-align:center;'+inp+'">'+
+        (compEdit[key].length>1 ? '<button onclick="compEdit.'+key+'.splice('+i+',1);compEditRender()" style="background:none;border:none;color:var(--red);font-size:1.1rem;cursor:pointer;padding:0 4px">✕</button>' : '')+'</div>';
+    }).join('');
+  }
+  var hasT = !!compEdit.tcomps;
+  var tBlock = hasT
+    ? '<div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--brd)"><div style="font-weight:700;font-size:.86rem;margin-bottom:2px">🧲 Si passage en table (aimanté à table)</div>'+
+      '<div style="font-size:.76rem;color:var(--mut);margin-bottom:8px">Composants consommés par <strong>1 unité</strong> quand le collaborateur répond « Oui » à « Besoin d\'un passage en table ? ».</div>'+
+      rowsHtml('tcomps')+
+      '<button class="inv-add-line" onclick="compEdit.tcomps.push({ref:\'\',qty:1});compEditRender()">+ Ajouter un composant</button> '+
+      '<button class="inv-add-line" style="color:var(--red)" onclick="compEdit.tcomps=null;compEditRender()">Retirer cette recette</button></div>'
+    : '<button class="inv-add-line" style="margin-top:14px" onclick="compEdit.tcomps=compEdit.comps.map(function(x){return {ref:x.ref,qty:x.qty};});compEditRender()">🧲 + Recette différente si passage en table</button>';
   box.innerHTML =
     '<h3 style="margin-bottom:4px">🧩 '+(compEdit.isNew?'Nouveau produit':esc(compEdit.code))+'</h3>'+
     (compEdit.isNew ? '<input type="text" id="comp-newcode" placeholder="Code EBP du produit (ex. B56)" value="" oninput="compEdit.code=this.value" style="width:100%;box-sizing:border-box;'+inp+';text-transform:uppercase;margin-bottom:10px">' : '')+
-    '<div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Composants consommés par <strong>1 unité</strong> de ce produit :</div>'+
-    '<datalist id="comp-dl">'+dl+'</datalist>'+rows+
+    '<div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">'+(hasT ? '<strong>Prémagnétisé (sans passage en table)</strong> : composants' : 'Composants')+' consommés par <strong>1 unité</strong> de ce produit :</div>'+
+    '<datalist id="comp-dl">'+dl+'</datalist>'+rowsHtml('comps')+
     '<button class="inv-add-line" onclick="compEdit.comps.push({ref:\'\',qty:1});compEditRender()">+ Ajouter un composant</button>'+
+    tBlock+
     '<div class="macts" style="margin-top:14px"><button class="btn bsec" onclick="compEdit=null;compRender()">Annuler</button><button class="btn bsuc" onclick="compEditSave()">✅ Valider</button></div>';
 }
 function compEditSave(){
   if(!compEdit || !iAm) return;
   var code = String(compEdit.code||'').trim();
   if(!code){ toast('Code du produit obligatoire', 1); return; }
-  var known = compEbpCodes(), refs = compAppRefs(), comps = [], bad = null;
-  compEdit.comps.forEach(function(c){
-    var ref = invcNormCode(c.ref); if(!ref) return;
-    var q = parseFloat(String(c.qty).replace(',','.'));
-    if(!(q > 0)){ bad = 'Quantité invalide pour '+ref; return; }
-    if(known[ref] == null && !refs[ref]){ bad = '« '+ref+' » : code inconnu (ni dans EBP, ni dans l\'app)'; return; }
-    comps.push({ref:ref, qty:q});
-  });
+  var known = compEbpCodes(), refs = compAppRefs(), bad = null;
+  function parse(list, name){
+    var out = [];
+    (list||[]).forEach(function(c){
+      var ref = invcNormCode(c.ref); if(!ref) return;
+      var q = parseFloat(String(c.qty).replace(',','.'));
+      if(!(q > 0)){ bad = bad || (name+' : quantité invalide pour '+ref); return; }
+      if(known[ref] == null && !refs[ref]){ bad = bad || (name+' : « '+ref+' » code inconnu (ni dans EBP, ni dans l\'app)'); return; }
+      out.push({ref:ref, qty:q});
+    });
+    return out;
+  }
+  var comps = parse(compEdit.comps, compEdit.tcomps ? 'Prémagnétisé' : 'Recette');
+  var tcomps = compEdit.tcomps ? parse(compEdit.tcomps, 'Passage en table') : [];
   if(bad){ toast(bad, 1); return; }
   if(!comps.length){ toast('Ajoute au moins un composant', 1); return; }
-  compPut(invcNormCode(code), {comps:comps, ok:true});
+  if(compEdit.tcomps && !tcomps.length){ toast('Recette « passage en table » vide : ajoute un composant ou retire-la', 1); return; }
+  compPut(invcNormCode(code), {comps:comps, ok:true, tableComps:(tcomps.length ? tcomps : null)});
   compEdit = null; toast('✅ '+code+' enregistré'); compRender();
 }
 
@@ -22063,15 +22087,23 @@ function qtyTermConfirm(){
 var S_ded = {mode:'off', since:0};
 function dedRound(n){ return Math.round(n*1e6)/1e6; }
 function dedRk(ref){ return fmtKey(invcNormCode(ref)); }
-function dedRecipe(comp, label){
+function dedRecipeField(comp, label, field){
   comp = comp || {};
   var c = comp[fmtKey(invcNormCode(label))];
   if(!c){
     var k = qtyFmtKey(label);
     Object.keys(comp).forEach(function(x){ if(!c && comp[x] && comp[x].code && qtyFmtKey(comp[x].code) === k) c = comp[x]; });
   }
-  if(!c || c.ignore || !c.ok || !Array.isArray(c.comps) || !c.comps.length) return null;
-  return c.comps.map(function(x){ return {ref:invcNormCode(x.ref), qty:parseFloat(x.qty)||0}; }).filter(function(x){ return x.ref && x.qty > 0; });
+  if(!c || c.ignore || !c.ok || !Array.isArray(c[field]) || !c[field].length) return null;
+  return c[field].map(function(x){ return {ref:invcNormCode(x.ref), qty:parseFloat(x.qty)||0}; }).filter(function(x){ return x.ref && x.qty > 0; });
+}
+// Recette de base = prémagnétisé (ou format sans passage en table) ; recette facultative « passage en table » (champ tableComps)
+function dedRecipe(comp, label){ return dedRecipeField(comp, label, 'comps'); }
+function dedRecipeT(comp, label){ return dedRecipeField(comp, label, 'tableComps'); }
+function dedMerge(a, b){
+  var out = {};
+  [a, b].forEach(function(m){ Object.keys(m||{}).forEach(function(k){ if(!out[k]) out[k] = {ref:m[k].ref, qty:0}; out[k].qty = dedRound(out[k].qty + m[k].qty); }); });
+  return out;
 }
 // Consommation d'un format : bons x recette + composants JETÉS déclarés sur les défectueux (les composants gardés ne sont pas déduits)
 function dedCons(good, rec, defects){
@@ -22105,10 +22137,16 @@ function dedBuildEntry(cmd, states, comp, existing, since){
       var o = old[f.key] || {}, base = o.base != null ? o.base : 0, ord = f.ordered || 0;
       var rec = o.rec && o.rec.length ? o.rec : dedRecipe(comp, f.label);
       var good = Math.max(0, (f.finished||0) - base);
+      // Pièces passées par la table depuis le démarrage : recette « passage en table » ; les autres : recette de base (prémagnétisé)
+      var tdone = f.tableDone || 0;
+      var baseT = o.baseT != null ? o.baseT : (o.base ? Math.min(tdone, base) : 0);
+      var goodT = Math.min(good, Math.max(0, tdone - baseT)), goodN = good - goodT;
+      var recT = o.recT && o.recT.length ? o.recT : (dedRecipeT(comp, f.label) || []);
       var defects = dedDefectsOf(cmd, f.key);
-      if(!rec){ fm[f.key] = {label:f.label, base:base, good:good, ord:ord, miss:true, defects:defects.length}; if(good || defects.length) any = true; return; }
-      var cons = dedCons(good, rec, defects), res = dedReserve(ord, base, good, rec);
-      fm[f.key] = {label:f.label, base:base, good:good, ord:ord, rec:rec, cons:cons, res:res};
+      if(!rec){ fm[f.key] = {label:f.label, base:base, baseT:baseT, good:good, goodT:goodT, ord:ord, miss:true, defects:defects.length}; if(good || defects.length) any = true; return; }
+      var cons = dedMerge(dedCons(goodN, rec, defects), dedCons(goodT, recT.length ? recT : rec, null)), res = dedReserve(ord, base, good, rec);
+      fm[f.key] = {label:f.label, base:base, baseT:baseT, good:good, goodT:goodT, ord:ord, rec:rec, cons:cons, res:res};
+      if(recT.length) fm[f.key].recT = recT;
       if(good || defects.length || Object.keys(res).length) any = true;
     });
   });
@@ -22219,7 +22257,7 @@ function dedStart(mode){
           var fm = {};
           dedStatesFor(c, all).forEach(function(st){ (st.formats||[]).forEach(function(f){
             if(!(f.finished > 0)) return;
-            fm[f.key] = {label:f.label, base:f.finished, good:0};
+            fm[f.key] = {label:f.label, base:f.finished, baseT:Math.min(f.tableDone||0, f.finished), good:0};
           }); });
           // Toute commande récente reçoit une entrée (même sans production) : c'est ce qui dit « existait au démarrage, base 0 »
           upd[c.id] = {at:since, by:getMyName(), fmts:fm};
@@ -22388,11 +22426,12 @@ function dedAudit(cmds){
     var c = (S_comp||{})[fmtKey(invcNormCode(label))], rec = dedRecipe(S_comp, label), pb = [], warn = [], u = used[k0]||0;
     if(c && c.ignore){ rows.push({label:label, pole:poleOf(label), st:'ignore', pb:[], warn:[], used:u}); return; }
     if(!rec){ rows.push({label:label, pole:poleOf(label), st:'norecipe', pb:['aucune recette validée sous ce code'], warn:[], used:u}); bad++; return; }
-    rec.forEach(function(r){
-      var a = refs[r.ref];
-      if(!a) pb.push(r.ref+' : aucun article de stock avec cette Réf. ISOCOM');
-      else if(a.length > 1) warn.push(r.ref+' : '+a.length+' articles portent cette Réf. ('+a.map(function(x){ return x.item.name+' / '+x.cat.name; }).join(' ; ')+')');
-      else if(!currentPpc(a[0].item) && !(a[0].item.ppc > 0)) warn.push(r.ref+' : pièces par carton inconnues (sera utile à l\'inventaire)');
+    var recT = dedRecipeT(S_comp, label) || [], seenRef = {};
+    rec.map(function(r){ return {r:r, t:''}; }).concat(recT.map(function(r){ return {r:r, t:' [passage en table]'}; })).forEach(function(o){
+      var r = o.r, a = refs[r.ref], tag = o.t; if(seenRef[r.ref]) return; seenRef[r.ref] = 1;
+      if(!a) pb.push(r.ref+tag+' : aucun article de stock avec cette Réf. ISOCOM');
+      else if(a.length > 1) warn.push(r.ref+tag+' : '+a.length+' articles portent cette Réf. ('+a.map(function(x){ return x.item.name+' / '+x.cat.name; }).join(' ; ')+')');
+      else if(!currentPpc(a[0].item) && !(a[0].item.ppc > 0)) warn.push(r.ref+tag+' : pièces par carton inconnues (sera utile à l\'inventaire)');
     });
     if(pb.length) bad++;
     rows.push({label:label, pole:poleOf(label), st:pb.length ? 'pb' : warn.length ? 'warn' : 'ok', pb:pb, warn:warn, n:rec.length, used:u});
@@ -22492,7 +22531,7 @@ function dedRecipesHtml(valid, todo, dateTxt){
   Object.keys(groups).sort().forEach(function(f){
     var rows = groups[f].sort(function(a,b){ return String(a.code).localeCompare(String(b.code)); });
     h += '<table><tr><th colspan="4" style="background:#ddd">Famille '+esc(f)+' ('+rows.length+')</th></tr><tr><th style="width:110px">Produit</th><th>Composition</th><th class="c">OK</th><th style="width:28%">Erreur / remarque</th></tr>'+
-      rows.map(function(r){ return '<tr><td class="k">'+esc(r.code)+(r.lib?'<div class="p">'+esc(r.lib)+'</div>':'')+'</td><td>'+esc((r.comps||[]).map(function(c){ return c.qty+' × '+c.ref; }).join('  +  '))+'</td><td class="c">☐</td><td></td></tr>'; }).join('')+'</table>';
+      rows.map(function(r){ return '<tr><td class="k">'+esc(r.code)+(r.lib?'<div class="p">'+esc(r.lib)+'</div>':'')+'</td><td>'+(r.tcomps && r.tcomps.length ? '<span class="p">Prémagnétisé :</span> ' : '')+esc((r.comps||[]).map(function(c){ return c.qty+' × '+c.ref; }).join('  +  '))+(r.tcomps && r.tcomps.length ? '<br><span class="p">Si passage en table :</span> '+esc(r.tcomps.map(function(c){ return c.qty+' × '+c.ref; }).join('  +  ')) : '')+'</td><td class="c">☐</td><td></td></tr>'; }).join('')+'</table>';
   });
   h += '<h2 style="page-break-before:always">2. Recettes à compléter ('+todo.length+')</h2><div class="p">Écrire la composition : quantité × référence de chaque composant pour 1 produit fini (ex. 1 × 9065COQUES + 1 × 9065FLATBACK).</div>'+
     '<table><tr><th style="width:110px">Produit</th><th>Pôle</th><th style="width:48%">Composition à indiquer</th></tr>'+
@@ -22503,7 +22542,7 @@ function dedRecipesPrint(){
   var rows = compRows(), valid = [], todo = [], seen = {};
   rows.forEach(function(r){
     var st = compStatus(r); seen[invcNormCode(r.code)] = 1;
-    if(st === 'ok') valid.push({code:r.code, lib:r.lib, comps:r.comp.comps});
+    if(st === 'ok') valid.push({code:r.code, lib:r.lib, comps:r.comp.comps, tcomps:r.comp.tableComps});
     else if(st === 'todo' || st === 'sugg'){ var sg = st === 'sugg' ? compSuggest(r.code) : null; todo.push({code:r.code, lib:r.lib, pole:'badges', sugg:sg ? compCompText(sg) : ''}); }
   });
   // formats du référentiel ou des commandes récentes qui n'ont pas de recette et ne figurent pas dans la liste ci-dessus
