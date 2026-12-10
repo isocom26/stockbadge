@@ -2133,7 +2133,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1700';
+var APP_VERSION = '2026.12.10-1720';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3112,6 +3112,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:148, d:'10/12/2026', tag:'all', t:'Retard livraison : tableau plus net', x:'Les lignes sont centrées et alignées, les colonnes ont des largeurs fixes, et dans la colonne Réclamation le bouton « Modifier » est toujours à droite au même endroit. Pour un colis à réclamer, le décompte est au-dessus et les boutons en dessous.'},
   {n:147, d:'09/12/2026', tag:'dashboard', t:'Suivi transporteur : tarifs coursier 2025, hors zone au km, manutention', x:'Grille TBF / Jouve mise à jour avec les tarifs ISOCOM 2025 et la liste des communes par zone. Hors zone : choix « Hors zone » puis nombre de km (0,68 € du km). Manutention : nombre de demi-heures (13 € chacune). Tarifs modifiables dans Admin › Réglages › Expédition › Suivi transporteurs.'},
   {n:146, d:'09/12/2026', tag:'dashboard', t:'Nouvel onglet « Suivi transporteur » (et Aujourd\'hui + Capacité fusionnés)', x:'Tableau de bord › Suivi transporteur remplace le tableau Excel des envois par transporteurs (DSV, Safal) et coursiers (TBF, Transeco). On choisit d\'abord le transporteur ou le coursier, on saisit le client, l\'adresse (mémorisée et reproposée la fois suivante), le poids et le demandeur : le prix se calcule tout seul (DSV : zone du département, forfait ou prix aux 100 kg, frais, indexation carburant du mois ; TBF : zone de la commune et tranche de poids). Le prix total s\'affiche en gros, avec dessous le prix et le carburant. Safal et Transeco : prix saisi à la main. On suit l\'enlèvement demandé / effectué. Contrôle des factures : bouton « OK » sur chaque course (ou « Tout le mois OK »), commentaire, montant de facture facultatif avec écart, filtre « À contrôler » ; les mois sont séparés par des bandeaux grisés en alternance. Tarifs, zones, frais et indexation sont réglables dans Admin › Réglages › Expédition › Suivi transporteurs, avec l\'import de l\'ancien tableau Excel. Droit : sous-onglet « Suivi transporteur » dans les droits du Tableau de bord. Par ailleurs, « Capacité » est maintenant affichée sous « Aujourd\'hui » (un seul onglet).'},
   {n:145, d:'09/12/2026', tag:'maint', t:'Notifications de maintenance : uniquement les rappels', x:'La notification quotidienne de maintenance ne compte plus les machines hors service ou en entretien (ni les plateaux et têtes à problème) : seulement les rappels de maintenance à faire. Ces machines restent signalées par la pastille rouge de l\'onglet Maintenance et dans les tableaux.'},
@@ -9752,8 +9753,8 @@ function rlvRender(){
     el.innerHTML = h; return;
   }
   var narrow = (el.clientWidth || window.innerWidth) < 900, cards = '';
-  var th = function(t){ return '<th style="padding:6px 8px;font-weight:600;white-space:nowrap">'+t+'</th>'; };
-  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.8rem"><colgroup><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:9%"><col style="width:6%"><col style="width:6%"><col style="width:10%"><col style="width:6%"><col style="width:23%"></colgroup><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
+  var th = function(t){ return '<th style="padding:8px 10px;font-weight:700;white-space:nowrap;border-bottom:2px solid var(--brd)">'+t+'</th>'; };
+  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;table-layout:fixed;font-size:.8rem"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:15%"><col style="width:9%"><col style="width:6%"><col style="width:6%"><col style="width:9%"><col style="width:6%"><col style="width:25%"></colgroup><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
     th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Réclamation')+'</tr></thead><tbody>';
   list.forEach(function(it){
     var url = ''; try{ url = suiviTrackUrl(RLV_LAB[it.tkey], it.num); }catch(e){}
@@ -9790,16 +9791,16 @@ function rlvRender(){
         '<div style="border-top:1px solid var(--brd);padding-top:8px">'+rec+(recActs ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">'+recActs+'</div>' : '')+'</div></div>';
       return;
     }
-    h += '<tr style="border-top:1px solid var(--brd);vertical-align:top">'+
-      '<td style="padding:8px"><div style="font-weight:700">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.68rem;color:var(--mut)">'+esc(it.c.site || '')+(it.c.cmd ? ' · '+esc(it.c.cmd) : '')+'</div></td>'+
-      '<td style="padding:8px"><div>'+esc(RLV_LAB[it.tkey])+'</div>'+(it.svc ? '<div style="font-size:.68rem;color:var(--mut)">'+esc(it.svc)+'</div>' : '')+'</td>'+
-      '<td style="padding:8px">'+(url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--acc)">'+esc(it.num)+'</a>' : esc(it.num))+'</td>'+
-      '<td style="padding:8px;cursor:pointer" title="Détail des étapes" onclick="livOpenDetail(\''+esc(it.cmdId)+'\')">'+(key ? livPillHtml(key, '') : '<span style="color:var(--mut)">—</span>')+'</td>'+
-      '<td style="padding:8px;white-space:nowrap">'+esc(rlvDay(it.depart))+'</td>'+
-      '<td style="padding:8px;white-space:nowrap">'+esc(rlvDay(it.prevu))+'</td>'+
-      '<td style="padding:8px;white-space:nowrap">'+(it.livre ? esc(livFmtDate(it.livre)) : '<span style="color:var(--mut)">pas livré</span>')+'</td>'+
-      '<td style="padding:8px;white-space:nowrap;font-weight:800;color:var(--red)">'+(it.retardJ >= 1 ? '+'+it.retardJ+' j' : '<span style="color:var(--acc)">signalé</span>')+'</td>'+
-      '<td style="padding:8px"><div style="display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div>'+rec+'</div>'+(recActs ? '<div style="display:flex;gap:6px;flex-wrap:wrap">'+recActs+'</div>' : '')+'</div></td></tr>';
+    h += '<tr style="border-bottom:1px solid var(--brd);vertical-align:middle">'+
+      '<td style="padding:10px"><div style="font-weight:700">'+esc(it.c.nom || it.c.cmd || '?')+'</div><div style="font-size:.68rem;color:var(--mut)">'+esc(it.c.site || '')+(it.c.cmd ? ' · '+esc(it.c.cmd) : '')+'</div></td>'+
+      '<td style="padding:10px"><div>'+esc(RLV_LAB[it.tkey])+'</div>'+(it.svc ? '<div style="font-size:.68rem;color:var(--mut)">'+esc(it.svc)+'</div>' : '')+'</td>'+
+      '<td style="padding:10px">'+(url ? '<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:var(--acc)">'+esc(it.num)+'</a>' : esc(it.num))+'</td>'+
+      '<td style="padding:10px;cursor:pointer" title="Détail des étapes" onclick="livOpenDetail(\''+esc(it.cmdId)+'\')">'+(key ? livPillHtml(key, '') : '<span style="color:var(--mut)">—</span>')+'</td>'+
+      '<td style="padding:10px;white-space:nowrap">'+esc(rlvDay(it.depart))+'</td>'+
+      '<td style="padding:10px;white-space:nowrap">'+esc(rlvDay(it.prevu))+'</td>'+
+      '<td style="padding:10px;white-space:nowrap">'+(it.livre ? esc(livFmtDate(it.livre)) : '<span style="color:var(--mut)">pas livré</span>')+'</td>'+
+      '<td style="padding:10px;white-space:nowrap;font-weight:800;color:var(--red)">'+(it.retardJ >= 1 ? '+'+it.retardJ+' j' : '<span style="color:var(--acc)">signalé</span>')+'</td>'+
+      '<td style="padding:10px"><div style="display:grid;grid-template-columns:'+(it.state === 'areclamer' ? '1fr' : 'minmax(0,1fr) auto')+';gap:8px 14px;align-items:center"><div style="min-width:0">'+rec+'</div>'+(recActs ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:'+(it.state === 'areclamer' ? 'flex-start' : 'flex-end')+';max-width:250px">'+recActs+'</div>' : '<div></div>')+'</div></td></tr>';
   });
   h += narrow ? cards : '</tbody></table></div>';
   _rlvNarrow = narrow;
