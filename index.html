@@ -658,6 +658,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 </div>
   <main>
     <div id="view-atelier" class="view">
+      <button id="ded-tr-btn" onclick="dedOpenTransfer()" style="display:none;width:100%;margin-bottom:10px;padding:9px;border-radius:10px;border:1.5px solid var(--brd);background:none;color:var(--txt);font-family:Open Sans,sans-serif;font-weight:700;font-size:.84rem;cursor:pointer">🔁 Mouvement de stock (ex. pinback sans épingles)</button>
       <div class="sw-wrap"><span class="sw-ico">🔍</span><input type="text" id="atelier-search-input" placeholder="Rechercher un format…" oninput="filterZone('atelier')"><button class="sw-clear" id="clear-atelier-search-input" onclick="clearZoneSearch('atelier')">✕</button></div>
       <button id="quick-8054" onclick="zoneQuickSearch('atelier','8054')" style="width:100%;margin-bottom:12px;padding:9px;border-radius:10px;border:1.5px solid var(--brd);background:none;color:var(--txt);font-family:Open Sans,sans-serif;font-weight:700;font-size:0.86rem;cursor:pointer">🔖 Format 8054</button>
       <div id="atelier-list"></div>
@@ -2124,7 +2125,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1110';
+var APP_VERSION = '2026.12.10-1230';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -20080,6 +20081,7 @@ function depSaveCommande(r, btn){
     createdBy: getMyName()
   };
   fbs('commandes/'+id, data).then(function(){
+    try{ dedSyncSoon(id); }catch(e){}
     toast('✅ Commande '+r.site+' '+r.cmd+' ajoutée !');
     var inp = document.getElementById('dep-scan-input');
     if(inp) inp.value = '';
@@ -21940,8 +21942,11 @@ function qtyInterceptTerminer(kind, wk, di, hi, sec, btn, autoFlow){
           html += '<div style="font-size:.78rem;color:var(--mut)">🔄 Ces pièces passent ensuite par la table.</div>';
         }
         if(dedModeOn()){
-          html += '<div style="margin-top:10px"><a href="#" id="ded-def-link" onclick="dedToggleDef();return false" style="font-size:.78rem;color:var(--mut);text-decoration:underline">⚠️ Des pièces défectueuses sur cette production ?</a>'+
-            '<div id="ded-def-box" style="display:none;margin-top:8px;background:var(--sur);border-radius:8px;padding:10px">'+dedDefBoxHtml('dedq', L.format)+'</div></div>';
+          window._qtyTerm.dedAns = null;
+          html += '<div style="margin-top:12px;font-size:.8rem;font-weight:800">Des défectueux ? *</div>'+
+            '<div style="display:flex;gap:8px;margin-top:4px"><button id="ded-ch-no" class="btn bsec" style="padding:10px" onclick="dedTermChoice(false)">✅ Non</button>'+
+            '<button id="ded-ch-yes" class="btn bsec" style="padding:10px" onclick="dedTermChoice(true)">⚠️ Oui</button></div>'+
+            '<div id="ded-def-box" style="display:none;margin-top:8px;background:var(--sur);border-radius:8px;padding:10px">'+dedDefBoxHtml('dedq', L.format)+'</div>';
         }
         html += '<div style="margin-top:10px"><a href="#" id="qty-rp-link" onclick="qtyToggleReprint();return false" style="font-size:.78rem;color:var(--mut);text-decoration:underline">🖨️ Une réimpression est à demander pour cette commande ?</a></div>';
         html += '<div id="qty-term-err" style="color:var(--red);font-size:.8rem;margin-top:8px;min-height:1em"></div>'+
@@ -21954,10 +21959,12 @@ function qtyInterceptTerminer(kind, wk, di, hi, sec, btn, autoFlow){
   }).catch(function(){ legacy(); });
   return true;
 }
-function dedToggleDef(){
-  var b = document.getElementById('ded-def-box'); if(!b) return;
-  b.style.display = b.style.display === 'none' ? '' : 'none';
-  if(b.style.display !== 'none'){ var i = document.getElementById('dedq-q'); if(i) i.focus(); }
+function dedTermChoice(v){
+  var T = window._qtyTerm; if(!T) return; T.dedAns = v;
+  var y = document.getElementById('ded-ch-yes'), n = document.getElementById('ded-ch-no'), b = document.getElementById('ded-def-box');
+  if(y){ y.style.background = v===true ? 'var(--acc)' : ''; y.style.color = v===true ? '#000' : ''; }
+  if(n){ n.style.background = v===false ? 'var(--grn)' : ''; n.style.color = v===false ? '#000' : ''; }
+  if(b) b.style.display = v ? '' : 'none';
 }
 function qtyToggleReprint(){
   var T = window._qtyTerm; if(!T) return; T.wantReprint = !T.wantReprint;
@@ -21982,7 +21989,16 @@ function qtyTermConfirm(){
   var q = qtyParse(inp ? inp.value : '');
   if(!q){ err('Saisis une quantité supérieure à 0.'); return; }
   if(T.asks && T.choice === null){ err('Réponds à « Besoin d\'un passage en table ? ».'); return; }
-  T.ded = dedModeOn() ? dedDefRead('dedq', T.format, 'prod') : null;
+  T.ded = null;
+  if(dedModeOn()){
+    if(T.dedAns === null || T.dedAns === undefined){ err('Réponds à « Des défectueux ? ».'); return; }
+    if(T.dedAns === true && dedRecipe(S_comp, T.format)){
+      var dd0 = dedDefRead('dedq', T.format, 'prod');
+      if(!dd0){ err('Coche ce que tu jettes, ou réponds Non.'); return; }
+      if(dd0.err){ err(dd0.err); return; }
+      T.ded = dd0;
+    }
+  }
   if(!document.body.contains(T.btn)){ cm('m-esup'); rptRender(); toast('L\'écran a été rafraîchi — reclique sur Produit.', 1); return; }
   err('Vérification…');
   // Recalcul avec des données toutes fraîches (un collègue a pu terminer entre-temps)
@@ -22042,61 +22058,66 @@ function dedRecipe(comp, label){
   if(!c || c.ignore || !c.ok || !Array.isArray(c.comps) || !c.comps.length) return null;
   return c.comps.map(function(x){ return {ref:invcNormCode(x.ref), qty:parseFloat(x.qty)||0}; }).filter(function(x){ return x.ref && x.qty > 0; });
 }
-// Consommation d'un format : bons x recette + (défectueux x recette - composants gardés)
+// Consommation d'un format : bons x recette + composants JETÉS déclarés sur les défectueux (les composants gardés ne sont pas déduits)
 function dedCons(good, rec, defects){
   var out = {};
   function add(ref, q){ if(!(q > 0)) return; var k = dedRk(ref); if(!out[k]) out[k] = {ref:ref, qty:0}; out[k].qty = dedRound(out[k].qty + q); }
   (rec||[]).forEach(function(r){ add(r.ref, good * r.qty); });
   (defects||[]).forEach(function(d){
-    var n = parseFloat(d.qty) || 0; if(!(n > 0)) return;
-    (rec||[]).forEach(function(r){
-      var kept = Math.min(n * r.qty, Math.max(0, parseFloat((d.garde||{})[dedRk(r.ref)]) || 0));
-      add(r.ref, n * r.qty - kept);
-    });
+    var j = d.jete || {};
+    Object.keys(j).forEach(function(k){ var o = j[k]; if(o) add(o.ref || k, parseFloat(o.qty) || 0); });
   });
+  return out;
+}
+// Réservation : pièces encore à produire x recette (rendue au stock dès que la pièce est produite, qui la déduit alors)
+function dedReserve(ord, base, good, rec){
+  var out = {}, left = Math.max(0, (ord||0) - (base||0) - (good||0));
+  if(!(left > 0)) return out;
+  (rec||[]).forEach(function(r){ out[dedRk(r.ref)] = {ref:r.ref, qty:dedRound(left * r.qty)}; });
   return out;
 }
 function dedDefectsOf(cmd, fk){
   var d = cmd && cmd.defauts; if(!d) return [];
   return Object.keys(d).map(function(k){ return d[k]; }).filter(function(x){ return x && qtyFmtKey(x.fk || x.label) === fk; });
 }
-// Nouvelle entrée du registre pour une commande. states = [{formats:[{key,label,finished}]}]
+// Nouvelle entrée du registre pour une commande. states = [{formats:[{key,label,finished,ordered}]}]
 function dedBuildEntry(cmd, states, comp, existing, since){
   var old = (existing && existing.fmts) || {}, fm = {}, any = false;
   var isOld = !existing && cmd && cmd.createdAt && since && cmd.createdAt < since;
   if(isOld) return null;                       // commande antérieure au démarrage et sans base : jamais déduite
   states.forEach(function(st){
     (st.formats||[]).forEach(function(f){
-      var o = old[f.key] || {}, base = o.base != null ? o.base : 0;
+      var o = old[f.key] || {}, base = o.base != null ? o.base : 0, ord = f.ordered || 0;
       var rec = o.rec && o.rec.length ? o.rec : dedRecipe(comp, f.label);
       var good = Math.max(0, (f.finished||0) - base);
       var defects = dedDefectsOf(cmd, f.key);
-      if(!rec){ fm[f.key] = {label:f.label, base:base, good:good, miss:true, defects:defects.length}; if(good || defects.length) any = true; return; }
-      var cons = dedCons(good, rec, defects);
-      fm[f.key] = {label:f.label, base:base, good:good, rec:rec, cons:cons};
-      if(good || defects.length) any = true;
+      if(!rec){ fm[f.key] = {label:f.label, base:base, good:good, ord:ord, miss:true, defects:defects.length}; if(good || defects.length) any = true; return; }
+      var cons = dedCons(good, rec, defects), res = dedReserve(ord, base, good, rec);
+      fm[f.key] = {label:f.label, base:base, good:good, ord:ord, rec:rec, cons:cons, res:res};
+      if(good || defects.length || Object.keys(res).length) any = true;
     });
   });
   return {fmts:fm, any:any};
 }
-// Totaux par composant : registre des commandes (+ transferts) ; cmdIds = commandes qui existent encore
+// Totaux par composant : registre des commandes (+ mouvements validés) ; alive = commandes qui existent encore (supprimée = tout est rendu)
 function dedTotals(ledger, transfers, alive, since){
   var tot = {};
-  function row(ref){ var k = dedRk(ref); return tot[k] || (tot[k] = {ref:ref, ded:0, tin:0, tout:0}); }
+  function row(ref){ var k = dedRk(ref); return tot[k] || (tot[k] = {ref:ref, ded:0, res:0, tin:0, tout:0}); }
   Object.keys(ledger||{}).forEach(function(cid){
     if(alive && !alive[cid]) return;
     var fm = (ledger[cid] && ledger[cid].fmts) || {};
     Object.keys(fm).forEach(function(fk){
-      var cons = fm[fk].cons || {};
+      var cons = fm[fk].cons || {}, res = fm[fk].res || {};
       Object.keys(cons).forEach(function(rk){ var r = row(cons[rk].ref); r.ded = dedRound(r.ded + cons[rk].qty); });
+      Object.keys(res).forEach(function(rk){ var r = row(res[rk].ref); r.res = dedRound(r.res + res[rk].qty); });
     });
   });
   Object.keys(transfers||{}).forEach(function(id){
-    var t = transfers[id]; if(!t || !(t.qty > 0)) return;
-    if(since && t.at < since) return;
+    var t = transfers[id]; if(!t || !(t.qty > 0) || t.statut !== 'valide') return;
+    if(since && (t.vat || t.at) < since) return;
     var a = row(t.from), b = row(t.to); a.tout = dedRound(a.tout + t.qty); b.tin = dedRound(b.tin + t.qty);
   });
-  Object.keys(tot).forEach(function(k){ var r = tot[k]; r.net = dedRound(r.tin - r.tout - r.ded); });
+  Object.keys(tot).forEach(function(k){ var r = tot[k]; r.net = dedRound(r.tin - r.tout - r.ded); r.dispo = dedRound(r.net - r.res); });
   return tot;
 }
 //DED-CORE-END
@@ -22109,6 +22130,7 @@ function startDedListener(){
   db.ref('settings/deduction').on('value', function(snap){
     var v = snap.val() || {};
     S_ded = {mode:(v.mode==='test'||v.mode==='ombre') ? v.mode : 'off', since:v.since||0, by:v.by||'', at:v.at||0};
+    var tb = document.getElementById('ded-tr-btn'); if(tb) tb.style.display = dedModeOn() ? '' : 'none';
     if(typeof dedAdminRender === 'function') dedAdminRender();
   });
 }
@@ -22189,29 +22211,34 @@ function dedCompName(ref){
 }
 function dedDefBoxHtml(idp, label){
   var rec = dedRecipe(S_comp, label);
-  var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:8px;outline:none';
-  var h = '<div style="font-size:.78rem;font-weight:800;margin-bottom:4px">Pièces défectueuses</div>'+
-    '<input type="text" inputmode="numeric" id="'+idp+'-q" placeholder="0" oninput="dedDefRefresh(\''+idp+'\')" style="width:90px;text-align:center;font-weight:800;'+inp+'">';
-  if(rec){
-    h += '<div style="font-size:.76rem;color:var(--mut);margin:8px 0 4px">Pour chaque composant : à jeter ou à garder (il retourne alors en stock) ?</div>';
-    rec.forEach(function(r, i){
-      h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><div style="flex:1;font-size:.8rem">'+esc(dedCompName(r.ref))+(r.qty!==1?' <span style="color:var(--mut)">×'+r.qty+'</span>':'')+'</div>'+
-        '<select id="'+idp+'-g'+i+'" style="'+inp+'"><option value="0">🗑 Jeté</option><option value="1">♻️ Gardé</option></select></div>';
-    });
-  } else {
-    h += '<div style="font-size:.74rem;color:var(--acc);margin-top:6px">Aucune recette validée pour ce format : la quantité est notée, rien ne sera déduit tant que la recette manque.</div>';
-  }
+  var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:7px;outline:none';
+  if(!rec) return '<div style="font-size:.76rem;color:var(--acc)">Aucune recette validée pour ce format : le défectueux ne pourra pas être déduit tant que la recette manque. Préviens la direction.</div>';
+  var h = '<div style="font-size:.78rem;font-weight:800;margin-bottom:6px">Coche ce que tu jettes et indique la quantité jetée</div>';
+  rec.forEach(function(r, i){
+    h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.82rem"><input type="checkbox" id="'+idp+'-c'+i+'" onchange="dedDefTick(\''+idp+'\','+i+')" style="width:20px;height:20px">'+esc(dedCompName(r.ref))+'</label>'+
+      '<input type="text" inputmode="numeric" id="'+idp+'-n'+i+'" placeholder="qté" disabled style="width:72px;text-align:center;font-weight:800;'+inp+'"></div>';
+  });
   return h;
 }
-function dedDefRefresh(){ /* réservé : pas d'effet de bord */ }
-// Lit le formulaire ; retourne null si rien à enregistrer, {err} si invalide, sinon l'objet défectueux
-function dedDefRead(idp, label, stage){
-  var q = qtyParse((document.getElementById(idp+'-q')||{}).value);
-  if(!q) return null;
-  var rec = dedRecipe(S_comp, label), garde = {};
-  (rec||[]).forEach(function(r, i){ var s = document.getElementById(idp+'-g'+i); if(s && s.value === '1') garde[dedRk(r.ref)] = dedRound(q * r.qty); });
-  return {fk:qtyFmtKey(label), label:String(label||''), qty:q, garde:garde, stage:stage, at:Date.now(), by:getMyName()};
+function dedDefTick(idp, i){
+  var c = document.getElementById(idp+'-c'+i), n = document.getElementById(idp+'-n'+i); if(!c || !n) return;
+  n.disabled = !c.checked; if(c.checked){ n.focus(); } else n.value = '';
 }
+function dedDefRefresh(){ /* réservé */ }
+// Lit le formulaire : retourne null si rien n'est coché, {err} si une quantité manque, sinon l'objet défectueux
+function dedDefRead(idp, label, stage){
+  var rec = dedRecipe(S_comp, label) || [], jete = {}, n = 0, bad = false;
+  rec.forEach(function(r, i){
+    var c = document.getElementById(idp+'-c'+i); if(!c || !c.checked) return;
+    var q = parseFloat(String((document.getElementById(idp+'-n'+i)||{}).value||'').replace(',','.'));
+    if(!(q > 0)){ bad = true; return; }
+    jete[dedRk(r.ref)] = {ref:r.ref, qty:q}; n++;
+  });
+  if(bad) return {err:'Indique la quantité jetée pour chaque composant coché.'};
+  if(!n) return null;
+  return {fk:qtyFmtKey(label), label:String(label||''), jete:jete, stage:stage, at:Date.now(), by:getMyName()};
+}
+function dedDefTxt(d){ return Object.keys(d.jete||{}).map(function(k){ return d.jete[k].ref+' ×'+d.jete[k].qty; }).join(', '); }
 function dedDefSave(cmdId, d){
   return fbs('commandes/'+cmdId+'/defauts/'+gid(), d).then(function(){ dedSyncSoon(cmdId); });
 }
@@ -22220,15 +22247,16 @@ function dedCqLinkHtml(cmdId){
   if(!dedModeOn() || !cmdId) return '';
   return '<div style="margin:2px 0 8px"><a href="#" onclick="dedOpenDefect(\''+cmdId+'\');return false" style="font-size:.78rem;color:var(--mut);text-decoration:underline">⚠️ Des pièces défectueuses détectées au contrôle ?</a></div>';
 }
-function dedOpenDefect(cmdId){
+function dedOpenDefect(cmdId, stage){
   fbg('commandes/'+cmdId).then(function(sn){
     var c = sn.val(); if(!c){ toast('Commande introuvable', 1); return; }
     var fm = c.formats || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(k){ return fm[k]; });
     var labels = [], seen = {};
     fm.forEach(function(f){ if(f && f.format && !seen[qtyFmtKey(f.format)]){ seen[qtyFmtKey(f.format)] = 1; labels.push(String(f.format).trim()); } });
-    window._dedCq = {cmdId:cmdId, labels:labels};
+    window._dedCq = {cmdId:cmdId, labels:labels, stage:stage || 'cq'};
     var ex = c.defauts || {}, exH = Object.keys(ex).map(function(k){ var d = ex[k];
-      return '<div style="display:flex;justify-content:space-between;font-size:.76rem;padding:3px 0;border-bottom:1px solid var(--brd)"><span>'+esc(d.label||d.fk)+' · '+d.qty+' pcs · '+(d.stage==='cq'?'contrôle':'production')+'</span><a href="#" onclick="dedDelDefect(\''+cmdId+'\',\''+k+'\');return false" style="color:var(--red)">✕</a></div>'; }).join('');
+      return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:3px 0;border-bottom:1px solid var(--brd)"><span>'+esc(d.label||d.fk)+' · '+esc(dedDefTxt(d))+' · '+(d.stage==='cq'?'contrôle':d.stage==='admin'?'ajout direction':'production')+'</span>'+
+        (dedCanValidate() ? '<a href="#" onclick="dedDelDefect(\''+cmdId+'\',\''+k+'\');return false" style="color:var(--red)">✕</a>' : '')+'</div>'; }).join('');
     var sel = '<select id="dedcq-fmt" onchange="dedCqFmtChange()" style="width:100%;margin-bottom:8px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px">'+
       labels.map(function(l){ return '<option>'+esc(l)+'</option>'; }).join('')+'</select>';
     esupOpenModal('Défectueux · '+(c.nom||c.cmd||''),
@@ -22244,54 +22272,68 @@ function dedCqFmtChange(){
 }
 function dedCqSave(){
   var T = window._dedCq; if(!T) return;
-  var s = document.getElementById('dedcq-fmt'), d = dedDefRead('dedcq', s ? s.value : '', 'cq');
-  if(!d){ var e = document.getElementById('dedcq-err'); if(e) e.textContent = 'Saisis le nombre de pièces défectueuses.'; return; }
-  dedDefSave(T.cmdId, d).then(function(){ cm('m-esup'); toast('✅ Défectueux enregistré : '+d.qty+' pcs'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+  var s = document.getElementById('dedcq-fmt'), d = dedDefRead('dedcq', s ? s.value : '', T.stage), e = document.getElementById('dedcq-err');
+  if(!d){ if(e) e.textContent = 'Coche au moins un composant jeté.'; return; }
+  if(d.err){ if(e) e.textContent = d.err; return; }
+  dedDefSave(T.cmdId, d).then(function(){ cm('m-esup'); toast('✅ Défectueux enregistré'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 function dedDelDefect(cmdId, pid){
+  if(!dedCanValidate()){ toast('Réservé à la direction', 1); return; }
   fbd('commandes/'+cmdId+'/defauts/'+pid).then(function(){ cm('m-esup'); toast('Défectueux retiré'); dedSyncSoon(cmdId); });
 }
+// Qui valide les mouvements et corrige les défectueux : admin et direction (liste extensible plus tard)
+function dedCanValidate(){ return !!(iAm || isDir); }
 
-// ── Mouvements entre références (ex. pinback 56 sans épingles vers unpinback 56) : registre en pièces ──
+// ── Mouvements entre références (ex. pinback 56 sans épingles vers unpinback 56) ──
+// stockTransfers/{id} = {at, by, from, to, qty, motif, statut:'attente'|'valide'|'refuse', vby, vat, mode}
+// Tout le monde peut demander ; seuls admin/direction valident. Seuls les mouvements validés comptent dans les totaux.
 function dedOpenTransfer(){
-  if(!(iAm || isDir)){ toast('Réservé à la direction', 1); return; }
   var refs = compAppRefs(), dl = Object.keys(refs).sort().map(function(k){ return '<option value="'+esc(k)+'" label="'+esc(refs[k].join(' / '))+'"></option>'; }).join('');
   var inp = 'width:100%;box-sizing:border-box;margin:3px 0 8px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.95rem;padding:9px;outline:none';
   esupOpenModal('🔁 Mouvement de stock',
     '<datalist id="ded-dl">'+dl+'</datalist>'+
-    '<div style="font-size:.76rem;color:var(--mut);margin-bottom:8px">Passe des pièces d\'une référence à une autre (ex. pinback 56 sans épingles vers unpinback 56). Enregistré en pièces dans le registre '+(S_ded.mode==='test'?'de test':'ombre')+' ; le stock réel de l\'app n\'est pas modifié.</div>'+
+    '<div style="font-size:.76rem;color:var(--mut);margin-bottom:8px">Passe des pièces d\'une référence à une autre (ex. pinback 56 sans épingles vers unpinback 56). '+(dedCanValidate() ? 'Ton mouvement est validé tout de suite.' : 'Il sera pris en compte une fois validé par la direction.')+'</div>'+
     '<label style="font-size:.78rem;font-weight:800">De (référence)</label><input id="ded-t-from" list="ded-dl" style="'+inp+';text-transform:uppercase">'+
     '<label style="font-size:.78rem;font-weight:800">Vers (référence)</label><input id="ded-t-to" list="ded-dl" style="'+inp+';text-transform:uppercase">'+
     '<label style="font-size:.78rem;font-weight:800">Quantité (pièces)</label><input id="ded-t-qty" inputmode="numeric" style="'+inp+'">'+
     '<label style="font-size:.78rem;font-weight:800">Motif</label><input id="ded-t-motif" placeholder="ex. épingles manquantes" style="'+inp+'">'+
     '<div id="ded-t-err" style="color:var(--red);font-size:.8rem;min-height:1em"></div>'+
-    '<button onclick="dedTransferSave()" style="width:100%;margin-top:4px;padding:12px;border-radius:10px;border:none;background:var(--grn);color:#000;font-weight:800;cursor:pointer">Enregistrer le mouvement</button>');
+    '<button onclick="dedTransferSave()" style="width:100%;margin-top:4px;padding:12px;border-radius:10px;border:none;background:var(--grn);color:#000;font-weight:800;cursor:pointer">'+(dedCanValidate() ? 'Enregistrer le mouvement' : 'Envoyer pour validation')+'</button>');
 }
 function dedTransferSave(){
   function v(id){ return String((document.getElementById(id)||{}).value||'').trim(); }
   var from = invcNormCode(v('ded-t-from')), to = invcNormCode(v('ded-t-to')), q = qtyParse(v('ded-t-qty')), er = document.getElementById('ded-t-err');
   function err(m){ if(er) er.textContent = m; }
-  if(!dedModeOn()){ err('Démarre d\'abord le mode test ou ombre (Admin › Déduction).'); return; }
   if(!from || !to){ err('Choisis les deux références.'); return; }
   if(from === to){ err('Les deux références sont identiques.'); return; }
   if(!q){ err('Saisis une quantité en pièces.'); return; }
   var refs = compAppRefs();
   if(!refs[from] || !refs[to]){ err('Référence inconnue : '+(!refs[from] ? from : to)+' (elle doit exister dans le stock avec sa Réf. ISOCOM).'); return; }
-  fbs('stockTransfers/'+gid(), {at:Date.now(), by:getMyName(), from:from, to:to, qty:q, motif:v('ded-t-motif'), mode:S_ded.mode}).then(function(){
-    cm('m-esup'); toast('✅ '+q+' pcs : '+from+' → '+to); dedAdminRender(true);
+  var auto = dedCanValidate() && dedModeOn(), now = Date.now();
+  var t = {at:now, by:getMyName(), from:from, to:to, qty:q, motif:v('ded-t-motif'), statut:auto ? 'valide' : 'attente'};
+  if(auto){ t.vby = getMyName(); t.vat = now; t.mode = S_ded.mode; }
+  fbs('stockTransfers/'+gid(), t).then(function(){
+    cm('m-esup'); toast(auto ? '✅ '+q+' pcs : '+from+' → '+to : '📨 Mouvement envoyé pour validation'); dedAdminRender(true);
   }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+function dedTransferDecide(id, ok){
+  if(!dedCanValidate()){ toast('Réservé à la direction', 1); return; }
+  if(ok && !dedModeOn()){ toast('Démarre d\'abord le mode test ou ombre pour valider', 1); return; }
+  var now = Date.now(), u = ok ? {statut:'valide', vby:getMyName(), vat:now, mode:S_ded.mode} : {statut:'refuse', vby:getMyName(), vat:now};
+  fbu('stockTransfers/'+id, u).then(function(){ toast(ok ? '✅ Mouvement validé' : 'Mouvement refusé'); dedAdminRender(true); });
 }
 
 // ── Audit des références : chaque format a-t-il une recette validée, chaque composant un article avec ses pièces par carton ? ──
 function dedAudit(){
   var refs = {};
   invcItems().forEach(function(r){ var k = invcNormCode(r.item.refIso); if(!k) return; (refs[k] = refs[k] || []).push(r); });
-  var fmts = (typeof PRODUCT_FORMATS !== 'undefined' ? PRODUCT_FORMATS : []).concat(typeof DIGITAL_FORMATS !== 'undefined' ? DIGITAL_FORMATS : []);
+  var fmts = (typeof PRODUCT_FORMATS !== 'undefined' ? PRODUCT_FORMATS : []).concat(typeof DIGITAL_FORMATS !== 'undefined' ? DIGITAL_FORMATS : [], typeof PRESENTOIR_FORMATS !== 'undefined' ? PRESENTOIR_FORMATS : []);
   var rows = [], bad = 0;
+  function poleOf(l){ if(typeof DIGITAL_FORMATS !== 'undefined' && DIGITAL_FORMATS.indexOf(l)>=0) return 'numérique'; if(typeof PRESENTOIR_FORMATS !== 'undefined' && PRESENTOIR_FORMATS.indexOf(l)>=0) return 'présentoir'; return 'badges'; }
   fmts.forEach(function(label){
     var c = (S_comp||{})[fmtKey(invcNormCode(label))], rec = dedRecipe(S_comp, label), pb = [];
-    if(c && c.ignore){ rows.push({label:label, st:'ignore', pb:[]}); return; }
-    if(!rec){ rows.push({label:label, st:'norecipe', pb:['recette non validée']}); bad++; return; }
+    if(c && c.ignore){ rows.push({label:label, pole:poleOf(label), st:'ignore', pb:[]}); return; }
+    if(!rec){ rows.push({label:label, pole:poleOf(label), st:'norecipe', pb:['recette non validée']}); bad++; return; }
     rec.forEach(function(r){
       var a = refs[r.ref];
       if(!a) pb.push(r.ref+' : aucun article avec cette Réf. ISOCOM');
@@ -22299,7 +22341,7 @@ function dedAudit(){
       else if(!currentPpc(a[0].item) && !(a[0].item.ppc > 0)) pb.push(r.ref+' : pièces par carton inconnues');
     });
     if(pb.length) bad++;
-    rows.push({label:label, st:pb.length ? 'pb' : 'ok', pb:pb, n:rec.length});
+    rows.push({label:label, pole:poleOf(label), st:pb.length ? 'pb' : 'ok', pb:pb, n:rec.length});
   });
   return {rows:rows, bad:bad, total:fmts.length};
 }
@@ -22331,30 +22373,53 @@ function dedAdminDraw(){
   }
   h += '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedOpenTransfer()">🔁 Mouvement entre références</button>'+
     '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedAdminRender(true)">↻ Actualiser</button>';
+  // Mouvements en attente de validation
+  var pend = Object.keys(d.tr).map(function(k){ return Object.assign({id:k}, d.tr[k]); }).filter(function(t){ return t.statut === 'attente'; }).sort(function(a,b){ return a.at-b.at; });
+  if(pend.length){
+    h += '<div style="font-weight:800;font-size:.85rem;margin:10px 0 4px">⏳ Mouvements à valider ('+pend.length+')</div>'+pend.map(function(t){
+      return '<div style="display:flex;align-items:center;gap:6px;font-size:.78rem;padding:5px 0;border-bottom:1px solid var(--brd)"><div style="flex:1">'+esc(new Date(t.at).toLocaleDateString('fr-FR'))+' · <b>'+t.qty+' pcs</b> · '+esc(t.from)+' → '+esc(t.to)+(t.motif?' ('+esc(t.motif)+')':'')+' · '+esc(t.by||'')+'</div>'+
+        '<button style="'+btn+'background:var(--grn);color:#000;margin:0" onclick="dedTransferDecide(\''+t.id+'\',true)">✓</button><button style="'+btn+'background:var(--red);color:#fff;margin:0" onclick="dedTransferDecide(\''+t.id+'\',false)">✕</button></div>'; }).join('');
+  }
+  // Ajouter un défectueux oublié
+  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Ajouter un défectueux oublié sur une commande</div>'+
+    '<input id="ded-adm-q" placeholder="N° ou nom de commande…" oninput="dedAdmSearch()" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px"><div id="ded-adm-res"></div>';
   // Audit
   var au = dedAudit();
-  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Audit des références : '+(au.total-au.bad)+' / '+au.total+' formats prêts</div>';
+  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Audit des références : '+(au.total-au.bad)+' / '+au.total+' formats prêts <a href="#" onclick="dedAuditCopy();return false" style="font-weight:600;font-size:.74rem;margin-left:6px">copier la liste</a></div>';
   var probs = au.rows.filter(function(r){ return r.st==='norecipe' || r.st==='pb'; });
-  h += probs.length ? '<div style="max-height:220px;overflow:auto;font-size:.76rem;border:1px solid var(--brd);border-radius:8px;padding:6px">'+probs.map(function(r){ return '<div style="padding:3px 0;border-bottom:1px solid var(--brd)"><b>'+esc(r.label)+'</b> : '+esc(r.pb.join(' · '))+'</div>'; }).join('')+'</div>'
+  h += probs.length ? '<div style="max-height:220px;overflow:auto;font-size:.76rem;border:1px solid var(--brd);border-radius:8px;padding:6px">'+probs.map(function(r){ return '<div style="padding:3px 0;border-bottom:1px solid var(--brd)"><b>'+esc(r.label)+'</b> <span style="color:var(--mut)">('+esc(r.pole)+')</span> : '+esc(r.pb.join(' · '))+'</div>'; }).join('')+'</div>'
     : '<div style="font-size:.78rem;color:var(--grn)">Tous les formats ont une recette validée et des composants reconnus.</div>';
   // Totaux
   var alive = {}; Object.keys(d.cmds).forEach(function(k){ alive[k] = 1; });
-  var trs = {}; Object.keys(d.tr).forEach(function(k){ var t = d.tr[k]; if(t && t.mode === S_ded.mode) trs[k] = t; });
+  var trs = {}; Object.keys(d.tr).forEach(function(k){ var t = d.tr[k]; if(t && t.statut === 'valide' && t.mode === S_ded.mode) trs[k] = t; });
   var tot = dedTotals(d.ledger, trs, alive, S_ded.since), keys = Object.keys(tot).sort();
   var stock = {}; invcItems().forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock[k] = (stock[k]||0) + itemTotalPieces(r.item); });
   h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Déduction '+(S_ded.mode==='test'?'de test':'ombre')+' par référence (pièces)</div>';
   if(!keys.length) h += '<div style="font-size:.78rem;color:var(--mut)">Rien à afficher pour l\'instant.</div>';
   else {
-    h += '<div style="overflow:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Réf.</th><th>Déduit</th><th>Mvts</th><th>Stock app</th><th>Théorique</th></tr>'+
-      keys.map(function(k){ var r = tot[k], st = stock[k], mv = dedRound(r.tin - r.tout);
-        return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left">'+esc(r.ref)+'</td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((st!=null && st+r.net<0)?'var(--red)':'var(--txt)')+'">'+(st==null?'n/a':(st+r.net).toLocaleString('fr-FR'))+'</td></tr>'; }).join('')+'</table></div>';
+    h += '<div style="overflow:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:.74rem"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Réf.</th><th>Déduit</th><th>Réservé</th><th>Mvts</th><th>Stock app</th><th>Dispo</th></tr>'+
+      keys.map(function(k){ var r = tot[k], st = stock[k], mv = dedRound(r.tin - r.tout), dis = st==null ? null : dedRound(st + r.dispo);
+        return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left">'+esc(r.ref)+'</td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(r.res?r.res.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((dis!=null && dis<0)?'var(--red)':'var(--txt)')+'">'+(dis==null?'n/a':dis.toLocaleString('fr-FR'))+'</td></tr>'; }).join('')+'</table></div>'+
+      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo = stock app − déduit − réservé ± mouvements. Réservé = ce qu\'il reste à produire sur les commandes ajoutées.</div>';
   }
   var miss = [];
-  Object.keys(d.ledger).forEach(function(cid){ if(!alive[cid]) return; var fm = (d.ledger[cid].fmts||{}); Object.keys(fm).forEach(function(fk){ if(fm[fk].miss && (fm[fk].good>0 || fm[fk].defects)) miss.push((d.cmds[cid].cmd||cid)+' : '+fm[fk].label); }); });
-  if(miss.length) h += '<div style="margin-top:10px;font-size:.76rem;color:var(--red)"><b>Produits sans recette (rien déduit) :</b> '+esc(miss.slice(0,30).join(' · '))+'</div>';
+  Object.keys(d.ledger).forEach(function(cid){ if(!alive[cid]) return; var fm = (d.ledger[cid].fmts||{}); Object.keys(fm).forEach(function(fk){ if(fm[fk].miss && (fm[fk].good>0 || fm[fk].defects || fm[fk].ord>0)) miss.push((d.cmds[cid].cmd||cid)+' : '+fm[fk].label); }); });
+  if(miss.length) h += '<div style="margin-top:10px;font-size:.76rem;color:var(--red)"><b>Produits sans recette (rien déduit ni réservé) :</b> '+esc(miss.slice(0,30).join(' · '))+'</div>';
   var tl = Object.keys(trs).map(function(k){ return trs[k]; }).sort(function(a,b){ return b.at-a.at; }).slice(0,10);
-  if(tl.length) h += '<div style="margin-top:10px;font-size:.76rem"><b>Derniers mouvements :</b><br>'+tl.map(function(t){ return esc(new Date(t.at).toLocaleDateString('fr-FR'))+' · '+t.qty+' pcs · '+esc(t.from)+' → '+esc(t.to)+(t.motif?' ('+esc(t.motif)+')':'')+' · '+esc(t.by||''); }).join('<br>')+'</div>';
+  if(tl.length) h += '<div style="margin-top:10px;font-size:.76rem"><b>Derniers mouvements validés :</b><br>'+tl.map(function(t){ return esc(new Date(t.at).toLocaleDateString('fr-FR'))+' · '+t.qty+' pcs · '+esc(t.from)+' → '+esc(t.to)+(t.motif?' ('+esc(t.motif)+')':'')+' · '+esc(t.by||'')+(t.vby && t.vby!==t.by ? ' · validé par '+esc(t.vby) : ''); }).join('<br>')+'</div>';
   el.innerHTML = h;
+}
+function dedAdmSearch(){
+  var q = String((document.getElementById('ded-adm-q')||{}).value||'').trim().toUpperCase(), box = document.getElementById('ded-adm-res'); if(!box) return;
+  var cmds = (_dedAdminData && _dedAdminData.cmds) || {};
+  if(q.length < 2){ box.innerHTML = ''; return; }
+  var list = Object.keys(cmds).map(function(k){ return Object.assign({id:k}, cmds[k]); }).filter(function(c){ return (String(c.cmd||'')+' '+String(c.nom||'')+' '+String(c.site||'')).toUpperCase().indexOf(q) >= 0; })
+    .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); }).slice(0,8);
+  box.innerHTML = list.map(function(c){ return '<div onclick="dedOpenDefect(\''+c.id+'\',\'admin\')" style="padding:7px 4px;border-bottom:1px solid var(--brd);font-size:.8rem;cursor:pointer">'+esc(c.site||'')+' · <b>'+esc(c.cmd||'')+'</b> '+esc(c.nom||'')+'</div>'; }).join('') || '<div style="font-size:.76rem;color:var(--mut);padding:6px 0">Aucune commande trouvée.</div>';
+}
+function dedAuditCopy(){
+  var au = dedAudit(), t = au.rows.filter(function(r){ return r.st==='norecipe' || r.st==='pb'; }).map(function(r){ return r.pole+' | '+r.label+' | '+r.pb.join(' ; '); }).join('\n');
+  try{ navigator.clipboard.writeText(t).then(function(){ toast('📋 Liste copiée'); }); }catch(e){ toast('Copie impossible', 1); }
 }
 //DED-UI-END
 
