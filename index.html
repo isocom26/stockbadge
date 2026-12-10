@@ -2125,7 +2125,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1540';
+var APP_VERSION = '2026.12.10-1600';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -8495,7 +8495,7 @@ function compEbpCodes(){
 // Composants connus de l'app (par Réf. ISOCOM) : {REF: [noms]}
 function compAppRefs(){
   var out = {};
-  invcItems().forEach(function(r){
+  dedAllItems().forEach(function(r){   // tous les pôles : un composant numérique ou présentoir doit être reconnu quel que soit le pôle affiché
     var c = invcNormCode(r.item.refIso); if(!c) return;
     (out[c] = out[c] || []).push(r.item.name+' ('+r.cat.name+')');
   });
@@ -8511,6 +8511,9 @@ function compSuggestFull(code){
     for(var i=0;i<refs.length;i++){ if(!refs[i]) return null; }
     return {comps:refs.map(function(r){ return {ref:r, qty:1}; }), sure:!!sure};
   }
+  // Numérique / présentoir : le produit est lui-même le composant (un mug = 1 mug), s'il existe comme article de stock
+  var selfL = (typeof DIGITAL_FORMATS !== 'undefined' ? DIGITAL_FORMATS : []).concat(typeof PRESENTOIR_FORMATS !== 'undefined' ? PRESENTOIR_FORMATS : []).map(invcNormCode);
+  if(selfL.indexOf(c) >= 0 && compAppRefs()[c]) return {comps:[{ref:c, qty:1}], sure:false};
   // Badges : B{n}, BC/BL{nnnn}, BO{nnnn}, BR{nnnn}, + variantes (SE, BOUCLE, CROC01, DMF01/02[S])
   if((m = /^(B|BC|BL|BO|BR)(\d{2,5})(CA)?(SE|BOUCLE|CROC01|DMF0[12]S?)?$/.exec(c))){
     var fam = m[1], d = m[2], ca = m[3] ? 'CA' : '', v = m[4] || '', shell, pin, flat;
@@ -8606,6 +8609,17 @@ function compRows(){
     if(rows[k]) return;
     var c = S_comp[k]; if(!c) return;
     rows[k] = {key:k, code:c.code||k, lib:compEbpCodes()[invcNormCode(c.code)]||'', stock:(eb[k]?eb[k].s:null), comp:c};
+  });
+  // Formats du référentiel (badges, numérique, présentoirs) ou commandés récemment qui n'ont aucune ligne ici : à renseigner
+  var want = {}, add = function(l){ var lab = String(l||'').trim(), kk = fmtKey(invcNormCode(lab)); if(lab && !want[kk]) want[kk] = lab; };
+  (typeof PRODUCT_FORMATS !== 'undefined' ? PRODUCT_FORMATS : []).forEach(add);
+  DIGITAL_FORMATS.forEach(add); PRESENTOIR_FORMATS.forEach(add);
+  var byId = (typeof S_cmdIndex !== 'undefined' && S_cmdIndex.byId) || {}, since = Date.now() - 120*86400000;
+  Object.keys(byId).forEach(function(id){ var c = byId[id]; if(!c || (c.createdAt && c.createdAt < since)) return;
+    var fm = c.formats || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(i){ return fm[i]; }); fm.forEach(function(f){ if(f && f.format) add(f.format); }); });
+  Object.keys(want).forEach(function(kk){
+    if(rows[kk] || S_comp[kk]) return;
+    rows[kk] = {key:kk, code:want[kk], lib:compEbpCodes()[invcNormCode(want[kk])] || '', stock:(eb[kk] ? eb[kk].s : null), comp:null};
   });
   return Object.keys(rows).map(function(k){ return rows[k]; });
 }
