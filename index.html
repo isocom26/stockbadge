@@ -2125,7 +2125,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1330';
+var APP_VERSION = '2026.12.10-1400';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -22255,6 +22255,8 @@ function dedDefRead(idp, label, stage){
   if(!n) return null;
   return {fk:qtyFmtKey(label), label:String(label||''), jete:jete, stage:stage, at:Date.now(), by:getMyName()};
 }
+function dedSavToggle(){ var b = document.getElementById('ded-sav-box'); if(b) b.style.display = b.style.display === 'none' ? '' : 'none'; }
+function dedSavFmtChange(){ var s = document.getElementById('dedsav-fmt'), b = document.getElementById('dedsav-box'); if(s && b) b.innerHTML = dedDefBoxHtml('dedsav', s.value); }
 function dedDefTxt(d){ return Object.keys(d.jete||{}).map(function(k){ return d.jete[k].ref+' ×'+d.jete[k].qty; }).join(', '); }
 function dedDefSave(cmdId, d){
   return fbs('commandes/'+cmdId+'/defauts/'+gid(), d).then(function(){ dedSyncSoon(cmdId); });
@@ -22272,7 +22274,7 @@ function dedOpenDefect(cmdId, stage){
     fm.forEach(function(f){ if(f && f.format && !seen[qtyFmtKey(f.format)]){ seen[qtyFmtKey(f.format)] = 1; labels.push(String(f.format).trim()); } });
     window._dedCq = {cmdId:cmdId, labels:labels, stage:stage || 'cq'};
     var ex = c.defauts || {}, exH = Object.keys(ex).map(function(k){ var d = ex[k];
-      return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:3px 0;border-bottom:1px solid var(--brd)"><span>'+esc(d.label||d.fk)+' · '+esc(dedDefTxt(d))+' · '+(d.stage==='cq'?'contrôle':d.stage==='admin'?'ajout direction':'production')+'</span>'+
+      return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:3px 0;border-bottom:1px solid var(--brd)"><span>'+esc(d.label||d.fk)+' · '+esc(dedDefTxt(d))+' · '+(d.stage==='cq'?'contrôle':d.stage==='admin'?'ajout direction':d.stage==='sav'?'SAV':'production')+'</span>'+
         (dedCanValidate() ? '<a href="#" onclick="dedDelDefect(\''+cmdId+'\',\''+k+'\');return false" style="color:var(--red)">✕</a>' : '')+'</div>'; }).join('');
     var sel = '<select id="dedcq-fmt" onchange="dedCqFmtChange()" style="width:100%;margin-bottom:8px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px">'+
       labels.map(function(l){ return '<option>'+esc(l)+'</option>'; }).join('')+'</select>';
@@ -27470,6 +27472,12 @@ function dashSavBlockHtml(c){
       html += '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">Formats concernés (vide = toute la commande)</div><div id="dash-sav-formats" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">'+
         fmts.map(function(f){ return '<label style="font-size:.8rem;display:flex;align-items:center;gap:4px"><input type="checkbox" value="'+esc(f)+'">'+esc(f)+'</label>'; }).join('')+'</div>';
     }
+    if(dedModeOn() && fmts.length){
+      html += '<div style="margin-bottom:8px"><a href="#" onclick="dedSavToggle();return false" style="font-size:.78rem;color:var(--mut);text-decoration:underline">🧩 Des pièces à refaire (stock) ?</a>'+
+        '<div id="ded-sav-box" style="display:none;margin-top:6px;background:var(--sur);border-radius:8px;padding:10px">'+
+          '<select id="dedsav-fmt" onchange="dedSavFmtChange()" style="width:100%;margin-bottom:8px;background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px">'+fmts.map(function(f){ return '<option>'+esc(f)+'</option>'; }).join('')+'</select>'+
+          '<div id="dedsav-box">'+dedDefBoxHtml('dedsav', fmts[0])+'</div></div></div>';
+    }
     html += '<button onclick="dashSavSubmit(\''+c.id+'\')" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:.88rem;cursor:pointer">Enregistrer le SAV</button></div>';
   }
   return html + '</div>';
@@ -27490,12 +27498,18 @@ function dashSavSubmit(cmdId){
   var note = noteEl ? noteEl.value.trim() : '';
   var formats = [];
   document.querySelectorAll('#dash-sav-formats input:checked').forEach(function(i){ formats.push(i.value); });
+  var dedD = null, dedBox = document.getElementById('ded-sav-box');
+  if(dedModeOn() && dedBox && dedBox.style.display !== 'none'){
+    var dsel = document.getElementById('dedsav-fmt');
+    dedD = dedDefRead('dedsav', dsel ? dsel.value : '', 'sav');
+    if(dedD && dedD.err){ toast(dedD.err, 1); return; }
+  }
   var entry = {motif:motif, status:'ouvert', at:Date.now(), byName:getMyName()};
   if(me && me.uid) entry.byUid = me.uid;
   if(note) entry.note = note;
   if(formats.length) entry.formats = formats;
   fbs('commandes/'+cmdId+'/savs/'+gid(), entry)
-    .then(function(){ toast(iAm ? '✅ SAV enregistré' : '✅ SAV enregistré — le responsable est prévenu'); dashSavRefreshAll(cmdId); })
+    .then(function(){ if(dedD){ try{ dedDefSave(cmdId, dedD); }catch(e){} } toast(iAm ? '✅ SAV enregistré' : '✅ SAV enregistré — le responsable est prévenu'); dashSavRefreshAll(cmdId); })
     .catch(function(){ toast('Erreur d\'enregistrement du SAV',1); });
   dashSavRefreshAll(cmdId);
 }
