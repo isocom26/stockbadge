@@ -2125,7 +2125,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1230';
+var APP_VERSION = '2026.12.10-1330';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -18860,6 +18860,7 @@ function cqRunBulk(lineRefs, cq, cmdIdForCq, cqKey){
     toast(cq==='checked'?'✅ Commande contrôlée !'+(wantEmport ? ' 🚶 Disponible à l\'emport' : ''):cq==='archived'?'📦 Archivée !':'↩ Remise en attente');
     renderQualite();
     polesSync(cmdIdForCq || cqMeta.id);
+    try{ dedSyncSoon(cmdIdForCq || cqMeta.id); }catch(e){}
   });
 }
 
@@ -22140,8 +22141,24 @@ function dedSyncSoon(cmdId){
   clearTimeout(_dedTimers[cmdId]);
   _dedTimers[cmdId] = setTimeout(function(){ dedSync(cmdId).catch(function(e){ try{ console.warn('dedSync', e); }catch(x){} }); }, 1500);
 }
+// Présentoirs : aucune ligne de production, la déduction se fait à la validation du contrôle qualité de la commande
+function dedPresState(c){
+  var done = !!(c && c.cq && c.cq.at && (c.cq.st === 'checked' || c.cq.st === 'archived')), fm = [], idx = {};
+  var list = (c && c.formats) || []; if(!Array.isArray(list)) list = Object.keys(list).map(function(k){ return list[k]; });
+  list.forEach(function(f){
+    if(!f || !f.format) return;
+    var u = String(f.format).trim().toUpperCase();
+    var isP = f.pole === 'presentoir' || (typeof PRESENTOIR_FORMATS !== 'undefined' && PRESENTOIR_FORMATS.some(function(d){ return String(d).toUpperCase() === u; }));
+    if(!isP) return;
+    var k = qtyFmtKey(f.format); if(!k) return;
+    if(!idx[k]){ idx[k] = {key:k, label:String(f.format).trim(), ordered:0, finished:0}; fm.push(idx[k]); }
+    idx[k].ordered += qtyParse(f.qty);
+  });
+  fm.forEach(function(x){ x.finished = done ? x.ordered : 0; });
+  return {formats:fm};
+}
 function dedStatesFor(c, all){
-  return [qtyCommandeState(c, all, {reprints:S_rp, pole:'badges'}), qtyCommandeState(c, all, {reprints:S_rp, pole:'numerique'})];
+  return [qtyCommandeState(c, all, {reprints:S_rp, pole:'badges'}), qtyCommandeState(c, all, {reprints:S_rp, pole:'numerique'}), dedPresState(c)];
 }
 function dedSync(cmdId){
   if(!dedModeOn()) return Promise.resolve();
