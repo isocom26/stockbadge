@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1000';
+var APP_VERSION = '2026.12.11-1100';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3121,6 +3121,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:152, d:'11/12/2026', tag:'all', t:'Pôle numérique : lancer plusieurs formats d\'un coup', x:'En ajoutant une commande dans Sublimation ou Stickers, des cases à cocher permettent de lancer plusieurs formats ensemble (rien n\'est coché au départ, « Tout cocher » disponible). Les formats lancés ensemble se terminent d\'un seul bouton « Terminer le groupe », avec une quantité modifiable par format. Pour les stickers, une référence présente sur deux lignes du bon reste en deux lignes. Le pôle badges ne change pas.'},
   {n:151, d:'11/12/2026', tag:'dashboard', t:'Détail commande : même référence sur deux lignes', x:'Quand une commande contient la même référence sur deux lignes (ex. MAG8054 en 45 et 40 pour deux finitions), le détail affichait « 85/40 dépasse ». Les deux quantités sont maintenant additionnées : 85/85.'},
   {n:150, d:'10/12/2026', tag:'all', t:'Pôle numérique : commandes Stickers (U-Stickers, site UST)', x:'Scanne le QR du bon de commande UST (ex. UST-00211 | 09/12 | VBM-MONO x100 | …) : les lignes restent séparées, même quand une référence apparaît deux fois. Le rapport du pôle numérique a un nouveau bloc « Stickers » à côté de « Sublimation ». L\'admin choisit le poste de chaque produit numérique (Admin › Formats par pôle) et peut coller une liste de codes d\'un coup. Pas de stock ni de déduction pour les stickers. Le pôle badges ne change pas.'},
   {n:149, d:'10/12/2026', tag:'admin', t:'Inventaire : appliquer le comptage validé au stock', x:'Une fois l\'inventaire validé et figé, un bouton « Appliquer l\'inventaire au stock » (admin et direction) remplace le stock de BAT 1 par le total compté : cartons fermés, cartons ouverts et bacs de production. Un aperçu avant/après est affiché et il faut taper APPLIQUER. L\'état d\'avant est sauvegardé et l\'admin peut annuler (les articles modifiés depuis ne sont pas touchés). Désactivé pour un essai.'},
@@ -14426,7 +14427,16 @@ function rptSectionHTML(lines, di, hi, sec, label, canEdit, wk, opt){
   if(!lines.length && !canEdit){
     html += '<div style="color:var(--mut);font-size:.78rem;padding:4px 0">Aucune commande</div>';
   }
+  // Lignes lancées ensemble (pôle numérique) : un seul bouton pour terminer tout le groupe
+  var grpCount = {}, grpShown = {};
+  if(sec === 'sub') lines.forEach(function(l){ if(l && l.group && l.status !== 'done') grpCount[l.group] = (grpCount[l.group]||0) + 1; });
   lines.forEach(function(l,li){
+    if(canEdit && sec === 'sub' && l && l.group && l.status !== 'done' && grpCount[l.group] >= 2 && !grpShown[l.group]){
+      grpShown[l.group] = 1;
+      html += '<div class="rpt-group-bar" style="display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:8px 10px;border:1.5px dashed var(--grn);border-radius:10px;background:rgba(5,150,105,.08)">'+
+        '<span style="flex:1;font-size:.78rem;font-weight:700;color:var(--mut)">🔗 '+grpCount[l.group]+' formats lancés ensemble</span>'+
+        '<button onclick="rptGroupDone(\''+wk+'\','+di+','+hi+',\''+l.group+'\')" style="padding:9px 12px;border-radius:9px;border:none;background:var(--grn);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:.85rem;cursor:pointer">✅ Terminer le groupe</button></div>';
+    }
     html += rptLineHTML(l, di, hi, sec, canEdit, wk, (opt && opt.all) ? opt.all.indexOf(l) : undefined);
   });
   // (Le bloc "en attente de passage en table" a été retiré ici — la
@@ -23212,7 +23222,28 @@ function pendingTableHasFormat(pendingTable, c, format){
 function pickEligibleFormats(c, sec, pendingTable){
   var r = pickEligibleFormats0(c, sec, pendingTable), ctx = window._pickCtx;
   if(sec === 'sub' && ctx && ctx.sec === 'sub' && ctx.poste) r = r.filter(function(f){ return numPosteOf(f.format) === ctx.poste; });
+  if(sec === 'sub' && ctx && ctx.poste === 'stk') r = pickSplitStickerEntries(c, r);
   return r;
+}
+// Stickers : une référence présente sur deux lignes du bon (ex. VBM-MONO x100 deux fois) reste proposée en deux lignes,
+// au lieu d'un total fusionné. Les lignes déjà créées (en cours ou terminées) occupent les premières entrées.
+// Si les quantités ne tombent pas juste (production partielle…), on garde le total fusionné comme avant.
+function pickSplitStickerEntries(c, list){
+  var all = window._qtyAllLines;
+  if(!all || !c) return list;
+  var out = [];
+  list.forEach(function(f){
+    var k = qtyFmtKey(f.format);
+    var entries = (c.formats||[]).filter(function(e){ return e && qtyIsNumFmt(e) && qtyFmtKey(e.format) === k && qtyParse(e.qty) > 0; });
+    if(entries.length < 2){ out.push(f); return; }
+    var mine = all.filter(function(l){ return l && (l.sec||'semi') === 'sub' && qtyFmtKey(l.format) === k && qtyLineMatches(c, l); });
+    var doneN = mine.filter(function(l){ return l.status === 'done'; }).length;
+    var expected = 0; entries.slice(doneN).forEach(function(e){ expected += qtyParse(e.qty); });
+    var rem = entries.slice(mine.length);
+    if(!rem.length || expected !== qtyParse(f.reste != null ? f.reste : f.qty)){ out.push(f); return; }
+    rem.forEach(function(e){ out.push({format:f.format, qty:qtyParse(e.qty), ordered:f.ordered, reste:qtyParse(e.qty)}); });
+  });
+  return out;
 }
 function pickEligibleFormats0(c, sec, pendingTable){
   // Sublimation (pôle numérique), règles de quantité inactives : produits numériques de la commande
@@ -23360,10 +23391,165 @@ function pickSelectCommande(cmdId){
     if(fmts.length === 1){
       // Un seul format → créer directement
       pickConfirmFormat(cmdId, c, fmts[0]);
+    } else if(sec === 'sub'){
+      // Pôle numérique : cases à cocher, plusieurs formats lancés en même temps
+      pickShowMultiChoice(cmdId, c, fmts);
     } else {
       // Plusieurs formats → choisir
       pickShowFormatChoice(cmdId, c, fmts);
     }
+  });
+}
+
+// ── Pôle numérique : lancer plusieurs formats d'une même commande d'un coup ──
+function pickShowMultiChoice(cmdId, c, fmts){
+  document.getElementById('cf-title').textContent = '📦 Quels formats produisez-vous ?';
+  window._pickMulti = {cmdId:cmdId, c:c, fmts:fmts};
+  var html = '<div style="text-align:left"><div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Coche ce que tu lances maintenant. Les formats cochés démarrent ensemble et se terminent d\'un seul bouton.</div>'+
+    '<div style="display:flex;flex-direction:column;gap:8px">';
+  html += fmts.map(function(f,i){
+    return '<label style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:10px;border:1.5px solid var(--brd);background:var(--sur);cursor:pointer;font-family:Open Sans,sans-serif;font-weight:700;font-size:.95rem">'+
+      '<input type="checkbox" class="pm-chk" data-i="'+i+'" onchange="pickMultiRefresh()" style="width:22px;height:22px;flex:none">'+
+      '<strong style="flex:1">'+esc(f.format)+'</strong><span style="color:var(--acc)">'+esc(f.qty)+' pcs</span></label>';
+  }).join('');
+  html += '</div><div style="display:flex;gap:8px;margin-top:10px">'+
+    '<button onclick="pickMultiAll()" style="flex:none;padding:11px 14px;border-radius:10px;border:1.5px solid var(--brd);background:var(--sur);color:var(--txt);font-weight:700;cursor:pointer">Tout cocher</button>'+
+    '<button id="pm-go" onclick="pickMultiGo()" disabled style="flex:1;padding:11px 14px;border-radius:10px;border:none;background:var(--grn);color:#000;font-weight:800;cursor:pointer;opacity:.45">Lancer la sélection (0)</button></div></div>';
+  document.getElementById('cf-msg').innerHTML = html;
+  var cfBtn = document.querySelector('#m-confirm .btn.bdan');
+  if(cfBtn) cfBtn.style.display = 'none';
+  om('m-confirm');
+}
+function pickMultiChecked(){
+  var out = [];
+  document.querySelectorAll('.pm-chk').forEach(function(x){ if(x.checked) out.push(parseInt(x.getAttribute('data-i'),10)); });
+  return out;
+}
+function pickMultiRefresh(){
+  var n = pickMultiChecked().length, b = document.getElementById('pm-go');
+  if(!b) return;
+  b.disabled = !n; b.style.opacity = n ? '1' : '.45';
+  b.textContent = 'Lancer la sélection ('+n+')';
+}
+function pickMultiAll(){
+  var boxes = document.querySelectorAll('.pm-chk'), all = pickMultiChecked().length === boxes.length;
+  boxes.forEach(function(x){ x.checked = !all; });
+  pickMultiRefresh();
+}
+function pickMultiGo(){
+  var st = window._pickMulti; if(!st) return;
+  var idx = pickMultiChecked(); if(!idx.length) return;
+  var list = idx.map(function(i){ return st.fmts[i]; }).filter(Boolean);
+  if(list.length === 1){ pickConfirmFormat(st.cmdId, st.c, list[0]); return; }
+  pickConfirmMulti(st.cmdId, st.c, list);
+}
+function pickConfirmMulti(cmdId, c, list){
+  cm('m-confirm');
+  var ctx = window._pickCtx; if(!ctx) return;
+  var cfBtn = document.querySelector('#m-confirm .btn.bdan');
+  if(cfBtn) cfBtn.style.display = '';
+  var path = rptBasePath()+'/'+ctx.wk+'/d'+ctx.di+'/h'+ctx.hi+'/lines';
+  fbg(path).then(function(snap){
+    var lines = snap.val()||[];
+    var secLines = lines.filter(function(l){ return (l.sec||'semi')===ctx.sec; });
+    var otherLines = lines.filter(function(l){ return (l.sec||'semi')!==ctx.sec; });
+    var grp = gid(), now = Date.now();
+    list.forEach(function(fmt, i){
+      var nl = {
+        site: c.site||'', cmd: c.cmd||'', format: fmt.format||'',
+        qty: '', sec: ctx.sec, status: 'ongoing', startedAt: now, cmdId: cmdId,
+        plan: String(fmt.qty||''), group: grp, gi: i
+      };
+      if(ctx.sec === 'sub' && ctx.poste) nl.poste = ctx.poste;
+      secLines.push(nl);
+    });
+    fbs(path, otherLines.concat(secLines)).then(function(){
+      fbu('commandes/'+cmdId, {status:'in_progress'});
+      polesSync(cmdId);
+      rptRender();
+      toast('✅ '+list.length+' formats lancés ensemble');
+    });
+  });
+}
+
+// ── Terminer un groupe de lignes lancées ensemble ──
+function rptGroupDone(wk, di, hi, g){
+  var path = rptBasePath()+'/'+wk+'/d'+di+'/h'+hi+'/lines';
+  qtyLinesAt(path).then(function(lines){
+    var items = [];
+    lines.forEach(function(l){ if(l && l.group === g && l.status !== 'done') items.push({gi:l.gi, format:l.format, plan:qtyParse(l.plan), cmdId:l.cmdId, site:l.site, cmd:l.cmd}); });
+    if(!items.length){ rptRender(); return; }
+    var cmdId = items[0].cmdId;
+    var c0 = (S_cmdIndex.byId||{})[cmdId];
+    var getC = c0 ? Promise.resolve(c0) : fbg('commandes/'+cmdId).then(function(sn){ return sn.val(); });
+    getC.then(function(cc){
+      if(!cc){ toast('Commande introuvable', 1); return; }
+      var c = Object.assign({id:cmdId}, cc);
+      qtyLoadLines(c).then(function(all){
+        items.forEach(function(it){ it.max = qtyMaxFor(c, all, it.format, 'sub', {reprints:S_rp}); });
+        window._grpTerm = {wk:wk, di:di, hi:hi, g:g, path:path, cmdId:cmdId, c:c, items:items, ded:null};
+        var inp = 'width:90px;text-align:center;font-weight:800;font-size:1.05rem;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px;outline:none';
+        var html = '<div style="font-size:.86rem;margin-bottom:8px"><strong>'+esc(c.nom||c.cmd||'')+'</strong> · '+items.length+' formats</div>'+
+          '<div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Vérifie les pièces produites. Laisse vide un format qui n\'est pas fini : il reste en cours.</div>';
+        items.forEach(function(it, i){
+          var pre = it.plan ? Math.min(it.plan, it.max) : it.max;
+          html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)">'+
+            '<div style="flex:1;font-weight:800;font-size:.9rem">'+esc(it.format)+'<div style="font-weight:600;font-size:.72rem;color:var(--mut)">max '+it.max.toLocaleString('fr-FR')+' pcs</div></div>'+
+            '<input type="text" inputmode="numeric" id="grp-q-'+i+'" value="'+(pre>0?pre:'')+'" style="'+inp+'"></div>';
+        });
+        if(dedModeOn()){
+          html += '<div style="margin-top:12px;font-size:.8rem;font-weight:800">Des défectueux ? *</div>'+
+            '<div style="display:flex;gap:8px;margin-top:4px"><button id="grp-ded-no" class="btn bsec" style="padding:10px" onclick="rptGroupDed(false)">✅ Non</button>'+
+            '<button id="grp-ded-yes" class="btn bsec" style="padding:10px" onclick="rptGroupDed(true)">⚠️ Oui</button></div>'+
+            '<div style="font-size:.74rem;color:var(--mut);margin-top:4px">Si oui, la fenêtre de saisie des défectueux s\'ouvre juste après.</div>';
+        }
+        html += '<div id="grp-err" style="color:var(--red);font-size:.8rem;margin-top:8px;min-height:1em"></div>'+
+          '<button onclick="rptGroupConfirm()" style="width:100%;margin-top:6px;padding:12px;border-radius:10px;border:none;background:var(--grn);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:1rem;cursor:pointer">✅ Terminer le groupe</button>';
+        esupOpenModal('Terminer le groupe', html);
+      });
+    });
+  });
+}
+function rptGroupDed(v){
+  var T = window._grpTerm; if(!T) return; T.ded = v;
+  var y = document.getElementById('grp-ded-yes'), n = document.getElementById('grp-ded-no');
+  if(y){ y.style.background = v===true ? 'var(--acc)' : ''; y.style.color = v===true ? '#000' : ''; }
+  if(n){ n.style.background = v===false ? 'var(--grn)' : ''; n.style.color = v===false ? '#000' : ''; }
+}
+function rptGroupConfirm(){
+  var T = window._grpTerm; if(!T) return;
+  var errEl = document.getElementById('grp-err');
+  function err(m){ if(errEl) errEl.textContent = m; }
+  var qs = T.items.map(function(it, i){ return qtyParse((document.getElementById('grp-q-'+i)||{}).value); });
+  if(!qs.some(function(q){ return q > 0; })){ err('Saisis au moins une quantité.'); return; }
+  if(dedModeOn() && T.ded === null){ err('Réponds à « Des défectueux ? ».'); return; }
+  var sums = {};
+  for(var i=0;i<T.items.length;i++){
+    var k = qtyFmtKey(T.items[i].format);
+    sums[k] = (sums[k]||0) + qs[i];
+    if(qs[i] > 0 && sums[k] > T.items[i].max){ err('Maximum pour '+T.items[i].format+' : '+T.items[i].max.toLocaleString('fr-FR')+' pcs au total. Vérifie et revalide.'); return; }
+  }
+  err('Enregistrement…');
+  qtyLinesAt(T.path).then(function(lines){
+    var now = Date.now(), n = 0, first = null;
+    T.items.forEach(function(it, i){
+      if(!(qs[i] > 0)) return;
+      for(var j=0;j<lines.length;j++){
+        var L = lines[j];
+        if(L && L.group === T.g && L.gi === it.gi && L.status !== 'done'){
+          L.qty = String(qs[i]); L.status = 'done'; L.doneAt = now; if(!L.startedAt) L.startedAt = now;
+          n++; if(!first) first = L; break;
+        }
+      }
+    });
+    if(!n){ cm('m-esup'); rptRender(); return; }
+    fbs(T.path, lines).then(function(){
+      cm('m-esup');
+      syncCmdStatus(T.cmdId, first.site, first.cmd);
+      rptRender();
+      toast('✅ '+n+' format(s) terminé(s)');
+      if(T.ded === true){ try{ dedOpenDefect(T.cmdId, 'prod'); }catch(e){} }
+    });
   });
 }
 
