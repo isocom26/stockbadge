@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1600';
+var APP_VERSION = '2026.12.11-1700';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2599,7 +2599,7 @@ function applyPermsValues(role, perms, machineType, pole, numHelp){
   me_pole = (pole==='numerique' || pole==='tous') ? pole : 'badges';
   me_numHelp = numHelp === true;
   _viewPoleMem = '';   // nouvelle connexion : la vue « dépannage » d'une session précédente ne se garde pas
-  isDir = iAm || (me_role === 'direction');
+  isDir = iAm;   // le rôle « Direction » n'existe plus : seuls les admins ont les droits par défaut ; tout le reste se règle par les cases de la fiche
   computeViewPole();
 }
 
@@ -3123,6 +3123,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:155, d:'11/12/2026', tag:'admin', t:'Admin › Droits : le rôle « Direction » disparaît', x:'Il ne reste que Collaborateur et Admin : tout se règle avec les cases de la fiche. Le modèle « Direction » est retiré. Un ancien compte encore en Direction n\'aurait plus de droits par défaut : le passer en Collaborateur ou Admin.'},
   {n:154, d:'11/12/2026', tag:'admin', t:'Admin : onglets pilotés par les cases + code de sécurité', x:'Les cases de la fiche de droits décident maintenant des onglets visibles pour tous les comptes, admins compris (tout reste visible tant que rien n\'est décoché). Admin > Droits reste toujours visible pour un admin. Retirer le rôle Admin à un compte, le désactiver ou le supprimer demande un code de sécurité commun (créé au premier besoin, modifiable depuis la fiche d\'un admin). Le dernier admin actif ne peut jamais être retiré, désactivé ni supprimé. Les actions (valider les réimpressions, alertes, saisie des suivis…) sont aussi réglables par case pour un admin.'},
   {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). La fiche d\'un admin est complète comme celle des autres collaborateurs (nom, rôle, pôle, droits) : on peut le repasser en Direction ou Collaborateur, sauf son propre compte.'},
   {n:152, d:'11/12/2026', tag:'all', t:'Pôle numérique : lancer plusieurs formats d\'un coup', x:'En ajoutant une commande dans Sublimation ou Stickers, des cases à cocher permettent de lancer plusieurs formats ensemble (rien n\'est coché au départ, « Tout cocher » disponible). Les formats lancés ensemble se terminent d\'un seul bouton « Terminer le groupe », avec une quantité modifiable par format. Pour les stickers, une référence présente sur deux lignes du bon reste en deux lignes. Le pôle badges ne change pas.'},
@@ -3641,10 +3642,6 @@ var RIGHTS_TEMPLATES = {
     tops:['production','stock','dashboard','maintenance','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','dash_recherche','dash_synthese','dash_sav'],
     actions:['production','addStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','machCats','sav','suiviSaisie']},
-  direction: {label:'👔 Direction', desc:'Accès complet sauf Admin et Ma production.', role:'direction', isProducer:false,
-    tops:['production','stock','dashboard','maintenance','meeting','planning','stats','espace'],
-    subs:['depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','inventaire','journal','dash_recherche','dash_synthese','dash_aujourdhui','dash_capacite','dash_sav','dash_retard','dash_transport'],
-    actions:['addStock','maintenance','machCats','reprint','rpNewAlert','rpReadyAlert','orders','sav','maintNotif','savAlert','emportAlert','suiviSaisie','suiviConf','suiviConfAlert','livAlert','reclamLiv','ecranAtelier','planningEdit']},
   lecture: {label:'👁️ Consultation', desc:'Lecture seule : recherche, stock, tableau de bord (Commandes, Synthèse).', role:'employee', isProducer:false,
     tops:['production','stock','dashboard','planning'],
     subs:['search','atelier','reserve','alertes','dash_recherche','dash_synthese'],
@@ -12329,7 +12326,7 @@ function openPermsPanel(uid){
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Rôle</label>'+
       '<select id="perm-role" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px">'+
         '<option value="employee"'+((u.role==='employee'||!u.role)?' selected':'')+'>👷 Collaborateur</option>'+
-        '<option value="direction"'+(u.role==='direction'?' selected':'')+'>👔 Direction (accès complet sauf rapport prod.)</option>'+
+        (u.role==='direction' ? '<option value="direction" selected>👔 Direction (ancien rôle : sans droits par défaut, à passer en Collaborateur ou Admin)</option>' : '')+
         (iAm ? '<option value="admin"'+(u.role==='admin'?' selected':'')+'>🛡️ Admin (accès complet, mêmes droits que toi)</option>' : '')+
       '</select>'+
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Pôle</label>'+
