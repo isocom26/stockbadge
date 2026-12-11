@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1700';
+var APP_VERSION = '2026.12.11-1810';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3123,6 +3123,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:156, d:'11/12/2026', tag:'stats', t:'Statistiques : fin du classement, ma ligne + moyenne de l\'équipe', x:'La production par collaborateur n\'est plus un classement (plus de rangs ni de barres). Chaque collaborateur voit sa ligne et la moyenne de l\'équipe ; les admins voient tout le monde par ordre alphabétique, avec la moyenne. Nouvelle case « Voit la production de tous les collaborateurs » dans la fiche de droits.'},
   {n:155, d:'11/12/2026', tag:'admin', t:'Admin › Droits : le rôle « Direction » disparaît', x:'Il ne reste que Collaborateur et Admin : tout se règle avec les cases de la fiche. Le modèle « Direction » est retiré. Un ancien compte encore en Direction n\'aurait plus de droits par défaut : le passer en Collaborateur ou Admin.'},
   {n:154, d:'11/12/2026', tag:'admin', t:'Admin : onglets pilotés par les cases + code de sécurité', x:'Les cases de la fiche de droits décident maintenant des onglets visibles pour tous les comptes, admins compris (tout reste visible tant que rien n\'est décoché). Admin > Droits reste toujours visible pour un admin. Retirer le rôle Admin à un compte, le désactiver ou le supprimer demande un code de sécurité commun (créé au premier besoin, modifiable depuis la fiche d\'un admin). Le dernier admin actif ne peut jamais être retiré, désactivé ni supprimé. Les actions (valider les réimpressions, alertes, saisie des suivis…) sont aussi réglables par case pour un admin.'},
   {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). La fiche d\'un admin est complète comme celle des autres collaborateurs (nom, rôle, pôle, droits) : on peut le repasser en Direction ou Collaborateur, sauf son propre compte.'},
@@ -3590,7 +3591,7 @@ var RIGHTS_TREE = [
   {key:'maintenance', label:'🔩 Maintenance', def:function(P,d){return d||!!P.maintenance;}, subs:[], actions:['maintenance','machCats','maintNotif']},
   {key:'meeting', label:'📅 Réunions', def:function(P,d){return d;}, subs:[]},
   {key:'planning', label:'🗓️ Planning', def:function(){return true;}, subs:[], actions:['planningEdit']},
-  {key:'stats',   label:'📊 Statistiques', def:function(P,d){return d||!!P.stats;}, subs:[]},
+  {key:'stats',   label:'📊 Statistiques', def:function(P,d){return d||!!P.stats;}, subs:[], actions:['statsTeam']},
   {key:'espace',  label:'📋 Mon Espace', def:function(P,d){return d;}, subs:[]},
   {key:'admin',   label:'🔧 Admin', def:function(P,d){return d;}, subs:[
     {id:'admin_droits',        btn:'sub-admin-droits',        label:'👥 Droits',        actions:[]},
@@ -12143,6 +12144,7 @@ var PERMS_LIST = [
   {key:'addStock',    label:'➕ Peut ajouter des cartons / sachets en stock'},
   {key:'maintenance', label:'🔩 Peut gérer la maintenance'},
   {key:'machCats',    label:'🗂️ Peut gérer les catégories de machines (Maintenance) — admin et direction l\'ont toujours'},
+  {key:'statsTeam',   label:'👥 Voit la production de tous les collaborateurs (sinon : seulement sa propre ligne + la moyenne de l\'équipe)'},
   {key:'reprint',     label:'🖨️ Peut valider les réimpressions'},
   {key:'rpNewAlert',  label:'🖨️ Reçoit les nouvelles demandes de réimpression (notification + fenêtre) : l\'imprimeur. L\'administrateur ne les reçoit pas'},
   {key:'rpReadyAlert', label:'📬 Reçoit l\'alerte « ma réimpression est prête » (pour ses propres demandes)'},
@@ -16441,6 +16443,8 @@ function machTypeOptions(pole, sel){
     return '<option value="'+esc(it.key)+'"'+(it.key === sel ? ' selected' : '')+'>'+esc(txt)+'</option>';
   }).join('');
 }
+// Statistiques : voir la production de tous les collaborateurs (admin : oui sauf case décochée ; collaborateur : seulement si la case est cochée)
+function canStatsTeam(){ return !!(iAm ? adminHas('statsTeam') : (permsLoaded && me_perms && me_perms.statsTeam === true)); }
 function canMachCats(){ return !!(iAm ? adminHas('machCats') : (isDir || (me_perms && me_perms.machCats))); }
 // Pôle affiché dans l'onglet Maintenance : suit la vue du pôle ; admin / direction / « Tous » peuvent basculer sur place
 var _maintPoleSel = '';
@@ -19359,7 +19363,7 @@ function applyTabPermsGroups(){
     (top.subs||[]).forEach(function(sub){
       if(sub.btn.indexOf('dash-tab-') === 0) return; // géré par dashApplyRights (pôle numérique)
       var sb = document.getElementById(sub.btn);
-      if(sb) sb.style.display = ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, isDir, sub)) ? '' : 'none';
+      if(sb) sb.style.display = (sub.id !== 'admin_interventions' && ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, isDir, sub))) ? '' : 'none';   // « Interventions » est devenu « Outils & base » dans Réglages : le bouton reste masqué
     });
   });
   try { dashApplyRights(); } catch(e){}
@@ -24153,7 +24157,7 @@ function loadStatsNum(){
 function statsApplyPoleUi(){
   var num = (viewPole === 'numerique');
   ['stats-producer-wrap','stats-fmt-card','stats-export-row','stats-content'].forEach(function(id){
-    var e = document.getElementById(id); if(e) e.style.display = num ? 'none' : '';
+    var e = document.getElementById(id); if(e) e.style.display = (num || (id === 'stats-producer-wrap' && !canStatsTeam())) ? 'none' : '';
   });
   var nb = document.getElementById('stats-num-block');
   if(nb && viewPole === 'badges') nb.innerHTML = '';
@@ -24371,6 +24375,9 @@ function loadStats(){
 
   var producerFilterEl = document.getElementById('stats-producer-filter');
   var pf = producerFilterEl ? producerFilterEl.value : '';
+  var statsAll = canStatsTeam();   // false : le collaborateur ne voit que sa propre ligne et la moyenne
+  var myStatUid = me ? me.uid : '';
+  if(!statsAll) pf = '';
 
   // Charger users + reprints + commandes en parallèle
   Promise.all([fbg('users'), fbg('reprints'), fbg('commandes'), fbg('reprints_stats'), fbg('stats_histo').catch(function(){ return {val:function(){ return null; }}; })]).then(function(mainSnaps){
@@ -24484,7 +24491,7 @@ function loadStats(){
                 var fmt = (l.format||'').trim().toUpperCase();
                 var site = (l.site||'').trim().toUpperCase();
                 // Détail conservé pour le clic sur une barre du graphique "Production par jour"
-                (dayLines[dayKey] = dayLines[dayKey] || []).push({who:userDispName(u, r.uid), admin:(u.role==='admin'), site:site, cmd:(l.cmd||''), format:fmt, qty:qty, sec:sec, hi:hi, startedAt:(l.startedAt||null), doneAt:(l.doneAt||null)});
+                (dayLines[dayKey] = dayLines[dayKey] || []).push({who:((statsAll || r.uid === myStatUid) ? userDispName(u, r.uid) : 'Collègue'), admin:(u.role==='admin'), site:site, cmd:(l.cmd||''), format:fmt, qty:qty, sec:sec, hi:hi, startedAt:(l.startedAt||null), doneAt:(l.doneAt||null)});
 
                 // CQ
                 var cq = l.cq||'pending';
@@ -24495,7 +24502,7 @@ function loadStats(){
 
                 // Par producteur (classement - exclut admin)
                 if(isProducer){
-                  if(!prodByUser[r.uid]) prodByUser[r.uid]={name:userDispName(u, r.uid),semi:0,auto:0,table:0,total:0,cmds:{}};
+                  if(!prodByUser[r.uid]) prodByUser[r.uid]={uid:r.uid,name:userDispName(u, r.uid),semi:0,auto:0,table:0,total:0,cmds:{}};
                   prodByUser[r.uid][sec] = (prodByUser[r.uid][sec]||0) + qty;
                   prodByUser[r.uid].total += qty;
                   if(l.cmd) prodByUser[r.uid].cmds[l.cmd] = true;
@@ -24541,12 +24548,23 @@ function loadStats(){
         var isProd = hasProd && u.role !== 'direction' && u.isProducer !== false && u.role !== 'admin' && !isNumPoleUser(u);
         if(!isProd) return;
         if(pf && uid !== pf) return;
-        if(!prodByUser[uid]) prodByUser[uid] = {name:userDispName(u, uid),semi:0,auto:0,table:0,total:0,cmds:{}};
+        if(!prodByUser[uid]) prodByUser[uid] = {uid:uid,name:userDispName(u, uid),semi:0,auto:0,table:0,total:0,cmds:{}};
         prodByUser[uid].etapes = etapesByUid[uid];
       });
 
-      var prodList = Object.values(prodByUser).sort(function(a,b){return b.total-a.total;});
-      var maxProd  = prodList.length ? Math.max.apply(null, prodList.map(function(s){return s.total;})) : 1;
+      // Plus de classement : ordre alphabétique, sans rang. Chacun voit sa ligne ; la moyenne de l'équipe sert de repère.
+      var prodList = Object.values(prodByUser).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''), 'fr');});
+      var teamAvg = null;
+      if(!pf && prodList.length){
+        var nP = prodList.length, sT = 0, sS = 0, sA = 0, sTb = 0, sC = 0, et = {};
+        prodList.forEach(function(x){
+          sT += x.total; sS += x.semi; sA += x.auto; sTb += x.table; sC += Object.keys(x.cmds).length;
+          Object.keys(x.etapes || {}).forEach(function(k){ et[k] = (et[k]||0) + (parseInt(x.etapes[k])||0); });
+        });
+        Object.keys(et).forEach(function(k){ et[k] = Math.round(et[k] / nP); });
+        teamAvg = {n:nP, total:Math.round(sT/nP), semi:Math.round(sS/nP), auto:Math.round(sA/nP), table:Math.round(sTb/nP), cmds:Math.round(sC/nP*10)/10, perCmd: sC>0 ? Math.round(sT/sC) : 0, etapes:et};
+      }
+      var prodShow = statsAll ? prodList : prodList.filter(function(x){ return x.uid === myStatUid; });
       var nbCmds   = Object.keys(cmdSet).length;
       var nbDays   = Object.keys(workDays).length;
       var prevDiff = prevTotal > 0 ? Math.round(((totalPcs-prevTotal)/prevTotal)*100) : null;
@@ -24583,7 +24601,8 @@ function loadStats(){
         nbCmds: nbCmds,
         nbDays: nbDays,
         prevDiff: prevDiff,
-        prodList: prodList,
+        prodList: prodShow,
+        teamAvg: teamAvg,
         dayLines: dayLines,
         producerFilterName: pf ? (users[pf] ? userDispName(users[pf], pf) : null) : null
       };
@@ -24877,35 +24896,36 @@ function loadStats(){
 
       html += '<!--STAB:equipe-->';
       // ── Producteurs ──
-      if(prodList.length){
-        html += statsSectionTitle('👥 Production par collaborateur');
-        html += prodList.map(function(s, i){
-          var pct = maxProd > 0 ? Math.round((s.total/maxProd)*100) : 0;
-          return '<div style="background:var(--card);border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:8px">'
+      if(prodShow.length || teamAvg){
+        html += statsSectionTitle(statsAll ? '👥 Production par collaborateur' : '👤 Ma production');
+        var statsLineCard = function(label, o, isAvg){
+          var nC = isAvg ? o.cmds : Object.keys(o.cmds).length;
+          var perCmd = isAvg ? o.perCmd : (nC > 0 ? Math.round(o.total / nC) : 0);
+          return '<div style="background:'+(isAvg?'var(--sur)':'var(--card)')+';border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:8px">'
             +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
-              +'<div style="display:flex;align-items:center;gap:8px">'
-                +'<span style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.78rem;width:22px;height:22px;border-radius:50%;background:var(--sur);display:flex;align-items:center;justify-content:center;color:var(--mut)">'+(i+1)+'</span>'
-                +'<strong style="font-family:Open Sans,sans-serif;font-size:0.97rem">'+esc(s.name)+'</strong>'
-              +'</div>'
-              +'<strong style="color:var(--acc);font-size:.9rem">'+s.total.toLocaleString('fr-FR')+' pcs</strong>'
-            +'</div>'
-            +'<div style="background:var(--sur);border-radius:99px;height:6px;overflow:hidden;margin-bottom:8px">'
-              +'<div style="background:var(--acc);height:100%;width:'+pct+'%;border-radius:99px"></div>'
+              +'<strong style="font-family:Open Sans,sans-serif;font-size:0.97rem">'+label+'</strong>'
+              +'<strong style="color:var(--acc);font-size:.9rem">'+o.total.toLocaleString('fr-FR')+' pcs</strong>'
             +'</div>'
             +'<div style="display:flex;gap:10px;font-size:.75rem;color:var(--mut);flex-wrap:wrap">'
-              +'<span>🔧 Semi : <strong style="color:var(--txt)">'+s.semi.toLocaleString('fr-FR')+'</strong></span>'
-              +'<span>⚙️ Auto : <strong style="color:var(--txt)">'+s.auto.toLocaleString('fr-FR')+'</strong></span>'
-              +'<span>🪑 Table : <strong style="color:var(--txt)">'+s.table.toLocaleString('fr-FR')+'</strong></span>'
-              +'<span>📋 Cmds : <strong style="color:var(--txt)">'+Object.keys(s.cmds).length+'</strong></span>'
+              +'<span>🔧 Semi : <strong style="color:var(--txt)">'+o.semi.toLocaleString('fr-FR')+'</strong></span>'
+              +'<span>⚙️ Auto : <strong style="color:var(--txt)">'+o.auto.toLocaleString('fr-FR')+'</strong></span>'
+              +'<span>🪑 Table : <strong style="color:var(--txt)">'+o.table.toLocaleString('fr-FR')+'</strong></span>'
+              +'<span>📋 Cmds : <strong style="color:var(--txt)">'+(isAvg ? String(nC).replace('.',',') : nC)+'</strong></span>'
+              +'<span>📦 Moy. par cmd : <strong style="color:var(--txt)">'+perCmd.toLocaleString('fr-FR')+' pcs</strong></span>'
             +'</div>'
-            +(s.etapes && esupMapLabel(s.etapes)
-              ? '<div style="font-size:.75rem;color:var(--mut);margin-top:6px">📦 Étapes (hors total) : <strong style="color:var(--acc)">'+esupMapLabel(s.etapes)+'</strong> pcs</div>'
+            +(o.etapes && esupMapLabel(o.etapes)
+              ? '<div style="font-size:.75rem;color:var(--mut);margin-top:6px">📦 Étapes (hors total) : <strong style="color:var(--acc)">'+esupMapLabel(o.etapes)+'</strong> pcs</div>'
               : '')
           +'</div>';
-        }).join('');
+        };
+        html += prodShow.map(function(s){ return statsLineCard(esc(s.name), s, false); }).join('');
+        if(teamAvg){
+          html += statsLineCard('📊 Moyenne de l\'équipe <span style="font-weight:400;font-size:.74rem;color:var(--mut)">('+teamAvg.n+' collaborateurs)</span>', teamAvg, true)
+            +'<div style="font-size:.72rem;color:var(--mut);margin:-2px 0 8px">Repère indicatif : ces chiffres ne comptent ni l\'expédition, ni la maintenance, ni les absences.</div>';
+        }
       }
 
-      if(!prodList.length && !topFmts.length){
+      if(!prodShow.length && !teamAvg && !topFmts.length){
         html = '<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:30px">Aucune production enregistrée pour cette période</div>';
       }
 
@@ -25080,7 +25100,7 @@ function exportStatsPDF(){
   sectionHeader('Indicateurs clés');
   row('Total produit', (sd.totalPcs||0)+' pcs', ORANGE);
   row('Commandes traitées', (sd.nbCmds||0)+'', ORANGE);
-  row('Producteurs actifs', (sd.prodList||[]).length+'', ORANGE);
+  row('Producteurs actifs', (sd.teamAvg ? sd.teamAvg.n : (sd.prodList||[]).length)+'', ORANGE);
   row('Jours travaillés', (sd.nbDays||0)+'', ORANGE);
   y += 8;
 
@@ -25187,9 +25207,9 @@ function exportStatsPDF(){
 
   // ── Production par collaborateur ──
   var prodList = sd.prodList||[];
-  if(prodList.length){
+  if(prodList.length || sd.teamAvg){
     sectionHeader('Production par collaborateur');
-    var maxProd = Math.max.apply(null, prodList.map(function(s){return s.total;}));
+    if(sd.teamAvg){ row('Moyenne equipe ('+sd.teamAvg.n+')', sd.teamAvg.total+' pcs', ORANGE); row('   dont Semi '+sd.teamAvg.semi+' - Auto '+sd.teamAvg.auto+' - Table '+sd.teamAvg.table+' - '+sd.teamAvg.cmds+' cmd(s) - '+sd.teamAvg.perCmd+' pcs/cmd', '', MUT); }
     prodList.forEach(function(s){
       row(s.name, s.total+' pcs', ORANGE);
       row('   dont Semi '+s.semi+' · Auto '+s.auto+' · Table '+s.table+' · '+Object.keys(s.cmds).length+' cmd(s)', '', MUT);
@@ -25259,6 +25279,7 @@ function exportStatsCSV(){
         if(u.isProducer===false) return;
         if(isNumPoleUser(u)) return;   // pôle numérique : pas dans le classement badges
         if(pf && r.uid !== pf) return; // filtre producteur actif
+        if(!canStatsTeam() && (!me || r.uid !== me.uid)) return;   // collaborateur : seulement sa propre ligne
         Object.keys(r.data).forEach(function(wk){
           var csvF = statsDateKey(firstDay), csvT = statsDateKey(lastDay);
           if(!statsWeekTouches(wk, csvF, csvT)) return;
@@ -25281,7 +25302,7 @@ function exportStatsCSV(){
         });
       });
       var rows = [['Collaborateur','Semi-auto','Automatique','Table','Total','Commandes']];
-      Object.values(stats).sort(function(a,b){return b.total-a.total;}).forEach(function(s){
+      Object.values(stats).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''), 'fr');}).forEach(function(s){
         rows.push([s.name,s.semi,s.auto,s.table,s.total,Object.keys(s.cmds).length]);
       });
       var csv = 'Statistiques production - '+exportLabel+'\n'+rows.map(function(r){return r.join(';');}).join('\n');
