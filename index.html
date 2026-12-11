@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1100';
+var APP_VERSION = '2026.12.11-1200';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3121,6 +3121,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). Un compte passé Admin n\'est plus modifiable depuis cette fiche : le retour en arrière se fait dans la base Firebase.'},
   {n:152, d:'11/12/2026', tag:'all', t:'Pôle numérique : lancer plusieurs formats d\'un coup', x:'En ajoutant une commande dans Sublimation ou Stickers, des cases à cocher permettent de lancer plusieurs formats ensemble (rien n\'est coché au départ, « Tout cocher » disponible). Les formats lancés ensemble se terminent d\'un seul bouton « Terminer le groupe », avec une quantité modifiable par format. Pour les stickers, une référence présente sur deux lignes du bon reste en deux lignes. Le pôle badges ne change pas.'},
   {n:151, d:'11/12/2026', tag:'dashboard', t:'Détail commande : même référence sur deux lignes', x:'Quand une commande contient la même référence sur deux lignes (ex. MAG8054 en 45 et 40 pour deux finitions), le détail affichait « 85/40 dépasse ». Les deux quantités sont maintenant additionnées : 85/85.'},
   {n:150, d:'10/12/2026', tag:'all', t:'Pôle numérique : commandes Stickers (U-Stickers, site UST)', x:'Scanne le QR du bon de commande UST (ex. UST-00211 | 09/12 | VBM-MONO x100 | …) : les lignes restent séparées, même quand une référence apparaît deux fois. Le rapport du pôle numérique a un nouveau bloc « Stickers » à côté de « Sublimation ». L\'admin choisit le poste de chaque produit numérique (Admin › Formats par pôle) et peut coller une liste de codes d\'un coup. Pas de stock ni de déduction pour les stickers. Le pôle badges ne change pas.'},
@@ -12308,6 +12309,7 @@ function openPermsPanel(uid){
       '<select id="perm-role" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px">'+
         '<option value="employee"'+(u.role==='employee'||!u.role?' selected':'')+'>👷 Collaborateur</option>'+
         '<option value="direction"'+(u.role==='direction'?' selected':'')+'>👔 Direction (accès complet sauf rapport prod.)</option>'+
+        (iAm ? '<option value="admin">🛡️ Admin (mêmes droits que toi, non modifiable ensuite depuis l\'app)</option>' : '')+
       '</select>'+
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Pôle</label>'+
       '<select id="perm-pole" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px">'+
