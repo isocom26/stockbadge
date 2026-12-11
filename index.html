@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1530';
+var APP_VERSION = '2026.12.11-1600';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3099,9 +3099,11 @@ function doForgotPwd() {
   });
 }
 function doLogout() { cm('m-user'); auth.signOut(); }
+// Un compte Admin a toutes les actions, sauf si la case correspondante est explicitement décochée dans sa fiche de droits
+function adminHas(key){ return !(permsLoaded && me_perms && me_perms[key] === false); }
 // Droit « Écran atelier » : admin et direction toujours ; les autres comptes seulement si la case est cochée dans Droits.
 function canEcran(){
-  return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.ecranAtelier === true));
+  return !!(iAm ? adminHas('ecranAtelier') : (isDir || (permsLoaded && me_perms && me_perms.ecranAtelier === true)));
 }
 function ecranRefreshBtn(){
   var b = document.getElementById('um-ecran-btn'); if(b) b.style.display = canEcran() ? '' : 'none';
@@ -3121,7 +3123,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
-  {n:154, d:'11/12/2026', tag:'admin', t:'Admin : onglets pilotés par les cases + code de sécurité', x:'Les cases de la fiche de droits décident maintenant des onglets visibles pour tous les comptes, admins compris (tout reste visible tant que rien n\'est décoché). Admin > Droits reste toujours visible pour un admin. Retirer le rôle Admin à un compte, le désactiver ou le supprimer demande un code de sécurité commun (créé au premier besoin, modifiable depuis la fiche d\'un admin). Le dernier admin actif ne peut jamais être retiré, désactivé ni supprimé.'},
+  {n:154, d:'11/12/2026', tag:'admin', t:'Admin : onglets pilotés par les cases + code de sécurité', x:'Les cases de la fiche de droits décident maintenant des onglets visibles pour tous les comptes, admins compris (tout reste visible tant que rien n\'est décoché). Admin > Droits reste toujours visible pour un admin. Retirer le rôle Admin à un compte, le désactiver ou le supprimer demande un code de sécurité commun (créé au premier besoin, modifiable depuis la fiche d\'un admin). Le dernier admin actif ne peut jamais être retiré, désactivé ni supprimé. Les actions (valider les réimpressions, alertes, saisie des suivis…) sont aussi réglables par case pour un admin.'},
   {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). La fiche d\'un admin est complète comme celle des autres collaborateurs (nom, rôle, pôle, droits) : on peut le repasser en Direction ou Collaborateur, sauf son propre compte.'},
   {n:152, d:'11/12/2026', tag:'all', t:'Pôle numérique : lancer plusieurs formats d\'un coup', x:'En ajoutant une commande dans Sublimation ou Stickers, des cases à cocher permettent de lancer plusieurs formats ensemble (rien n\'est coché au départ, « Tout cocher » disponible). Les formats lancés ensemble se terminent d\'un seul bouton « Terminer le groupe », avec une quantité modifiable par format. Pour les stickers, une référence présente sur deux lignes du bon reste en deux lignes. Le pôle badges ne change pas.'},
   {n:151, d:'11/12/2026', tag:'dashboard', t:'Détail commande : même référence sur deux lignes', x:'Quand une commande contient la même référence sur deux lignes (ex. MAG8054 en 45 et 40 pour deux finitions), le détail affichait « 85/40 dépasse ». Les deux quantités sont maintenant additionnées : 85/85.'},
@@ -3332,7 +3334,7 @@ function newsAutoShow(){
 // ALERTES SAV : pastille (Tableau de bord), bandeau « nouveau SAV », liste des SAV ouverts
 // ══════════════════════════════════════════════════════════════
 // Reçoivent les alertes : l'admin, et les comptes avec la case « Reçoit les alertes SAV » (Admin > droits).
-function canSavAlert(){ return !!(iAm || (permsLoaded && me_perms && me_perms.savAlert === true)); }
+function canSavAlert(){ return !!(iAm ? adminHas('savAlert') : (permsLoaded && me_perms && me_perms.savAlert === true)); }
 function savOpenItems(){
   var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, out = [];
   Object.keys(byId).forEach(function(cid){
@@ -9348,10 +9350,10 @@ function changeMyEmail(){
 // « À confirmer » = au moins un colis sans confirmation (ajouter un colis après une confirmation remet « À confirmer »).
 // Champs purement additifs : une commande sans colis se comporte exactement comme avant.
 // ══════════════════════════════════════════════════════════════
-function canSuiviSaisie(){ return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.suiviSaisie === true)); }
-function canSuiviConf(){ return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.suiviConf === true)); }
+function canSuiviSaisie(){ return !!(iAm ? adminHas('suiviSaisie') : (isDir || (permsLoaded && me_perms && me_perms.suiviSaisie === true))); }
+function canSuiviConf(){ return !!(iAm ? adminHas('suiviConf') : (isDir || (permsLoaded && me_perms && me_perms.suiviConf === true))); }
 // Alerte « à confirmer » (bandeau + pastille CONF) : droit distinct de celui de confirmer
-function canSuiviConfAlert(){ return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.suiviConfAlert === true)); }
+function canSuiviConfAlert(){ return !!(iAm ? adminHas('suiviConfAlert') : (isDir || (permsLoaded && me_perms && me_perms.suiviConfAlert === true))); }
 var TRANSP_DEFAUT = [['colissimo','Colissimo'],['chrono','Chronopost'],['dsv','DSV'],['jouve','Jouve'],['safal','Safal']];
 var TRANSP_URL_DEFAUT = {
   colissimo:'https://www.laposte.fr/outils/suivre-vos-envois?code={num}',
@@ -9581,7 +9583,7 @@ function livOptionsHtml(){
   return '<option value="">Livraison : tout</option>'+LIV_STATUTS.map(function(s){ return '<option value="'+s.k+'">'+s.l+'</option>'; }).join('')+'<option value="none">— Pas d\'info</option>';
 }
 // Alerte « Problème » : bandeau rouge pour ceux qui gèrent les expéditions, une seule fois par colis et par appareil
-function livCanSee(){ return !!(me && (iAm || isDir || (permsLoaded && me_perms && me_perms.livAlert === true))); }   // droit dédié « Reçoit les alertes de livraison » (indépendant de la saisie des suivis)
+function livCanSee(){ return !!(me && (iAm ? adminHas('livAlert') : (isDir || (permsLoaded && me_perms && me_perms.livAlert === true)))); }   // droit dédié « Reçoit les alertes de livraison » (indépendant de la saisie des suivis)
 function livProblemItems(){
   var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, out = [];
   Object.keys(byId).forEach(function(cid){
@@ -9719,7 +9721,7 @@ function rlvItems(now){
     return b.retardJ - a.retardJ;
   });
 }
-function canReclamLiv(){ return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.reclamLiv === true)); }
+function canReclamLiv(){ return !!(iAm ? adminHas('reclamLiv') : (isDir || (permsLoaded && me_perms && me_perms.reclamLiv === true))); }
 var _dotRlv = 0;
 function rlvUpdateDot(){
   var n = 0; try{ n = rlvItems().filter(function(it){ return it.state === 'areclamer'; }).length; }catch(e){}
@@ -11027,7 +11029,7 @@ function emportRecupUndo(cmdId){
   if(!confirm('Annuler « Emport récupéré » pour cette commande ?')) return;
   fbu('commandes/'+cmdId, {'emportDispo/recup': null}).then(function(){ dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur de suppression', 1); });
 }
-function canEmportAlert(){ return !!(iAm || isDir || (permsLoaded && me_perms && me_perms.emportAlert === true)); }
+function canEmportAlert(){ return !!(iAm ? adminHas('emportAlert') : (isDir || (permsLoaded && me_perms && me_perms.emportAlert === true))); }
 function emportSeenKey(){ return 'isoprod_emport_seen_' + (me && me.uid ? me.uid : 'x'); }
 function emportSeenGet(){ try { var v = localStorage.getItem(emportSeenKey()); return v==null ? null : JSON.parse(v); } catch(e){ return null; } }
 function emportSeenSet(ids){ try { localStorage.setItem(emportSeenKey(), JSON.stringify(ids)); } catch(e){} }
@@ -12168,8 +12170,10 @@ function rightsPermLabel(key){
   return key;
 }
 // Valeur affichée d'une case : si le droit n'a jamais été enregistré, on montre le comportement historique (qui reste appliqué)
+var _rightsAdminForm = false;   // fiche d'un compte Admin : une action non enregistrée est « accordée » (sauf les notifications qui ne lui étaient pas envoyées)
 function rightsActionOn(key, perms){
   if(typeof perms[key] === 'boolean') return perms[key];
+  if(_rightsAdminForm) return !(key === 'rpNewAlert' || key === 'maintNotif');
   if(key === 'rpNewAlert') return !!perms.reprint;
   if(key === 'rpReadyAlert') return true;
   return !!perms[key];
@@ -12180,21 +12184,20 @@ function rightsActionRow(key, perms, indent){
     '<span style="font-size:.82rem">'+rightsPermLabel(key)+'</span></label>';
 }
 // Compte Admin : les onglets suivent les cases comme pour tout le monde. Seuls Admin et Droits restent toujours cochés (filet de sécurité).
-// Les actions (valider, supprimer...) sont toujours permises à un admin : elles s'affichent cochées et ne sont pas modifiées.
 function rightsAdminLock(){
   var root = document.getElementById('rights-tree'); if(!root) return;
   function lock(id){ var e = document.getElementById(id); if(e){ e.checked = true; e.disabled = true; } }
   lock('rt-admin'); lock('rs-admin_droits');
-  root.querySelectorAll('input[id^="perm-"]').forEach(function(x){ x.checked = true; x.disabled = true; });
   rightsRefresh();
   var note = document.createElement('div');
   note.style.cssText = 'font-size:.74rem;color:var(--mut);background:var(--sur);border-radius:8px;padding:8px 10px;margin:6px 0 4px';
-  note.innerHTML = '🛡️ Compte Admin : les onglets cochés sont ceux qu\'il voit. Admin > Droits reste toujours visible pour pouvoir se rendre ses droits. Les actions sont toujours permises à un admin.'+
+  note.innerHTML = '🛡️ Compte Admin : les onglets cochés sont ceux qu\'il voit. Admin > Droits reste toujours visible pour pouvoir se rendre ses droits. Les actions (valider, alertes…) se règlent aussi avec les cases : tout est coché au départ, décocher retire l\'action à ce compte.'+
     '<br><button type="button" class="btn bsec" style="margin-top:6px;padding:5px 10px;font-size:.74rem" onclick="adminLockChange()">🔒 Code de sécurité admin</button>';
   root.insertBefore(note, root.firstChild);
 }
 function rightsTreeHtml(u, perms){
   var dir = (u.role === 'direction' || u.role === 'admin');
+  _rightsAdminForm = (u.role === 'admin');
   var h = '<div id="rights-tree" style="margin-top:12px">'+
     '<div style="font-weight:700;font-size:.78rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Modèles de droits</div>'+
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px">'+
@@ -12248,7 +12251,6 @@ function rightsRefresh(){
 function rightsTreeCollect(old){
   var P = Object.assign({}, old || {});
   function chk(id){ var e = document.getElementById(id); return e ? !!e.checked : null; }
-  function chkA(id){ var e = document.getElementById(id); return (e && !e.disabled) ? !!e.checked : null; }   // case verrouillée (compte admin) : on garde l'ancienne valeur
   RIGHTS_TREE.forEach(function(top){
     var tOn = chk('rt-'+top.key);
     if(tOn === null) return;
@@ -12258,11 +12260,11 @@ function rightsTreeCollect(old){
       if(sOn === null) return;
       P['sub_'+sub.id] = sOn;
       if(sub.legacy) P['tabs_'+sub.legacy] = sOn;
-      (sub.actions || []).forEach(function(a){ var c = chkA('perm-'+a); if(c !== null) P[a] = !!(c && tOn && sOn); });
+      (sub.actions || []).forEach(function(a){ var c = chk('perm-'+a); if(c !== null) P[a] = !!(c && tOn && sOn); });
     });
-    (top.actions || []).forEach(function(a){ var c = chkA('perm-'+a); if(c !== null) P[a] = !!(c && tOn); });
+    (top.actions || []).forEach(function(a){ var c = chk('perm-'+a); if(c !== null) P[a] = !!(c && tOn); });
   });
-  RIGHTS_GENERAL.forEach(function(a){ var c = chkA('perm-'+a); if(c !== null) P[a] = c; });
+  RIGHTS_GENERAL.forEach(function(a){ var c = chk('perm-'+a); if(c !== null) P[a] = c; });
   return P;
 }
 function rightsApplyTemplate(k){
@@ -16442,7 +16444,7 @@ function machTypeOptions(pole, sel){
     return '<option value="'+esc(it.key)+'"'+(it.key === sel ? ' selected' : '')+'>'+esc(txt)+'</option>';
   }).join('');
 }
-function canMachCats(){ return !!(iAm || isDir || (me_perms && me_perms.machCats)); }
+function canMachCats(){ return !!(iAm ? adminHas('machCats') : (isDir || (me_perms && me_perms.machCats))); }
 // Pôle affiché dans l'onglet Maintenance : suit la vue du pôle ; admin / direction / « Tous » peuvent basculer sur place
 var _maintPoleSel = '';
 function maintPole(){
@@ -16477,7 +16479,7 @@ var INTERV_STATUSES = {
 };
 
 function canMaintain(){
-  return iAm || isDir || (me_perms && me_perms['maintenance']);
+  return iAm ? adminHas('maintenance') : (isDir || (me_perms && me_perms['maintenance']));
 }
 
 // ── Sous-onglets ──
@@ -17102,7 +17104,7 @@ function openPlateauFormat(formatId){
   document.getElementById('view-maint-detail').classList.add('active');
 
   var emps = fmt.emplacements||{};
-  var can = canMaintain()||(me_perms&&me_perms.production)||iAm||isDir;
+  var can = canMaintain()||(me_perms&&me_perms.production)||(!iAm&&isDir);
 
   var html =
     '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:1.19rem;margin-bottom:14px">'+esc(fmt.nom)+'</div>';
@@ -17174,7 +17176,7 @@ function openPlateauEmplacement(formatId, empId){
   var emp = (fmt.emplacements||{})[empId];
   if(!emp) return;
   var nb = emp.nombre||4;
-  var can = canMaintain()||(me_perms&&me_perms.production)||iAm||isDir;
+  var can = canMaintain()||(me_perms&&me_perms.production)||(!iAm&&isDir);
 
   var plateaux = emp.plateaux ? Object.keys(emp.plateaux).map(function(k){
     return Object.assign({id:k}, emp.plateaux[k]);
@@ -17333,7 +17335,7 @@ function openPlateauElement(formatId, empId, elementId, elementType){
   var item = items[elementId];
   if(!item) return;
 
-  var can = canMaintain()||(me_perms&&me_perms.production)||iAm||isDir;
+  var can = canMaintain()||(me_perms&&me_perms.production)||(!iAm&&isDir);
   var st = getPlateauSt(item.status);
   var isDue = getReminderStatus(item) === 'due';
   var dueLabel = getReminderDueDate(item);
@@ -18173,10 +18175,10 @@ function openMaintTab(){
   switchMaintSub(curMaintSub, document.getElementById('msub-'+curMaintSub));
 }
 function canAddStock(){
-  return (iAm||isDir) || (permsLoaded && me_perms && me_perms.addStock === true);
+  return iAm ? adminHas('addStock') : (isDir || (permsLoaded && me_perms && me_perms.addStock === true));
 }
 function canReprint(){
-  return (iAm||isDir) || (permsLoaded && me_perms && me_perms.reprint === true);
+  return iAm ? adminHas('reprint') : (isDir || (permsLoaded && me_perms && me_perms.reprint === true));
 }
 // Alertes de réimpression : droits dédiés (Admin › Droits › Réimpressions). Champ absent = comportement historique.
 //  - nouvelles demandes (l'imprimeur) : avant, toute personne pouvant valider les réimpressions
@@ -18190,10 +18192,10 @@ function canRpReadyAlert(){
   return true;
 }
 function canDeclareSav(){
-  return (iAm||isDir) || (permsLoaded && me_perms && me_perms.sav === true);
+  return iAm ? adminHas('sav') : (isDir || (permsLoaded && me_perms && me_perms.sav === true));
 }
 function canFillReport(){
-  return iAm || (permsLoaded && me_perms && me_perms.production === true);
+  return iAm ? adminHas('production') : (permsLoaded && me_perms && me_perms.production === true);
 }
 
 // ── Sites : liste administrable (Firebase : settings/sites), avec repli sur les sites d'origine ──
@@ -28482,7 +28484,7 @@ function saveDashboardSettings(){
 // ══════════════════════════════════════════════════
 var S_plan = {conges:{}, fermetures:{}, agenda:{}, weekStart:null, mode:'week', monthStart:null};
 var PLAN_JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
-function canPlanEdit(){ return !!(iAm || (permsLoaded && me_perms && me_perms.planningEdit === true)); }
+function canPlanEdit(){ return !!(iAm ? adminHas('planningEdit') : (permsLoaded && me_perms && me_perms.planningEdit === true)); }
 function startPlanListener(){
   ['conges','fermetures','agenda'].forEach(function(k){
     db.ref('settings/dashboard/'+k).on('value', function(s){
