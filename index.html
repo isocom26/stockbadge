@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1810';
+var APP_VERSION = '2026.12.11-1900';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -24556,13 +24556,23 @@ function loadStats(){
       var prodList = Object.values(prodByUser).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''), 'fr');});
       var teamAvg = null;
       if(!pf && prodList.length){
-        var nP = prodList.length, sT = 0, sS = 0, sA = 0, sTb = 0, sC = 0, et = {};
+        // Moyennes par type de machine, calculées seulement sur ceux qui en font ; pas de repère si moins de 2 personnes (ex. auto)
+        var avgOf = function(vals){ vals = vals.filter(function(v){ return v > 0; }); if(vals.length < 2) return null; var t = 0; vals.forEach(function(v){ t += v; }); return {v:Math.round(t/vals.length), n:vals.length}; };
+        var nP = prodList.length, sT = 0, sC = 0, et = {};
         prodList.forEach(function(x){
-          sT += x.total; sS += x.semi; sA += x.auto; sTb += x.table; sC += Object.keys(x.cmds).length;
+          x.manuel = (x.semi||0) + (x.table||0);   // total hors machine automatique
+          sT += x.total; sC += Object.keys(x.cmds).length;
           Object.keys(x.etapes || {}).forEach(function(k){ et[k] = (et[k]||0) + (parseInt(x.etapes[k])||0); });
         });
         Object.keys(et).forEach(function(k){ et[k] = Math.round(et[k] / nP); });
-        teamAvg = {n:nP, total:Math.round(sT/nP), semi:Math.round(sS/nP), auto:Math.round(sA/nP), table:Math.round(sTb/nP), cmds:Math.round(sC/nP*10)/10, perCmd: sC>0 ? Math.round(sT/sC) : 0, etapes:et};
+        teamAvg = {n:nP,
+          manuel: avgOf(prodList.map(function(x){ return x.manuel; })),
+          semi: avgOf(prodList.map(function(x){ return x.semi; })),
+          auto: avgOf(prodList.map(function(x){ return x.auto; })),
+          table: avgOf(prodList.map(function(x){ return x.table; })),
+          cmds: Math.round(sC/nP*10)/10, perCmd: sC>0 ? Math.round(sT/sC) : 0, etapes:et};
+      } else {
+        prodList.forEach(function(x){ x.manuel = (x.semi||0) + (x.table||0); });
       }
       var prodShow = statsAll ? prodList : prodList.filter(function(x){ return x.uid === myStatUid; });
       var nbCmds   = Object.keys(cmdSet).length;
@@ -24898,18 +24908,28 @@ function loadStats(){
       // ── Producteurs ──
       if(prodShow.length || teamAvg){
         html += statsSectionTitle(statsAll ? '👥 Production par collaborateur' : '👤 Ma production');
+        var statsAvgChip = function(icon, name, m){ return '<span>'+icon+' '+name+' : <strong style="color:var(--txt)">'+(m ? m.v.toLocaleString('fr-FR')+'</strong> <span style="font-size:.68rem">('+m.n+' pers.)</span>' : '</strong><span style="font-size:.7rem">pas de repère</span>')+'</span>'; };
         var statsLineCard = function(label, o, isAvg){
           var nC = isAvg ? o.cmds : Object.keys(o.cmds).length;
           var perCmd = isAvg ? o.perCmd : (nC > 0 ? Math.round(o.total / nC) : 0);
+          var head, chips;
+          if(isAvg){
+            head = o.manuel ? o.manuel.v.toLocaleString('fr-FR')+' pcs hors auto' : '';
+            chips = statsAvgChip('🔧','Semi',o.semi)+statsAvgChip('⚙️','Auto',o.auto)+statsAvgChip('🪑','Table',o.table);
+          } else {
+            head = o.total.toLocaleString('fr-FR')+' pcs';
+            chips = '<span>🔧 Semi : <strong style="color:var(--txt)">'+o.semi.toLocaleString('fr-FR')+'</strong></span>'
+              +'<span>⚙️ Auto : <strong style="color:var(--txt)">'+o.auto.toLocaleString('fr-FR')+'</strong></span>'
+              +'<span>🪑 Table : <strong style="color:var(--txt)">'+o.table.toLocaleString('fr-FR')+'</strong></span>'
+              +(o.auto > 0 ? '<span>🧮 Hors auto : <strong style="color:var(--txt)">'+o.manuel.toLocaleString('fr-FR')+'</strong></span>' : '');
+          }
           return '<div style="background:'+(isAvg?'var(--sur)':'var(--card)')+';border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:8px">'
             +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
               +'<strong style="font-family:Open Sans,sans-serif;font-size:0.97rem">'+label+'</strong>'
-              +'<strong style="color:var(--acc);font-size:.9rem">'+o.total.toLocaleString('fr-FR')+' pcs</strong>'
+              +'<strong style="color:var(--acc);font-size:.9rem">'+head+'</strong>'
             +'</div>'
             +'<div style="display:flex;gap:10px;font-size:.75rem;color:var(--mut);flex-wrap:wrap">'
-              +'<span>🔧 Semi : <strong style="color:var(--txt)">'+o.semi.toLocaleString('fr-FR')+'</strong></span>'
-              +'<span>⚙️ Auto : <strong style="color:var(--txt)">'+o.auto.toLocaleString('fr-FR')+'</strong></span>'
-              +'<span>🪑 Table : <strong style="color:var(--txt)">'+o.table.toLocaleString('fr-FR')+'</strong></span>'
+              +chips
               +'<span>📋 Cmds : <strong style="color:var(--txt)">'+(isAvg ? String(nC).replace('.',',') : nC)+'</strong></span>'
               +'<span>📦 Moy. par cmd : <strong style="color:var(--txt)">'+perCmd.toLocaleString('fr-FR')+' pcs</strong></span>'
             +'</div>'
@@ -24921,7 +24941,7 @@ function loadStats(){
         html += prodShow.map(function(s){ return statsLineCard(esc(s.name), s, false); }).join('');
         if(teamAvg){
           html += statsLineCard('📊 Moyenne de l\'équipe <span style="font-weight:400;font-size:.74rem;color:var(--mut)">('+teamAvg.n+' collaborateurs)</span>', teamAvg, true)
-            +'<div style="font-size:.72rem;color:var(--mut);margin:-2px 0 8px">Repère indicatif : ces chiffres ne comptent ni l\'expédition, ni la maintenance, ni les absences.</div>';
+            +'<div style="font-size:.72rem;color:var(--mut);margin:-2px 0 8px">Repères par machine, calculés sur ceux qui en font (pas de repère s\'il y a moins de 2 personnes). Ne comptent ni l\'expédition, ni la maintenance, ni les absences.</div>';
         }
       }
 
@@ -25209,7 +25229,11 @@ function exportStatsPDF(){
   var prodList = sd.prodList||[];
   if(prodList.length || sd.teamAvg){
     sectionHeader('Production par collaborateur');
-    if(sd.teamAvg){ row('Moyenne equipe ('+sd.teamAvg.n+')', sd.teamAvg.total+' pcs', ORANGE); row('   dont Semi '+sd.teamAvg.semi+' - Auto '+sd.teamAvg.auto+' - Table '+sd.teamAvg.table+' - '+sd.teamAvg.cmds+' cmd(s) - '+sd.teamAvg.perCmd+' pcs/cmd', '', MUT); }
+    if(sd.teamAvg){
+      var ta = sd.teamAvg, tv = function(m){ return m ? m.v : 'pas de repere'; };
+      row('Moyenne equipe ('+ta.n+')', (ta.manuel ? ta.manuel.v+' pcs hors auto' : ''), ORANGE);
+      row('   Semi '+tv(ta.semi)+' - Auto '+tv(ta.auto)+' - Table '+tv(ta.table)+' - '+ta.cmds+' cmd(s) - '+ta.perCmd+' pcs/cmd', '', MUT);
+    }
     prodList.forEach(function(s){
       row(s.name, s.total+' pcs', ORANGE);
       row('   dont Semi '+s.semi+' · Auto '+s.auto+' · Table '+s.table+' · '+Object.keys(s.cmds).length+' cmd(s)', '', MUT);
