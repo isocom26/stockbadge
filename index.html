@@ -1842,6 +1842,14 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     <div class="macts"><button class="btn bsec" onclick="cm('m-rec')">Annuler</button><button class="btn bsuc" onclick="valRec()">✅ Valider et ajouter au stock</button></div>
   </div>
 </div>
+<div class="mover" id="m-rec-recap" onclick="cm('m-rec-recap')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="dh"></div>
+    <h3>📋 Récapitulatif de la réception</h3>
+    <div id="rec-recap-body" style="margin-bottom:14px"></div>
+    <div class="macts"><button class="btn bsec" onclick="cm('m-rec-recap')">✏️ Modifier</button><button class="btn bsuc" id="rec-confirm-btn" onclick="valRecConfirm()">✅ Confirmer l'entrée en stock</button></div>
+  </div>
+</div>
 
 <!-- MODAL DÉTAIL DES LIGNES D'UNE COMMANDE (admin, lecture seule) -->
 <div class="mover" id="m-cmd-lines" onclick="cm('m-cmd-lines')">
@@ -2142,7 +2150,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-2000';
+var APP_VERSION = '2026.12.11-2200';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2481,7 +2489,7 @@ function showNotif(title, body, tag, navTab, navSubTab, clickCb){
 var S = { cats: [], orders: [], allCats: [], allOrders: [] };
 // Vrai dès que la liste des commandes est arrivée de Firebase : tant qu'elle manque, impossible de savoir quelles alertes sont déjà couvertes par une commande
 var ordersLoaded = false;
-var me = null, iAm = false, isDir = false, me_role = 'employee', me_perms = {}, me_machineType = 'semi', permsLoaded = false;
+var me = null, iAm = false, me_role = 'employee', me_perms = {}, me_machineType = 'semi', permsLoaded = false;
 var catId = null, fromZone = 'atelier', editCatId = null, editItemId = null, editRecId = null;
 var recOrdId = null, recZone = 'atelier';
 var PT = { cat: null, item: null, ecat: null, busy: {cat:false, item:false, ecat:false} };
@@ -2599,7 +2607,6 @@ function applyPermsValues(role, perms, machineType, pole, numHelp){
   me_pole = (pole==='numerique' || pole==='tous') ? pole : 'badges';
   me_numHelp = numHelp === true;
   _viewPoleMem = '';   // nouvelle connexion : la vue « dépannage » d'une session précédente ne se garde pas
-  isDir = iAm;   // le rôle « Direction » n'existe plus : seuls les admins ont les droits par défaut ; tout le reste se règle par les cases de la fiche
   computeViewPole();
 }
 
@@ -2611,7 +2618,7 @@ function applyPermsValues(role, perms, machineType, pole, numHelp){
 var me_pole = 'badges', viewPole = 'badges', me_numHelp = false;
 var POLE_VIEW_KEY = 'isoprod_view_pole';
 var _viewPoleMem = '';   // repli si le stockage du navigateur est indisponible
-function poleCanSwitch(){ return !!(iAm || isDir || me_pole === 'tous'); }
+function poleCanSwitch(){ return !!(iAm || me_pole === 'tous'); }
 // Producteur du pôle badges autorisé à dépanner au pôle numérique (users/{uid}/numHelp) : un bouton de l'en-tête
 // bascule entre Badges et Numérique ; la vue numérique n'est jamais mémorisée (retour à Badges au rechargement).
 function poleHelper(){ return !!(me_numHelp && me_pole === 'badges' && !poleCanSwitch()); }
@@ -2897,7 +2904,7 @@ auth.onAuthStateChanged(function(u) {
     document.getElementById('app').style.display = 'block';
     document.getElementById('uav').textContent = (iAm && isAdminEmail(u.email)) ? 'AL' : (u.displayName || u.email || '?').slice(0,2).toUpperCase();
     document.getElementById('uname').textContent = (iAm && isAdminEmail(u.email)) ? 'ALEX' : (u.displayName || u.email.split('@')[0]);
-    document.getElementById('abadge').style.display = (iAm||isDir) ? 'inline' : 'none';
+    document.getElementById('abadge').style.display = (iAm) ? 'inline' : 'none';
     document.getElementById('abadge').textContent = iAm ? 'Admin' : 'Direction';
     saveQuickProfile(u.email, u.displayName);
     if (!inited) { inited = true; refBoot(); startSitesListener(); startStatutsListener(); startListesListener(); startRlvListener(); startTrpListener(); startDedListener(); startDB(); startMachListener(); startRpListener(); startCmdIndexListener(); startCustomFormatsListener(); startInvcListener(); startCompListener(); startGammesListener(); startEtapesSupListener(); startTranspListener(); startOrphListener(); startAutoImportListener(); startQtyRulesListener(); startPoleCfgListener(); startMachCatsListener(); startPlanListener(); startAlertSeenListener(); }
@@ -2993,7 +3000,7 @@ auth.onAuthStateChanged(function(u) {
   } else {
     // Réinitialiser TOUTES les variables utilisateur pour éviter les conflits de cache
     try { if(_selfWatchRef){ _selfWatchRef.off(); _selfWatchRef = null; } } catch(e){}
-    refClearCache(); me = null; iAm = false; isDir = false; _newsAuto = false; hideTopBanner('sav-banner'); hideTopBanner('stk-banner'); hideTopBanner('suivi-banner'); hideTopBanner('liv-banner'); hideTopBanner('emport-banner');
+    refClearCache(); me = null; iAm = false; _newsAuto = false; hideTopBanner('sav-banner'); hideTopBanner('stk-banner'); hideTopBanner('suivi-banner'); hideTopBanner('liv-banner'); hideTopBanner('emport-banner');
     me_role = 'employee'; me_perms = {}; me_machineType = 'semi'; me_pole = 'badges'; viewPole = 'badges'; permsLoaded = false;
     // Réinitialiser les variables du rapport
     rptUid = null; rptStoreUid = null;
@@ -3103,7 +3110,7 @@ function doLogout() { cm('m-user'); auth.signOut(); }
 function adminHas(key){ return !(permsLoaded && me_perms && me_perms[key] === false); }
 // Droit « Écran atelier » : admin et direction toujours ; les autres comptes seulement si la case est cochée dans Droits.
 function canEcran(){
-  return !!(iAm ? adminHas('ecranAtelier') : (isDir || (permsLoaded && me_perms && me_perms.ecranAtelier === true)));
+  return !!(iAm ? adminHas('ecranAtelier') : (iAm || (permsLoaded && me_perms && me_perms.ecranAtelier === true)));
 }
 function ecranRefreshBtn(){
   var b = document.getElementById('um-ecran-btn'); if(b) b.style.display = canEcran() ? '' : 'none';
@@ -3112,7 +3119,7 @@ function ecranRefreshBtn(){
 function ecranAutoOpen(tries){
   tries = tries || 0;
   if(typeof ecranOpen !== 'function') return;
-  if(iAm || isDir || permsLoaded){ if(canEcran()) ecranOpen(); return; }
+  if(iAm || permsLoaded){ if(canEcran()) ecranOpen(); return; }
   if(tries < 30) setTimeout(function(){ ecranAutoOpen(tries+1); }, 500);
 }
 // ══════════════════════════════════════════════════════════════
@@ -3123,6 +3130,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:158, d:'11/12/2026', tag:'stock', t:'Réception : récapitulatif avant validation', x:'Après avoir saisi les quantités reçues, un récapitulatif s\'affiche (articles, pièces, écart avec la commande, stock avant et après). Rien n\'entre au stock avant « Confirmer ». Une réception sans aucune quantité est maintenant refusée.'},
   {n:157, d:'11/12/2026', tag:'prod', t:'Sachets : composition et comptage par sachet', x:'Quand on ajoute l\'étape « Conditionnement (sachet) » à une commande, on décrit la composition par format (individuel, par 10, 50, 100 ou un mélange comme 5 × 10 + 2 × 25) avec un contrôle du total. En production, l\'opérateur indique combien de sachets de chaque type il a terminés ; les statistiques comptent maintenant des sachets (4 sachets au lieu de 55 pièces). Les étapes déjà ajoutées gardent l\'ancien fonctionnement.'},
   {n:156, d:'11/12/2026', tag:'stats', t:'Statistiques : fin du classement, ma ligne + moyenne de l\'équipe', x:'La production par collaborateur n\'est plus un classement (plus de rangs ni de barres). Chaque collaborateur voit sa ligne et la moyenne de l\'équipe ; les admins voient tout le monde par ordre alphabétique, avec la moyenne. Nouvelle case « Voit la production de tous les collaborateurs » dans la fiche de droits.'},
   {n:155, d:'11/12/2026', tag:'admin', t:'Admin › Droits : le rôle « Direction » disparaît', x:'Il ne reste que Collaborateur et Admin : tout se règle avec les cases de la fiche. Le modèle « Direction » est retiré. Un ancien compte encore en Direction n\'aurait plus de droits par défaut : le passer en Collaborateur ou Admin.'},
@@ -3283,11 +3291,11 @@ function newsKey(){ return 'stockbadge_news_seen_' + (me && me.uid ? me.uid : 'x
 function newsSeen(){ try { var v = localStorage.getItem(newsKey()); return v==null ? null : (parseInt(v,10)||0); } catch(e){ return null; } }
 function newsMarkSeen(){ try { localStorage.setItem(newsKey(), String(NEWS.reduce(function(m,e){ return Math.max(m,e.n); },0))); } catch(e){} }
 function newsVisible(e){
-  if(e.tag==='admin') return !!(iAm || isDir);
-  if(e.tag==='maint') return !!(iAm || isDir || (typeof canMaintain==='function' && canMaintain()));
-  if(e.tag==='stock') return !!(iAm || isDir || (typeof canAddStock==='function' && canAddStock()));
-  if(e.tag==='reprint') return !!(iAm || isDir || (typeof canReprint==='function' && canReprint()));
-  if(e.tag==='dashboard') return !!(iAm || isDir || (typeof canDashEditDepart==='function' && canDashEditDepart()));
+  if(e.tag==='admin') return !!(iAm);
+  if(e.tag==='maint') return !!(iAm || (typeof canMaintain==='function' && canMaintain()));
+  if(e.tag==='stock') return !!(iAm || (typeof canAddStock==='function' && canAddStock()));
+  if(e.tag==='reprint') return !!(iAm || (typeof canReprint==='function' && canReprint()));
+  if(e.tag==='dashboard') return !!(iAm || (typeof canDashEditDepart==='function' && canDashEditDepart()));
   return true;
 }
 // Entrées à afficher : toutes celles plus récentes que la dernière vue (ou les plus récentes si 1re fois)
@@ -3430,7 +3438,7 @@ function openUserMenu() {
   document.getElementById('um-email').textContent = me.email;
   document.getElementById('um-ico').textContent = iAm ? '👑' : '👤';
   ecranRefreshBtn();
-  var mb=document.getElementById('um-ecran-box'); if(mb){ mb.style.display=(iAm||isDir)?'block':'none'; if(typeof ecranListenMsg==='function') ecranListenMsg(); }
+  var mb=document.getElementById('um-ecran-box'); if(mb){ mb.style.display=(iAm)?'block':'none'; if(typeof ecranListenMsg==='function') ecranListenMsg(); }
   om('m-user');
 }
 
@@ -3628,7 +3636,7 @@ function rtFindSub(id){
 // Le sous-onglet du Tableau de bord est-il autorisé pour moi ? (k = 'recherche' | 'synthese' | 'aujourdhui' | 'capacite' | 'sav' | 'retard' | 'transport')
 function dashSubAllowed(k){
   var s = rtFindSub('dash_'+k);
-  return s ? rtSubOn(me_perms, isDir, s) : true;
+  return s ? rtSubOn(me_perms, iAm, s) : true;
 }
 // Modèles de droits (pré-remplissent le panneau ; l'admin vérifie puis enregistre)
 var RIGHTS_TEMPLATES = {
@@ -3671,7 +3679,7 @@ function applyTabPerms(){
       else {
         var actionKey = ACTION_FALLBACK[t.key];
         var hasAction = !!(actionKey && me_perms[actionKey]);
-        visible = isDir || hasAction;
+        visible = iAm || hasAction;
       }
       el.style.display = visible ? '' : 'none';
     });
@@ -4171,7 +4179,7 @@ function catCard(cat, zone, q) {
   }).join('');
   var more = displayItems.length>limit?'<div class="irow" style="color:var(--mut);font-size:.78rem;justify-content:center">+ '+(displayItems.length-limit)+' autre(s)…</div>':'';
   return '<div class="ccard"><div class="chdr" onclick="openDet(\''+cat.id+'\',\''+zone+'\')">'+thumb+
-    '<div class="cinfo"><h3>'+esc(cat.name)+'</h3><small>'+(cat.desc||'')+'</small></div>'+badge+'</div>'+
+    '<div class="cinfo"><h3>'+esc(cat.name)+'</h3><small>'+esc(cat.desc||'')+'</small></div>'+badge+'</div>'+
     '<div class="ilist">'+rows+more+'</div></div>';
 }
 
@@ -4198,7 +4206,7 @@ function renderDet(cat) {
   var ec = cat.photo ? ' onclick="openLightboxStatic(\''+cat.photo+'\')" style="cursor:pointer"' : '';
   var editBtn = (stockAdmin(cat) && !iAm) ? '<button onclick="openEditCat(\''+cat.id+'\')" style="margin-top:8px;padding:7px 14px;border-radius:8px;border:1px solid var(--brd);background:var(--sur);color:var(--mut);font-family:Open Sans,sans-serif;font-weight:700;font-size:.8rem;cursor:pointer">✏️ Modifier</button>' : '';
   document.getElementById('det-content').innerHTML='<div class="dhdr"><div class="dthumb"'+ec+'>'+th+'</div>'+
-    '<div class="dmeta"><h2>'+esc(cat.name)+'</h2><p>'+(cat.desc||'')+'</p>'+
+    '<div class="dmeta"><h2>'+esc(cat.name)+'</h2><p>'+esc(cat.desc||'')+'</p>'+
     '<p style="color:var(--grn);font-size:.74rem;margin-top:4px">🟢 Synchronisé en temps réel</p>'+editBtn+'</div></div>';
 }
 
@@ -5500,7 +5508,53 @@ function receptionNewItemFields(rows, fallbackPpc){
   return {qty:totalQty, ppc:fallbackPpc||null, batches:batches};
 }
 
+// Stock d'un article en pièces (lots pris en compte)
+function recStockPcs(item){
+  if(!item) return 0;
+  if(item.batches && item.batches.length) return item.batches.reduce(function(t,b){ return t+(b.qty||0)*(b.ppc||item.ppc||0); }, 0);
+  return (item.qty||0)*(item.ppc||0);
+}
+// Étape 1 : récapitulatif de ce qui va entrer au stock ; rien n'est écrit avant « Confirmer »
 function valRec(){
+  var o=S.orders.find(function(x){return x.id===recOrdId;}); if(!o) return;
+  var dbp=recZone==='atelier'?'items':'reserve_items';
+  var html='', received=0, totalPcs=0;
+  (o.items||[]).forEach(function(it){
+    var rows=(recRowsState[it.id]||[])
+      .map(function(r){ return {qty:parseInt(r.qty)||0, ppc:parseInt(r.ppc)||0}; })
+      .filter(function(r){ return r.qty>0; });
+    if(!rows.length){
+      html += '<div class="oirow" style="opacity:.6"><span>'+esc(it.name)+'</span><span style="font-size:.78rem">non reçu</span></div>';
+      return;
+    }
+    var cat=S.cats.find(function(c){return c.id===it.catId;});
+    var arr=cat?(recZone==='atelier'?(cat.items||[]):(cat.reserve_items||[])):[];
+    var item=arr.find(function(i){return i.id===it.id;});
+    var recPcs=rows.reduce(function(t,r){ return t+r.qty*r.ppc; }, 0);
+    var ordered=orderItemPieces(it), diff=recPcs-ordered;
+    var before=recStockPcs(item);
+    received++; totalPcs+=recPcs;
+    var detail=rows.map(function(r){ return r.qty+' × '+(r.ppc?r.ppc.toLocaleString('fr-FR'):'?'); }).join(' + ');
+    html += '<div style="padding:8px 0;border-bottom:1px solid var(--brd)">'+
+      '<div style="display:flex;justify-content:space-between;gap:10px"><strong>'+esc(it.name)+'</strong>'+
+      '<span style="font-weight:800;color:var(--acc);white-space:nowrap">+ '+recPcs.toLocaleString('fr-FR')+' pcs</span></div>'+
+      '<div style="font-size:.76rem;color:var(--mut);margin-top:2px">'+esc(detail)+'</div>'+
+      '<div style="font-size:.78rem;margin-top:2px">Stock : '+before.toLocaleString('fr-FR')+' → <strong>'+(before+recPcs).toLocaleString('fr-FR')+' pcs</strong>'+(item?'':' <span style="color:var(--mut)">(nouvel article dans cette zone)</span>')+'</div>'+
+      (ordered>0 ? '<div style="font-size:.76rem;margin-top:2px;color:'+(diff===0?'var(--grn)':'var(--acc)')+'">'+(diff===0?'✅ conforme à la commande':'⚠️ '+(diff>0?'+':'')+diff.toLocaleString('fr-FR')+' pcs vs commandé ('+ordered.toLocaleString('fr-FR')+')')+'</div>' : '')+
+    '</div>';
+  });
+  if(!received){ toast('Saisis au moins une quantité reçue',1); return; }
+  document.getElementById('rec-recap-body').innerHTML =
+    '<div class="ometa" style="margin-bottom:6px"><strong>'+esc(o.name||'')+'</strong>'+(o.supplier?' · '+esc(o.supplier):'')+'</div>'+
+    '<div class="ometa">Entrée au stock : <strong>'+(recZone==='atelier'?'BAT 1':'BAT 2')+'</strong></div>'+
+    '<div class="oitems" style="margin-top:8px">'+html+'</div>'+
+    '<div style="margin-top:10px;font-size:.85rem;font-weight:700;text-align:right">Total : '+totalPcs.toLocaleString('fr-FR')+' pcs — '+received+' article(s)</div>';
+  var b=document.getElementById('rec-confirm-btn'); if(b) b.disabled=false;
+  om('m-rec-recap');
+}
+// Étape 2 : écriture réelle au stock (inchangée), déclenchée depuis le récapitulatif
+function valRecConfirm(){
+  var b=document.getElementById('rec-confirm-btn'); if(b){ if(b.disabled) return; b.disabled=true; }
   var o=S.orders.find(function(x){return x.id===recOrdId;}); if(!o) return;
   var dbp=recZone==='atelier'?'items':'reserve_items';
   var ps=[];
@@ -5539,6 +5593,7 @@ function valRec(){
   });
   Promise.all(ps).then(function(){
     fbu('orders/'+recOrdId,{status:'received',receivedAt:Date.now(),zone:recZone,received:receivedSummary});
+    cm('m-rec-recap');
     cm('m-rec');
     toast('✅ Stock ajouté au '+(recZone==='atelier'?'BAT 1':'BAT 2')+' !');
     recRowsState = {};
@@ -6551,7 +6606,7 @@ function startStatutsListener(){
 // ── Écran Admin : statuts ──
 function statutAdminRender(){
   var block = document.getElementById('admin-statuts-block'); if(!block) return;
-  block.style.display = isDir ? '' : 'none'; if(!isDir) return;
+  block.style.display = iAm ? '' : 'none'; if(!iAm) return;
   var el = document.getElementById('admin-statuts-list'); if(!el || el.contains(document.activeElement)) return;
   var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.82rem;padding:6px 8px;outline:none';
   var VARHEX = {'var(--acc)':'#d97706','var(--red)':'#dc2626','var(--grn)':'#059669','var(--blu)':'#2563eb'};
@@ -6581,15 +6636,15 @@ function statutAdminRender(){
   el.innerHTML = h;
 }
 function statutAdminSet(key, field, val){
-  if(!isDir || !key) return;
+  if(!iAm || !key) return;
   var u = {}; u[field] = (field === 'label') ? String(val||'').trim() : val;
   if(field === 'label' && !u.label){ toast('Le nom ne peut pas être vide', 1); statutAdminRender(); return; }
   if(field === 'color') u.bg = statutHexToBg(val);
   fbu('settings/statuts/'+key, u).then(function(){ toast('✅ Enregistré'); }).catch(function(){ toast('Erreur d\'enregistrement (règles Firebase à autoriser sur « settings/statuts » ?)', 1); });
 }
-function statutAdminReset(key){ if(!isDir || !statutOv(key)) return; fbd('settings/statuts/'+key).then(function(){ toast('Statut rétabli'); }); }
+function statutAdminReset(key){ if(!iAm || !statutOv(key)) return; fbd('settings/statuts/'+key).then(function(){ toast('Statut rétabli'); }); }
 function statutAdminAdd(){
-  if(!isDir) return;
+  if(!iAm) return;
   var l = (document.getElementById('statut-new-label')||{}).value, e = (document.getElementById('statut-new-emoji')||{}).value, c = (document.getElementById('statut-new-color')||{}).value;
   l = String(l||'').trim(); if(!l){ toast('Donne un nom au statut', 1); return; }
   var low = l.toLowerCase(); if(statutCustoms(true).some(function(d){ return String(d.label||'').toLowerCase() === low; }) || STATUT_ORDER.some(function(k){ return stLabel(k, 'dash').toLowerCase() === low; })){ toast('Un statut porte déjà ce nom', 1); return; }
@@ -6598,7 +6653,7 @@ function statutAdminAdd(){
 }
 // Fiche d'une commande : poser / retirer un statut manuel
 function statutDetailBlockHtml(c){
-  if(!(iAm || isDir)) return '';
+  if(!(iAm)) return '';
   var customs = statutCustoms(false); if(!customs.length && !(c.statutManuel && c.statutManuel.key)) return '';
   var cur = c.statutManuel && c.statutManuel.key || '';
   var opts = '<option value="">— Aucun (statut calculé) —</option>'+customs.map(function(d){ return '<option value="'+esc(d.key)+'"'+(cur === d.key ? ' selected' : '')+'>'+esc((d.emoji ? d.emoji+' ' : '')+d.label)+'</option>'; }).join('');
@@ -6606,7 +6661,7 @@ function statutDetailBlockHtml(c){
     (c.statutManuel && c.statutManuel.byName ? '<span style="color:var(--mut);font-size:.7rem">posé par '+esc(c.statutManuel.byName)+'</span>' : '')+'</div>';
 }
 function statutSetManual(cmdId, key){
-  if(!(iAm || isDir)) return;
+  if(!(iAm)) return;
   var upd = {statutManuel: key ? {key:key, at:Date.now(), byName:getMyName()} : null};
   fbu('commandes/'+cmdId, upd).then(function(){
     toast(key ? '✅ Statut manuel posé' : 'Statut manuel retiré');
@@ -6647,14 +6702,14 @@ function startListesListener(){
   db.ref('settings/familles').on('value', function(snap){ famApply(snap.val()); try{ famAdminRender(); }catch(e){} });
 }
 function listeSave(name, items){
-  if(!isDir) return Promise.resolve();
+  if(!iAm) return Promise.resolve();
   var arr = items.map(function(x){ return {k:x.k, l:x.l, actif:x.actif !== false}; });
   return fbs('settings/listes/'+name, arr).catch(function(){ toast('Erreur d\'enregistrement (règles Firebase à autoriser sur « settings/listes » ?)', 1); });
 }
 // Enregistre UNE fois dans Firebase les valeurs de départ des listes qui en ont (types d'intervention). Un admin seulement ; ne touche jamais une liste déjà présente.
 var _listesSeeded = false;
 function listesSeedMissing(){
-  if(_listesSeeded || !isDir) return; _listesSeeded = true;
+  if(_listesSeeded || !iAm) return; _listesSeeded = true;
   Object.keys(LISTES_DEF).forEach(function(n){
     var d = LISTES_DEF[n]; if(!d.def || !d.def.length) return;
     fbg('settings/listes/'+n).then(function(snap){ if(!snap.exists()) listeSave(n, listeItems(n)); }).catch(function(){});
@@ -6667,7 +6722,7 @@ function intervTypeOptionsHtml(){
 function listesAdminRender(){
   try{ listesSeedMissing(); }catch(e){}
   var block = document.getElementById('admin-listes-block'); if(!block) return;
-  block.style.display = isDir ? '' : 'none'; if(!isDir) return;
+  block.style.display = iAm ? '' : 'none'; if(!iAm) return;
   var el = document.getElementById('admin-listes-list'); if(!el || el.contains(document.activeElement)) return;
   var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none', btn = 'padding:3px 8px;border-radius:6px;border:1.5px solid var(--brd);background:none;color:var(--txt);font-size:.72rem;cursor:pointer';
   var h = '';
@@ -6725,7 +6780,7 @@ function famSave(arr){ return fbs('settings/familles', arr).catch(function(){ to
 function famCurrentList(){ return STOCK_FAMS.map(function(f){ return {k:f[0], label:f[1], pole:f[2], unit:f[3]||''}; }); }
 function famAdminRender(){
   var block = document.getElementById('admin-familles-block'); if(!block) return;
-  block.style.display = isDir ? '' : 'none'; if(!isDir) return;
+  block.style.display = iAm ? '' : 'none'; if(!iAm) return;
   var el = document.getElementById('admin-familles-list'); if(!el || el.contains(document.activeElement)) return;
   var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none';
   var pl = {badges:'Pôle badges', numerique:'Pôle numérique'}, un = {carton:'carton', sachet:'sachet', piece:'pièce'};
@@ -6737,9 +6792,9 @@ function famAdminRender(){
   '<select id="fam-new-unit" style="'+inp+'"><option value="carton">Carton</option><option value="sachet">Sachet</option><option value="piece">Pièce</option></select>'+
   '<button type="button" onclick="famAdd()" style="padding:7px 14px;border-radius:8px;border:none;background:var(--acc);color:#000;font-weight:700;font-size:.8rem;cursor:pointer">➕ Ajouter</button></div>';
 }
-function famRename(i, val){ if(!isDir) return; val = String(val||'').trim(); var l = famCurrentList(); if(!l[i] || !val) return; l[i].label = val; famSave(l).then(function(){ toast('✅ Enregistré'); }); }
+function famRename(i, val){ if(!iAm) return; val = String(val||'').trim(); var l = famCurrentList(); if(!l[i] || !val) return; l[i].label = val; famSave(l).then(function(){ toast('✅ Enregistré'); }); }
 function famAdd(){
-  if(!isDir) return;
+  if(!iAm) return;
   var lab = String((document.getElementById('fam-new-label')||{}).value||'').trim(), pole = (document.getElementById('fam-new-pole')||{}).value || 'badges', unit = (document.getElementById('fam-new-unit')||{}).value || 'carton';
   if(!lab){ toast('Donne un nom à la famille', 1); return; }
   var l = famCurrentList(); if(l.some(function(x){ return x.label.toLowerCase() === lab.toLowerCase(); })){ toast('Cette famille existe déjà', 1); return; }
@@ -6778,7 +6833,7 @@ function doSearch(){
 // de bord). Partagée entre les deux endroits pour ne jamais avoir deux
 // versions de cette logique qui divergent.
 function buildCommandeCardHtml(g, cmdRef, extraFooterHtml){
-  var isDone = g.allDone && !(qtyRulesOn() && cmdRef && esupIncompleteKeys(cmdRef).length);
+  var isDone = g.allDone && !(cmdRef && esupIncompleteKeys(cmdRef).length);
   var awaitingCtl = isDone && cmdRef && qtyAwaitingControl(cmdRef);
   var isPartial = !g.allDone && g.anyDone;
   var sit = (cmdRef && cmdRef.id) ? dashComputeSituation(cmdRef, S_rp) : null;
@@ -7994,7 +8049,7 @@ function invcRender(){
       (S_invc.essai && !invcLocked() ? '<button class="btn bsec" style="flex:1;font-size:.8rem" onclick="invcSimulate()">🎲 Remplir au hasard</button>' : '')+
       (invcLocked() ? '<button class="btn bpri" style="flex:1 0 100%;font-size:.84rem" onclick="invcPane=\'valid\';invcRender()">✅ Validation</button>'
                     : '<button class="btn bpri" style="flex:1 0 100%;font-size:.84rem" onclick="invcSubmit()">📤 Soumettre à validation</button>')+'</div>';
-  } else if(isDir && invcLocked()){
+  } else if(iAm && invcLocked()){
     admin = '<div style="margin-top:10px"><button class="btn bpri" style="width:100%;font-size:.84rem" onclick="invcPane=\'valid\';invcRender()">✅ Validation</button></div>';
   }
   var head = essaiBand + invcPhaseBar() +
@@ -8002,7 +8057,7 @@ function invcRender(){
     '<div style="font-size:.78rem;color:var(--mut);margin:4px 0 8px">'+done+' / '+tot+' fournitures comptées</div>'+
     '<div style="height:10px;background:var(--sur);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--grn)"></div></div>'+admin+'</div>';
   if(invcPane === 'ecarts' && iAm){ box.innerHTML = essaiBand + invcEcartsHtml() + invcOptHtml(); return; }
-  if(invcPane === 'valid' && (iAm || isDir)){ box.innerHTML = essaiBand + invcValidHtml() + invcOptHtml(); return; }
+  if(invcPane === 'valid' && (iAm)){ box.innerHTML = essaiBand + invcValidHtml() + invcOptHtml(); return; }
   // ── Un bloc est ouvert : liste de ses fournitures ──
   if(invcBloc){
     var bi = invcBlocInfo(invcBloc), cat = gc(invcBloc);
@@ -8929,7 +8984,7 @@ function invcReopen(){
   om('m-confirm');
 }
 function invcComment(key, el){
-  if(!(iAm || isDir) || !S_invc || !(invcPhase() === 'soumis' || invcPhase() === 'valide1')) return;
+  if(!(iAm) || !S_invc || !(invcPhase() === 'soumis' || invcPhase() === 'valide1')) return;
   var t = String(el.value||'').trim(), p = 'inventaires/'+S_invc.id+'/commentaires/'+fmtKey(key);
   if(!S_invc.commentaires) S_invc.commentaires = {};
   if(t){ S_invc.commentaires[fmtKey(key)] = {t:t, par:getMyName(), le:Date.now()}; fbs(p, {t:t, par:getMyName(), le:Date.now()}); }
@@ -8953,7 +9008,7 @@ function invcBuildFige(){
   return {at:Date.now(), seuils:invcSeuils(), groupes:rows, lignes:lignes};
 }
 function invcValidate2(){
-  if(!isDir || !S_invc || invcPhase() !== 'valide1') return;
+  if(!iAm || !S_invc || invcPhase() !== 'valide1') return;
   var v1 = S_invc.valide1 || {};
   if(!iAm && v1.par && v1.par === getMyName()){ toast('La 2e validation doit être faite par une autre personne', 1); return; }
   if(iAm){ toast('La 2e validation est réservée à la direction', 1); return; }
@@ -8975,7 +9030,7 @@ function invcPhaseBar(){
 function invcValidHtml(){
   var p = invcPhase(), rows = invcValidRows(), cnt = {ok:0, rec:0, crit:0, nc:0, neg:0, wait:0, pending:0};
   rows.forEach(function(r){ cnt[r.st] = (cnt[r.st]||0)+1; });
-  var editable = (iAm || isDir) && (p === 'soumis' || p === 'valide1');
+  var editable = (iAm) && (p === 'soumis' || p === 'valide1');
   var need = rows.filter(function(r){ return r.st === 'rec' || r.st === 'crit'; });
   var others = rows.filter(function(r){ return (r.st === 'neg' || r.st === 'nc') && (r.com || editable); });
   var lacks = invcNeedCom(rows).length;
@@ -8989,7 +9044,7 @@ function invcValidHtml(){
       (editable ? '<input type="text" value="'+esc(r.com||'')+'" placeholder="Commentaire'+((r.st==='rec'||r.st==='crit')?' (obligatoire)':'')+'" onchange="invcComment(\''+ek+'\',this)" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 10px;outline:none">'
                 : (r.com ? '<div style="font-size:.78rem;padding:6px 8px;background:var(--sur);border-radius:8px">💬 '+esc(r.com)+'</div>' : ''))+'</div>';
   }
-  var v1 = S_invc.valide1 || {}, canV1 = iAm && p === 'soumis', canV2 = isDir && !iAm && p === 'valide1' && !(v1.par && v1.par === getMyName());
+  var v1 = S_invc.valide1 || {}, canV1 = iAm && p === 'soumis', canV2 = false && p === 'valide1' && !(v1.par && v1.par === getMyName());
   var btns = '';
   if(canV1) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px'+(lacks?';opacity:.5':'')+'" onclick="invcValidate1()">✅ Valider (toi)'+(lacks?' — '+lacks+' commentaire(s) manquant(s)':'')+'</button>';
   if(canV2) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px" onclick="invcValidate2()">🔒 Valider et figer (direction)</button>';
@@ -9011,7 +9066,7 @@ function invcReportRows(){
 }
 function invcReportTitle(){ return (S_invc.nom||'Inventaire').replace(/^ESSAI — /,'')+(S_invc.essai?' (essai)':'')+' — '+invcPoleWord(); }
 function invcReportPDF(){
-  if(!(iAm || isDir) || !S_invc) return;
+  if(!(iAm) || !S_invc) return;
   var jsPDF = window.jspdf ? window.jspdf.jsPDF : null;
   if(!jsPDF){ toast('⚠️ PDF indisponible', 1); return; }
   var doc = new jsPDF({unit:'pt', format:'a4', orientation:'landscape'}), pageW = doc.internal.pageSize.getWidth(), margin = 30;
@@ -9049,7 +9104,7 @@ function invcReportPDF(){
   toast('✅ Rapport PDF exporté');
 }
 function invcReportXlsx(){
-  if(!(iAm || isDir) || !S_invc) return;
+  if(!(iAm) || !S_invc) return;
   invcLoadXlsx().then(function(){
     var rows = invcReportRows(), X = window.XLSX;
     var a = [['Format','Article','Réf. ISOCOM','Stock (pcs)','Production (pcs)','Total compté (pcs)','Stock EBP (théorique)','Écart (pcs)','Écart (%)','Statut','Commentaire']];
@@ -9349,10 +9404,10 @@ function changeMyEmail(){
 // « À confirmer » = au moins un colis sans confirmation (ajouter un colis après une confirmation remet « À confirmer »).
 // Champs purement additifs : une commande sans colis se comporte exactement comme avant.
 // ══════════════════════════════════════════════════════════════
-function canSuiviSaisie(){ return !!(iAm ? adminHas('suiviSaisie') : (isDir || (permsLoaded && me_perms && me_perms.suiviSaisie === true))); }
-function canSuiviConf(){ return !!(iAm ? adminHas('suiviConf') : (isDir || (permsLoaded && me_perms && me_perms.suiviConf === true))); }
+function canSuiviSaisie(){ return !!(iAm ? adminHas('suiviSaisie') : (iAm || (permsLoaded && me_perms && me_perms.suiviSaisie === true))); }
+function canSuiviConf(){ return !!(iAm ? adminHas('suiviConf') : (iAm || (permsLoaded && me_perms && me_perms.suiviConf === true))); }
 // Alerte « à confirmer » (bandeau + pastille CONF) : droit distinct de celui de confirmer
-function canSuiviConfAlert(){ return !!(iAm ? adminHas('suiviConfAlert') : (isDir || (permsLoaded && me_perms && me_perms.suiviConfAlert === true))); }
+function canSuiviConfAlert(){ return !!(iAm ? adminHas('suiviConfAlert') : (iAm || (permsLoaded && me_perms && me_perms.suiviConfAlert === true))); }
 var TRANSP_DEFAUT = [['colissimo','Colissimo'],['chrono','Chronopost'],['dsv','DSV'],['jouve','Jouve'],['safal','Safal']];
 var TRANSP_URL_DEFAUT = {
   colissimo:'https://www.laposte.fr/outils/suivre-vos-envois?code={num}',
@@ -9393,8 +9448,8 @@ function suiviTrackUrl(transpLabel, num){
 }
 function renderTranspAdmin(){
   var block = document.getElementById('admin-transp-block'); if(!block) return;
-  block.style.display = isDir ? '' : 'none';
-  if(!isDir) return;
+  block.style.display = iAm ? '' : 'none';
+  if(!iAm) return;
   var el = document.getElementById('admin-transp-list'); if(!el) return;
   if(el.contains(document.activeElement)) return;
   el.innerHTML = transpCatalogue(true).map(function(x){
@@ -9582,7 +9637,7 @@ function livOptionsHtml(){
   return '<option value="">Livraison : tout</option>'+LIV_STATUTS.map(function(s){ return '<option value="'+s.k+'">'+s.l+'</option>'; }).join('')+'<option value="none">— Pas d\'info</option>';
 }
 // Alerte « Problème » : bandeau rouge pour ceux qui gèrent les expéditions, une seule fois par colis et par appareil
-function livCanSee(){ return !!(me && (iAm ? adminHas('livAlert') : (isDir || (permsLoaded && me_perms && me_perms.livAlert === true)))); }   // droit dédié « Reçoit les alertes de livraison » (indépendant de la saisie des suivis)
+function livCanSee(){ return !!(me && (iAm ? adminHas('livAlert') : (iAm || (permsLoaded && me_perms && me_perms.livAlert === true)))); }   // droit dédié « Reçoit les alertes de livraison » (indépendant de la saisie des suivis)
 function livProblemItems(){
   var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, out = [];
   Object.keys(byId).forEach(function(cid){
@@ -9720,7 +9775,7 @@ function rlvItems(now){
     return b.retardJ - a.retardJ;
   });
 }
-function canReclamLiv(){ return !!(iAm ? adminHas('reclamLiv') : (isDir || (permsLoaded && me_perms && me_perms.reclamLiv === true))); }
+function canReclamLiv(){ return !!(iAm ? adminHas('reclamLiv') : (iAm || (permsLoaded && me_perms && me_perms.reclamLiv === true))); }
 var _dotRlv = 0;
 function rlvUpdateDot(){
   var n = 0; try{ n = rlvItems().filter(function(it){ return it.state === 'areclamer'; }).length; }catch(e){}
@@ -10127,7 +10182,7 @@ function trpLoadData(){
   db.ref('transports').on('value', function(snap){ S_trpData = snap.val() || {}; try{ trpRenderIfOpen(); trpAdminRender(true); }catch(e){} }, function(){ S_trpData = {}; _trpDataOn = false; });
   db.ref('transportAdr').on('value', function(snap){ S_trpAdr = snap.val() || {}; try{ trpAdminRender(true); }catch(e){} }, function(){ S_trpAdr = {}; });
 }
-function trpCanDelete(){ return !!(iAm || isDir); }
+function trpCanDelete(){ return !!(iAm); }
 
 // ── Outils d'affichage ──
 var TRP_INP = 'width:100%;background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px 10px;outline:none;box-sizing:border-box';
@@ -11028,7 +11083,7 @@ function emportRecupUndo(cmdId){
   if(!confirm('Annuler « Emport récupéré » pour cette commande ?')) return;
   fbu('commandes/'+cmdId, {'emportDispo/recup': null}).then(function(){ dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur de suppression', 1); });
 }
-function canEmportAlert(){ return !!(iAm ? adminHas('emportAlert') : (isDir || (permsLoaded && me_perms && me_perms.emportAlert === true))); }
+function canEmportAlert(){ return !!(iAm ? adminHas('emportAlert') : (iAm || (permsLoaded && me_perms && me_perms.emportAlert === true))); }
 function emportSeenKey(){ return 'isoprod_emport_seen_' + (me && me.uid ? me.uid : 'x'); }
 function emportSeenGet(){ try { var v = localStorage.getItem(emportSeenKey()); return v==null ? null : JSON.parse(v); } catch(e){ return null; } }
 function emportSeenSet(ids){ try { localStorage.setItem(emportSeenKey(), JSON.stringify(ids)); } catch(e){} }
@@ -12351,7 +12406,7 @@ function openPermsPanel(uid){
         '🗓️ Apparaît dans le Planning (absences, congés)'+
       '</label>'+
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Poste / Titre</label>'+
-      '<input id="perm-jobtitle" type="text" value="'+curJob+'" placeholder="ex: Imprimeur, Technicien..." style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none">'+
+      '<input id="perm-jobtitle" type="text" value="'+esc(curJob)+'" placeholder="ex: Imprimeur, Technicien..." style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none">'+
       '</div>'+
       rightsTreeHtml(u, perms)+
       '</div>';
@@ -12610,7 +12665,7 @@ function cmdFixPoles(raw){
 // uniquement pour les commandes soumises au contrôle numérique (créées depuis la date d'exigence).
 var _numReopenSeen = {};
 function cmdReopenNumPending(raw){
-  if(!iAm || !poleCfgOn() || typeof qtyRulesOn !== 'function' || !qtyRulesOn()) return;
+  if(!iAm || !poleCfgOn()) return;
   Object.keys(raw||{}).forEach(function(id){
     var c = raw[id];
     if(!c || c.status !== 'done' || _numReopenSeen[id]) return;
@@ -12938,7 +12993,7 @@ function renderCustomFormatsList(){
 // un format sans gamme — ou toute l'app tant que rien n'est renseigné — se
 // comporte exactement comme avant. Numérique et présentoirs exclus (les
 // présentoirs ne passent pas par la production, ajoutés au contrôle qualité).
-// Modification réservée à l'admin et à la direction (isDir inclut l'admin).
+// Modification réservée à l'admin et à la direction (iAm inclut l'admin).
 // Étape optionnelle (champ additif "optionnelles" = indices des étapes
 // facultatives, jamais la 1re) : ex. magnets Semi-auto → Table (selon cas),
 // table seulement si le support n'est pas prémagnété. Sans ce champ, toutes
@@ -13122,8 +13177,8 @@ function setGammeFilter(mode){ gammeFilterMode = mode; renderGammesList(); }
 function renderGammesList(){
   var block = document.getElementById('admin-gammes-block');
   if(!block) return;
-  block.style.display = isDir ? '' : 'none';
-  if(!isDir) return;
+  block.style.display = iAm ? '' : 'none';
+  if(!iAm) return;
 
   var formats = gammeFormatsList();
   var setCount = formats.filter(function(c){ return gammeEtapesFrom(S_gammes, c).length > 0; }).length;
@@ -13155,7 +13210,7 @@ function renderGammesList(){
 }
 
 function openGammeModal(code){
-  if(!isDir){ toast('Réservé à l\'admin et à la direction',1); return; }
+  if(!iAm){ toast('Réservé à l\'admin et à la direction',1); return; }
   var k = gammeKey(code);
   if(!k){ toast('Code de format invalide pour une gamme',1); return; }
   gammeEditCode = k;
@@ -13217,7 +13272,7 @@ function pickGammePreset(i){ gammeDraft = GAMME_PRESETS[i].slice(); gammeDraftOp
 function addGammeEtape(k){ gammeDraft = gammeNormalizeEtapes(gammeDraft.concat([k])); renderGammeModal(); }
 
 function saveGamme(){
-  if(!isDir || !gammeEditCode) return;
+  if(!iAm || !gammeEditCode) return;
   var etapes = gammeNormalizeEtapes(gammeDraft);
   if(!etapes.length){ toast('Choisis au moins une étape (ou efface la gamme)',1); return; }
   var code = gammeEditCode;
@@ -13230,7 +13285,7 @@ function saveGamme(){
 }
 
 function clearGamme(){
-  if(!isDir || !gammeEditCode) return;
+  if(!iAm || !gammeEditCode) return;
   var code = gammeEditCode;
   fbd('gammes/'+code).then(function(){
     cm('m-gamme');
@@ -14034,7 +14089,7 @@ function saveReprint(){
     });
     cm('m-reprint');
     toast('✅ Demande envoyée à l\'imprimeur !');
-    if(qtyRulesOn()) qtyReopenOnReprint(cmdIdVal, siteVal, cmd);
+    qtyReopenOnReprint(cmdIdVal, siteVal, cmd);
   }
 
   if(dupFormats.length){
@@ -14126,7 +14181,7 @@ function markProduced(rid){
       cm('m-confirm');
       toast('✅ Réimpression archivée !');
       // Règles de quantité : la fin d'une réimpression peut débloquer le statut « Terminée »
-      if(qtyRulesOn() && r){ setTimeout(function(){ try{ syncCmdStatus(r.cmdId, r.site, r.cmd); }catch(e){} }, 700); }
+      if(r){ setTimeout(function(){ try{ syncCmdStatus(r.cmdId, r.site, r.cmd); }catch(e){} }, 700); }
       if(r && r.site && r.cmd && r.product){
         markReportLinesFromReprint(r.site, r.cmd, r.product, now, r.cmdId);
       }
@@ -14221,7 +14276,7 @@ function markReportLinesFromReprint(site, cmd, product, now, cmdId){
               var changed = false;
               lines.forEach(function(l){
                 if(l.status !== 'ongoing') return;
-                if(qtyRulesOn() && l.cmdId) return;   // règles de quantité : le producteur clôture sa ligne avec sa quantité
+                if(l.cmdId) return;   // règles de quantité : le producteur clôture sa ligne avec sa quantité
                 var matches = (cmdId && l.cmdId) ? (l.cmdId === cmdId)
                   : (looseSiteKey(l.site) === siteN && looseMatchKey(l.cmd) === cmdN);
                 if(!matches) return;
@@ -14255,7 +14310,7 @@ function askDelReprint(rid){
   cfCb=function(){
     var rr = (S_rp||[]).find(function(x){ return x.id===rid; });
     fbd('reprints/'+rid); fbd('reprint_photos/'+rid); delete rpPhotoCache[rid]; cm('m-confirm'); toast('🗑 Demande supprimée');
-    if(qtyRulesOn() && rr){ setTimeout(function(){ try{ syncCmdStatus(rr.cmdId, rr.site, rr.cmd); }catch(e){} }, 700); }
+    if(rr){ setTimeout(function(){ try{ syncCmdStatus(rr.cmdId, rr.site, rr.cmd); }catch(e){} }, 700); }
   };
   om('m-confirm');
 }
@@ -14392,14 +14447,14 @@ function rptBasePath(){
 
 function rptRender(){
   // Vérification de sécurité : un collaborateur ne peut lire/écrire que son propre rapport
-  if(!iAm && !isDir && me && rptStoreUid && rptStoreUid !== me.uid){
+  if(!iAm && me && rptStoreUid && rptStoreUid !== me.uid){
     rptUid = me.uid; rptStoreUid = me.uid;
   }
   if(!rptUid || !rptStoreUid || !rptWeekStart) return;
   var wk = rptWeekKey(rptWeekStart);
   var friday = new Date(rptWeekStart); friday.setDate(friday.getDate()+4);
   var isArchived = friday < new Date() && new Date().toDateString() !== friday.toDateString();
-  var canEdit = (iAm||isDir) || (!isArchived);
+  var canEdit = (iAm) || (!isArchived);
 
   document.getElementById('rpt-week-label').textContent =
     'Semaine du '+rptFmtDate(rptWeekStart)+' au '+rptFmtDate(friday);
@@ -14422,7 +14477,7 @@ function rptRender(){
 window._rptForg = [];
 function rptForgottenBanner(){
   var el = document.getElementById('rpt-forg-banner'); if(!el) return;
-  if(!qtyRulesOn() || !me || rptUid !== me.uid){ el.innerHTML = ''; return; }
+  if(!me || rptUid !== me.uid){ el.innerHTML = ''; return; }
   var from = rptWeekKey(rptMondayOf(new Date(Date.now() - 3*7*86400000)));
   var today0 = new Date(); today0.setHours(0,0,0,0);
   var base = rptBasePath();
@@ -14459,7 +14514,7 @@ function rptForgottenBanner(){
       '<div style="font-family:Open Sans,sans-serif;font-weight:800;color:var(--red);font-size:.88rem;margin-bottom:4px">⚠️ '+out.length+' ligne'+(out.length>1?'s':'')+' à terminer</div>'+
       out.slice(0,6).map(function(o, i){
         var fri = new Date(o.wk); fri.setDate(fri.getDate()+4); fri.setHours(0,0,0,0);
-        var archived = fri.getTime() < today.getTime() && !(iAm||isDir);
+        var archived = fri.getTime() < today.getTime() && !(iAm);
         return '<div style="font-size:.78rem;padding:2px 0">'+esc(o.txt)+' <span style="color:var(--mut)">— '+DAYS[o.di]+' '+new Date(o.date).toLocaleDateString('fr-FR')+' · '+o.why+'</span> '+
           (archived ? '<span style="color:var(--mut)">(semaine archivée : voir avec ton responsable)</span>'
                     : '<a href="#" onclick="rptForgJump('+i+');return false" style="color:var(--red);font-weight:800">Voir</a>')+'</div>';
@@ -14672,9 +14727,9 @@ function rptLineHTML(l, di, hi, sec, canEdit, wk, sidx){
       : '<span class="rpt-ongoing-badge">🟡 En cours</span>';
     return '<div class="rpt-line'+(isDone?' done-line':'')+'"'+sidxAttr+'>'+
       '<div class="rpt-line-row1">'+
-        '<span style="font-size:.82rem;font-weight:600">'+(l.site||'—')+'</span>'+
-        '<span style="font-size:.78rem;color:var(--mut)">'+(l.cmd||'—')+'</span>'+
-        '<span style="font-size:.78rem;color:var(--mut)">'+(l.format||'—')+'</span>'+
+        '<span style="font-size:.82rem;font-weight:600">'+esc(l.site||'—')+'</span>'+
+        '<span style="font-size:.78rem;color:var(--mut)">'+esc(l.cmd||'—')+'</span>'+
+        '<span style="font-size:.78rem;color:var(--mut)">'+esc(l.format||'—')+'</span>'+
       '</div>'+
       '<div class="rpt-line-row2">'+
         '<span style="font-family:Open Sans,sans-serif;font-weight:700;color:var(--acc);font-size:0.97rem">'+(l.qty||'0')+' pcs</span>'+
@@ -14692,7 +14747,7 @@ function rptLineHTML(l, di, hi, sec, canEdit, wk, sidx){
 
   var isReadyForTable = !isDone && l.readyForTable;
   // Règles de quantité actives + ligne liée à une commande : identité verrouillée, quantité saisie au « Terminer »
-  var qlinked = qtyRulesOn() && !!l.cmdId;
+  var qlinked = !!l.cmdId;
   var statusCtrl;
   if(isDone){
     statusCtrl = '<span class="rpt-done-tag">✅ '+(doneTime||'OK')+'</span>';
@@ -14742,7 +14797,7 @@ function rptLineHTML(l, di, hi, sec, canEdit, wk, sidx){
       '<select data-key="'+lineKey+'" data-field="site" onchange="var p=window._rptBtnParams[this.dataset.key];rptSaveLine(this,p.wk,p.di,p.hi,p.sec)"'+((isDone||qlinked)?' disabled':'')+'>'+
         '<option value="">Site…</option>'+siteOpts+
       '</select>'+
-      '<input type="text" placeholder="N° commande" value="'+(l.cmd||'')+'" data-key="'+lineKey+'" data-field="cmd" onchange="var p=window._rptBtnParams[this.dataset.key];rptSaveLine(this,p.wk,p.di,p.hi,p.sec)"'+((isDone||qlinked)?' disabled':'')+'>'+
+      '<input type="text" placeholder="N° commande" value="'+esc(l.cmd||'')+'" data-key="'+lineKey+'" data-field="cmd" onchange="var p=window._rptBtnParams[this.dataset.key];rptSaveLine(this,p.wk,p.di,p.hi,p.sec)"'+((isDone||qlinked)?' disabled':'')+'>'+
       formatField+
     '</div>'+
     '<div class="rpt-line-row2">'+
@@ -14824,7 +14879,7 @@ function rptMarkLineDone(wk, di, hi, sec, btn, fullLi){
           if(sec === 'table'){
             // Règles de quantité : tant qu'il reste des pièces à passer en table, on ne clôt pas les semi-auto « prêt table »
             var tl = secLines[idx], cObj = (S_cmdIndex.byId||{})[doneCmdId];
-            if(qtyRulesOn() && tl.cmdId && cObj){
+            if(tl.cmdId && cObj){
               qtyLoadLines(Object.assign({id:doneCmdId}, cObj)).then(function(all){
                 var stT = qtyCommandeState(Object.assign({id:doneCmdId}, cObj), all, {reprints:S_rp});
                 var fT = stT.formats.filter(function(x){ return x.key===qtyFmtKey(tl.format); })[0];
@@ -14950,7 +15005,7 @@ function rptMarkLineDone(wk, di, hi, sec, btn, fullLi){
       }
 
       // Chercher d'autres lignes en cours
-      findOtherOngoingLines((qtyRulesOn() && currentLine && currentLine.cmdId) ? null : currentLine, function(others){
+      findOtherOngoingLines((currentLine && currentLine.cmdId) ? null : currentLine, function(others){
         if(others.length === 0){
           // Pas d'autres lignes → terminer directement
           doMarkDone(function(){ rptRender(); toast('✅ Commande terminée !'); });
@@ -15143,7 +15198,7 @@ function rptDelLine(wk, di, hi, sec, btn){
 // on le signale dans la fenêtre de confirmation (l'utilisateur peut annuler). Jamais bloquant :
 // en cas d'erreur ou de lenteur, la suppression reste possible comme avant.
 function rptWarnIfTableDepends(wk, di, hi, sec, btn){
-  if(!qtyRulesOn() || sec !== 'semi') return;
+  if(sec !== 'semi') return;
   var row = btn && btn.closest ? btn.closest('.rpt-line') : null; if(!row) return;
   var base = rptBasePath();
   fbg(base+'/'+wk+'/d'+di+'/h'+hi+'/lines').then(function(snap){
@@ -15474,7 +15529,7 @@ function openMeetingTab(){
   var now = mtgWeekStart || new Date();
   var inp = document.getElementById('mtg-pick-date');
   if(inp && !inp.value) inp.value = now.toISOString().split('T')[0];
-  if(!(iAm||isDir||(me_perms&&me_perms['tabs_meeting']===true))) return;
+  if(!(iAm||(me_perms&&me_perms['tabs_meeting']===true))) return;
   mtgWeekStart = rptMondayOf(new Date());
   mtgSide = 'recto';
   mtgApplyPole();
@@ -16446,7 +16501,7 @@ function machTypeOptions(pole, sel){
 }
 // Statistiques : voir la production de tous les collaborateurs (admin : oui sauf case décochée ; collaborateur : seulement si la case est cochée)
 function canStatsTeam(){ return !!(iAm ? adminHas('statsTeam') : (permsLoaded && me_perms && me_perms.statsTeam === true)); }
-function canMachCats(){ return !!(iAm ? adminHas('machCats') : (isDir || (me_perms && me_perms.machCats))); }
+function canMachCats(){ return !!(iAm ? adminHas('machCats') : (iAm || (me_perms && me_perms.machCats))); }
 // Pôle affiché dans l'onglet Maintenance : suit la vue du pôle ; admin / direction / « Tous » peuvent basculer sur place
 var _maintPoleSel = '';
 function maintPole(){
@@ -16456,7 +16511,7 @@ function maintPole(){
 function maintApplyPole(){
   machCatsRenderTabs();
   var cw = document.getElementById('maint-cats-wrap'); if(cw) cw.style.display = canMachCats() ? '' : 'none';
-  var ub = document.getElementById('maint-catchup-btn'); if(ub) ub.style.display = (iAm||isDir) ? '' : 'none';
+  var ub = document.getElementById('maint-catchup-btn'); if(ub) ub.style.display = (iAm) ? '' : 'none';
   var p = maintPole();
   Object.keys(MAINT_SUBS).forEach(function(k){
     MAINT_SUBS[k].forEach(function(sub){ var b = document.getElementById('msub-'+sub); if(b) b.style.display = (k === p) ? '' : 'none'; });
@@ -16481,7 +16536,7 @@ var INTERV_STATUSES = {
 };
 
 function canMaintain(){
-  return iAm ? adminHas('maintenance') : (isDir || (me_perms && me_perms['maintenance']));
+  return iAm ? adminHas('maintenance') : (iAm || (me_perms && me_perms['maintenance']));
 }
 
 // ── Sous-onglets ──
@@ -16636,7 +16691,7 @@ function openMachDet(mid){
   if(can) btns += '<button class="btn bpri" style="width:100%;margin-top:4px" onclick="openAddInterv()">+ Ajouter une intervention</button>';
   wrap.innerHTML = btns;
   var addReminderBtn = document.getElementById('maint-add-reminder-btn');
-  if(addReminderBtn) addReminderBtn.style.display = (can||iAm||isDir) ? '' : 'none';
+  if(addReminderBtn) addReminderBtn.style.display = (can||iAm) ? '' : 'none';
 }
 
 function renderMachDet(m){
@@ -16689,14 +16744,14 @@ function renderMachHistory(m){
     return '<div style="background:var(--card);border:1.5px solid var(--brd);border-radius:10px;padding:12px;margin-bottom:8px">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">'+
         '<div>'+
-          '<strong style="font-size:.88rem">'+i.type+'</strong>'+
+          '<strong style="font-size:.88rem">'+esc(i.type)+'</strong>'+
           (isPresta?'<span style="font-size:.7rem;margin-left:6px;padding:2px 7px;border-radius:5px;background:rgba(59,130,246,.12);color:#1d4ed8">Prestataire</span>':'')+
         '</div>'+
         '<span style="font-size:.75rem;color:var(--mut)">'+d+'</span>'+
       '</div>'+
       (i.desc?'<div style="font-size:.82rem;color:var(--txt);margin-bottom:4px;white-space:pre-wrap;word-break:break-word">'+esc(i.desc)+'</div>':'')+
       '<div style="font-size:.75rem;color:var(--mut)">'+
-        'Par : <strong>'+(i.by||'—')+'</strong>'+
+        'Par : <strong>'+esc(i.by||'—')+'</strong>'+
         (coutTotal>0?' · 💰 <strong style="color:var(--txt)">'+coutTotal.toFixed(2)+' €</strong>':'')+'</div>'+
     '</div>';
   }).join('');
@@ -16847,7 +16902,7 @@ function openEditMach(){
     '<div class="ff" style="margin-bottom:8px"><label>N° de série fabricant</label>'+
     '<input type="text" id="edit-mach-serial" value="'+(m.serialNumber||'')+'" placeholder="Ex: SN-2024-00123" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px;outline:none;margin-top:4px;box-sizing:border-box"></div>'+
     '<div class="ff"><label>Description / notes</label>'+
-    '<input type="text" id="edit-mach-desc" value="'+(m.desc||'')+'" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px;outline:none;margin-top:4px;box-sizing:border-box"></div>'+
+    '<input type="text" id="edit-mach-desc" value="'+esc(m.desc||'')+'" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px;outline:none;margin-top:4px;box-sizing:border-box"></div>'+
     '</div>';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
   if(cfBtn){ cfBtn.textContent='✅ Enregistrer'; cfBtn.style.background='var(--grn)'; cfBtn.style.color='#000'; }
@@ -17031,7 +17086,7 @@ function renderPlateauxList(el, can){
   el.innerHTML = '';
 
   // Bouton nouveau format (admin/direction uniquement)
-  if(iAm||isDir){
+  if(iAm){
     var addBtn = document.createElement('button');
     addBtn.className = 'btn bsec';
     addBtn.style.cssText = 'width:100%;margin-bottom:14px';
@@ -17051,7 +17106,7 @@ function renderPlateauxList(el, can){
       } else {
         var emptyDiv = document.createElement('div');
         emptyDiv.className = 'empty';
-        emptyDiv.innerHTML = '<div class="e">🔩</div><p>Aucun format configuré.<br>'+(iAm||isDir?'Appuyez sur + pour en ajouter.':'')+'</p>';
+        emptyDiv.innerHTML = '<div class="e">🔩</div><p>Aucun format configuré.<br>'+(iAm?'Appuyez sur + pour en ajouter.':'')+'</p>';
         el.appendChild(emptyDiv);
       }
     });
@@ -17106,13 +17161,13 @@ function openPlateauFormat(formatId){
   document.getElementById('view-maint-detail').classList.add('active');
 
   var emps = fmt.emplacements||{};
-  var can = canMaintain()||(me_perms&&me_perms.production)||(!iAm&&isDir);
+  var can = canMaintain()||(me_perms&&me_perms.production);
 
   var html =
     '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:1.19rem;margin-bottom:14px">'+esc(fmt.nom)+'</div>';
 
   // Boutons admin
-  if(iAm||isDir){
+  if(iAm){
     html += '<div style="display:flex;gap:8px;margin-bottom:14px">'+
       '<button class="btn bpri" style="flex:1" onclick="openAddEmplacement(\''+formatId+'\')">+ Emplacements</button>'+
       '<button class="btn bdano" style="padding:8px 12px" onclick="askDelPlateauFormat(\''+formatId+'\')">🗑</button>'+
@@ -17178,7 +17233,7 @@ function openPlateauEmplacement(formatId, empId){
   var emp = (fmt.emplacements||{})[empId];
   if(!emp) return;
   var nb = emp.nombre||4;
-  var can = canMaintain()||(me_perms&&me_perms.production)||(!iAm&&isDir);
+  var can = canMaintain()||(me_perms&&me_perms.production);
 
   var plateaux = emp.plateaux ? Object.keys(emp.plateaux).map(function(k){
     return Object.assign({id:k}, emp.plateaux[k]);
@@ -17226,7 +17281,7 @@ function openPlateauEmplacement(formatId, empId){
 
   // Boutons admin
   var adminHtml = '';
-  if(iAm||isDir){
+  if(iAm){
     adminHtml =
       '<div style="display:flex;gap:8px;margin-top:12px">'+
         '<button class="btn bsec" style="flex:1" onclick="openAddElement(\'plateau\',\''+formatId+'\',\''+empId+'\')">+ Plateau</button>'+
@@ -17337,7 +17392,7 @@ function openPlateauElement(formatId, empId, elementId, elementType){
   var item = items[elementId];
   if(!item) return;
 
-  var can = canMaintain()||(me_perms&&me_perms.production)||(!iAm&&isDir);
+  var can = canMaintain()||(me_perms&&me_perms.production);
   var st = getPlateauSt(item.status);
   var isDue = getReminderStatus(item) === 'due';
   var dueLabel = getReminderDueDate(item);
@@ -17364,7 +17419,7 @@ function openPlateauElement(formatId, empId, elementId, elementType){
         '<button class="btn bpri" style="width:100%" onclick="openEditElement()">✏️ Modifier statut et notes</button>'+
         '<button class="btn bsec" style="width:100%" onclick="openEditRappel()">🔔 Modifier le rappel ('+( item.rappelFreqDays||'non défini')+'j)</button>'+
         '<button style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--grn);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:0.92rem;cursor:pointer" onclick="markEntretienDone()">✅ Marquer entretien effectué</button>'+
-        (iAm||isDir?'<button class="btn bdano" style="width:100%" onclick="askDelElement()">🗑 Supprimer</button>':'')+
+        (iAm?'<button class="btn bdano" style="width:100%" onclick="askDelElement()">🗑 Supprimer</button>':'')+
       '</div>';
   }
 
@@ -17397,14 +17452,14 @@ function renderPlateauHistory(item){
     return '<div style="background:var(--card);border:1.5px solid var(--brd);border-radius:10px;padding:12px;margin-bottom:8px">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">'+
         '<div>'+
-          '<strong style="font-size:.88rem">'+i.type+'</strong>'+
+          '<strong style="font-size:.88rem">'+esc(i.type)+'</strong>'+
           (isPresta?'<span style="font-size:.7rem;margin-left:6px;padding:2px 7px;border-radius:5px;background:rgba(59,130,246,.12);color:#1d4ed8">Prestataire</span>':'')+
         '</div>'+
         '<span style="font-size:.75rem;color:var(--mut)">'+d+'</span>'+
       '</div>'+
       (i.desc?'<div style="font-size:.82rem;color:var(--txt);margin-bottom:4px;white-space:pre-wrap;word-break:break-word">'+esc(i.desc)+'</div>':'')+
       '<div style="font-size:.75rem;color:var(--mut)">'+
-        'Par : <strong>'+(i.by||'—')+'</strong>'+
+        'Par : <strong>'+esc(i.by||'—')+'</strong>'+
         (coutTotal>0?' · 💰 <strong style="color:var(--txt)">'+coutTotal.toFixed(2)+' €</strong>':'')+'</div>'+
     '</div>';
   }).join('');
@@ -17551,7 +17606,7 @@ function openEditElement(){
       }).join('')+
     '</select></div>'+
     '<div class="ff"><label>Notes</label>'+
-    '<textarea id="el-notes" rows="3" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px;outline:none;resize:none;margin-top:4px;box-sizing:border-box">'+( item.notes||'')+'</textarea></div>'+
+    '<textarea id="el-notes" rows="3" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px;outline:none;resize:none;margin-top:4px;box-sizing:border-box">'+esc(item.notes||'')+'</textarea></div>'+
     '</div>';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
   if(cfBtn){ cfBtn.textContent='✅ Enregistrer'; cfBtn.style.background='var(--grn)'; cfBtn.style.color='#000'; }
@@ -18177,10 +18232,10 @@ function openMaintTab(){
   switchMaintSub(curMaintSub, document.getElementById('msub-'+curMaintSub));
 }
 function canAddStock(){
-  return iAm ? adminHas('addStock') : (isDir || (permsLoaded && me_perms && me_perms.addStock === true));
+  return iAm ? adminHas('addStock') : (iAm || (permsLoaded && me_perms && me_perms.addStock === true));
 }
 function canReprint(){
-  return iAm ? adminHas('reprint') : (isDir || (permsLoaded && me_perms && me_perms.reprint === true));
+  return iAm ? adminHas('reprint') : (iAm || (permsLoaded && me_perms && me_perms.reprint === true));
 }
 // Alertes de réimpression : droits dédiés (Admin › Droits › Réimpressions). Champ absent = comportement historique.
 //  - nouvelles demandes (l'imprimeur) : avant, toute personne pouvant valider les réimpressions
@@ -18194,7 +18249,7 @@ function canRpReadyAlert(){
   return true;
 }
 function canDeclareSav(){
-  return iAm ? adminHas('sav') : (isDir || (permsLoaded && me_perms && me_perms.sav === true));
+  return iAm ? adminHas('sav') : (iAm || (permsLoaded && me_perms && me_perms.sav === true));
 }
 function canFillReport(){
   return iAm ? adminHas('production') : (permsLoaded && me_perms && me_perms.production === true);
@@ -18415,7 +18470,7 @@ function machAdminF(f){ _machAdminF = f; machAdminRender(); }
 function machAdminRender(){
   try{ stockrefAdminRender(); }catch(e){}
   var block = document.getElementById('admin-mach-block'); if(!block) return;
-  var ok = !!(iAm || isDir); block.style.display = ok ? '' : 'none'; if(!ok) return;
+  var ok = !!(iAm); block.style.display = ok ? '' : 'none'; if(!ok) return;
   var el = document.getElementById('admin-mach-list'); if(!el) return;
   // formats de plateau : chargés une fois si pas encore en mémoire
   if(!S_plateaux.length && !_machPltTried){
@@ -18488,7 +18543,7 @@ function adminSelfSave(){
 }
 function siteAdminRender(){
   var block = document.getElementById('admin-sites-block'); if(!block) return;
-  block.style.display = isDir ? '' : 'none'; if(!isDir) return;
+  block.style.display = iAm ? '' : 'none'; if(!iAm) return;
   var el = document.getElementById('admin-sites-list'); if(!el || el.contains(document.activeElement)) return;
   var fromCode = !(S_sites && S_sites.length), list = siteEntries(), inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none';
   var h = fromCode ? '<div style="font-size:.78rem;color:var(--acc);margin-bottom:8px">Aucun site enregistré dans Firebase : ajoute-les ci-dessous.</div>' : '';
@@ -18503,7 +18558,7 @@ function siteAdminRender(){
   el.innerHTML = h;
 }
 function siteAdminSet(key, field, val){
-  if(!isDir || !key) return;
+  if(!iAm || !key) return;
   var v = val;
   if(field === 'alias'){
     v = String(val||'').split(',').map(function(a){ return a.trim(); }).filter(Boolean);
@@ -18515,7 +18570,7 @@ function siteAdminSet(key, field, val){
   fbu('settings/sites/'+key, u).then(function(){ toast('✅ Enregistré'); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
 }
 function siteAdminAdd(){
-  if(!isDir) return;
+  if(!iAm) return;
   var el = document.getElementById('site-new-code'), code = el ? el.value.trim().toUpperCase() : '';
   if(!/^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(code)){ toast('Code du site : 2 à 12 lettres ou chiffres', 1); return; }
   var low = code.toLowerCase(), clash = siteEntries().some(function(e){ return e.code.toLowerCase() === low || e.alias.some(function(a){ return a.toLowerCase() === low; }); });
@@ -18592,12 +18647,8 @@ function rptHandlePickOrAdd(btn){
     var hasCmds = Object.values(data).some(function(c){
       return c.status === 'waiting' || c.status === 'in_progress';
     });
-    if(hasCmds || qtyRulesOn()){
-      openPickCommande(wk, di, hi, sec, poste);
-    } else {
-      rptAddLine(wk, di, hi, sec, poste);
-    }
-  }).catch(function(){ if(qtyRulesOn()) toast('Chargement impossible — réessaie dans un instant.', 1); else rptAddLine(wk, di, hi, sec, poste); });
+    openPickCommande(wk, di, hi, sec, poste);
+  }).catch(function(){ toast('Chargement impossible — réessaie dans un instant.', 1); });
 }
 
 
@@ -18813,7 +18864,7 @@ function renderQualite(){
 
         // ── Règles de quantité (interrupteur) ──
         var cqQtyState = null, cqStrict = false;
-        if(qtyRulesOn() && cmdDep && (gPole === 'badges' || gPole === 'numerique')){
+        if(cmdDep && (gPole === 'badges' || gPole === 'numerique')){
           var cmdWithId = Object.assign({}, cmdDep);
           if(firstItem.l.cmdId) cmdWithId.id = firstItem.l.cmdId;
           else { var fid = Object.keys(commandesRefCq).find(function(i){ return commandesRefCq[i]===cmdDep; }); if(fid) cmdWithId.id = fid; }
@@ -19101,7 +19152,7 @@ function cqHandleConfirm(btn){
   // Règles de quantité : une réimpression non terminée bloque la validation (état frais)
   var cqCmdObj = window._cqCmds && window._cqCmds[cqKey];
   var cqPoleH = (window._cqIds && window._cqIds[cqKey] && window._cqIds[cqKey].pole) || 'badges';
-  if(qtyRulesOn() && cqCmdObj && cqPoleH !== 'numerique' && qtyReprintOpen(cqCmdObj, S_rp)){
+  if(cqCmdObj && cqPoleH !== 'numerique' && qtyReprintOpen(cqCmdObj, S_rp)){
     toast('⛔ Réimpression en cours sur cette commande — validation impossible', 1);
     renderQualite();
     return;
@@ -19157,11 +19208,11 @@ function cqRunBulk(lineRefs, cq, cmdIdForCq, cqKey){
   var cqMeta = (cqKey && window._cqIds && window._cqIds[cqKey]) || {};
   // Contrôle du pôle numérique : trace sur la commande (champ à part, celui des badges n'est pas touché)
   var preW = [];
-  if(cqMeta.pole === 'numerique' && cqMeta.id && (poleCfgOn() || qtyRulesOn())){
+  if(cqMeta.pole === 'numerique' && cqMeta.id){
     preW.push(fbu('commandes/'+cqMeta.id, {cqNum: cq === 'pending' ? null : {at: now, by: cqBy, st: cq}}));
   }
   // Règles de quantité : trace du contrôle sur la commande (alimente « Produite » → « Terminée » au Tableau de bord)
-  if(cmdIdForCq && qtyRulesOn() && cqMeta.pole !== 'numerique'){
+  if(cmdIdForCq && cqMeta.pole !== 'numerique'){
     fbu('commandes/'+cmdIdForCq, {cq: cq === 'pending' ? null : {at: now, by: cqBy, st: cq}});
   }
 
@@ -19359,12 +19410,12 @@ function redirectIfProductionHidden(){
 function applyTabPermsGroups(){
   RIGHTS_TREE.forEach(function(top){
     var gb = document.getElementById('grp-'+top.key);
-    var topOn = (iAm && top.key === 'admin') || rtTopOn(me_perms, isDir, top);
+    var topOn = (iAm && top.key === 'admin') || rtTopOn(me_perms, iAm, top);
     if(gb) gb.style.display = topOn ? '' : 'none';
     (top.subs||[]).forEach(function(sub){
       if(sub.btn.indexOf('dash-tab-') === 0) return; // géré par dashApplyRights (pôle numérique)
       var sb = document.getElementById(sub.btn);
-      if(sb) sb.style.display = (sub.id !== 'admin_interventions' && ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, isDir, sub))) ? '' : 'none';   // « Interventions » est devenu « Outils & base » dans Réglages : le bouton reste masqué
+      if(sb) sb.style.display = (sub.id !== 'admin_interventions' && ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, iAm, sub))) ? '' : 'none';   // « Interventions » est devenu « Outils & base » dans Réglages : le bouton reste masqué
     });
   });
   try { dashApplyRights(); } catch(e){}
@@ -19704,7 +19755,7 @@ function renderMachReminders(m){
     var badge = isDue
       ? '<span style="font-size:0.73rem;font-family:Open Sans,sans-serif;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(239,68,68,.15);color:var(--red);border:1px solid var(--red)">🔔 À faire</span>'
       : '<span style="font-size:0.73rem;font-family:Open Sans,sans-serif;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,.15);color:var(--grn);border:1px solid var(--grn)">✅ OK</span>';
-    var canEdit = canMaintain() || iAm || isDir;
+    var canEdit = canMaintain() || iAm;
     return '<div style="background:var(--card);border:1.5px solid '+borderColor+';border-radius:10px;padding:12px;margin-bottom:8px">'+
       '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px">'+
         '<div>'+
@@ -19727,7 +19778,7 @@ function renderMachReminders(m){
 }
 var MACH_TH = 'padding:7px 9px;color:var(--mut);font-family:Open Sans,sans-serif;font-size:0.71rem;font-weight:800;letter-spacing:.03em;white-space:nowrap';
 function machRemindersTableHtml(reminders){
-  var canEdit = canMaintain() || iAm || isDir;
+  var canEdit = canMaintain() || iAm;
   var rows = reminders.map(function(r){
     var due = getMachReminderStatus(r) === 'due';
     return {r:r, due:due, next:(r.lastDoneAt ? r.lastDoneAt + r.freqDays*86400000 : 0)};
@@ -20735,7 +20786,7 @@ function esupProgress(c, key){
     sa.forEach(function(s){
       if(esupNorm(s.format) !== n) return;
       var q = parseInt(s.qty)||0;
-      if(s.status === 'done') fait += q; else if(!qtyRulesOn()) enCours += q;   // règles de quantité : une saisie en cours ne compte pas
+      if(s.status === 'done') fait += q;   // règles de quantité : une saisie en cours ne compte pas
     });
     return {format:t.format, cmd:t.qty, fait:fait, enCours:enCours, reste:Math.max(0, t.qty-fait-enCours)};
   });
@@ -20756,7 +20807,7 @@ function esupMaxFor(c, key, format, excludeSid){
   var used = 0;
   esupSaisieList(c, key).forEach(function(s){
     if(s.id === excludeSid) return;
-    if(qtyRulesOn() && s.status !== 'done') return;
+    if(s.status !== 'done') return;
     if(esupNorm(s.format) === esupNorm(format)) used += (parseInt(s.qty)||0);
   });
   return Math.max(0, tf.qty - used);
@@ -20820,15 +20871,14 @@ function esupAddSaisie(cmdId, key, format, slot){
   var max = esupMaxFor(c, key, format, null);
   if(max <= 0){ toast('Plus rien à faire pour cette étape sur ce format', 1); return; }
   var sid = gid();
-  var rules = qtyRulesOn();
-  var o = {format:format, qty:(rules ? 0 : max), status:'ongoing', slot:slot, at:Date.now(), by:getMyName(), byUid:(me?me.uid:null)};
+  var o = {format:format, qty:0, status:'ongoing', slot:slot, at:Date.now(), by:getMyName(), byUid:(me?me.uid:null)};
   var _ps = esupParseSlot(slot);
   if(_ps && me && _ps.uid !== me.uid && typeof rptUsers !== 'undefined' && rptUsers && rptUsers[_ps.uid]){
     o.addedBy = o.by; o.by = (rptUsers[_ps.uid].name || rptUsers[_ps.uid].email) ? userDispName(rptUsers[_ps.uid], _ps.uid) : o.by; o.byUid = _ps.uid;
   }
   return fbs(esupPath(cmdId,key)+'/saisies/'+sid, o).then(function(){
     updateCmdStatusInProgress(cmdId);
-    toast(rules ? '✅ Étape ajoutée — la quantité se saisit en appuyant sur Terminer' : '✅ Étape ajoutée — ajuste la quantité faite');
+    toast('✅ Étape ajoutée — la quantité se saisit en appuyant sur Terminer');
     esupRefreshAll();
   });
 }
@@ -20966,7 +21016,7 @@ function esupWeekTotals(cmdObj, prefix){
   var out = {byDay:[{},{},{},{},{}], byKey:{}, any:false};
   esupEachSaisie(cmdObj, function(c, k, sa){
     var q = esupStatQty(k, sa);
-    if(qtyRulesOn() && sa.status !== 'done') return;
+    if(sa.status !== 'done') return;
     if(q <= 0 || String(sa.slot||'').indexOf(prefix+'/') !== 0) return;
     var ps = esupParseSlot(sa.slot);
     if(!ps) return;
@@ -21601,7 +21651,7 @@ function esupOpenManager(cmdId, key){
     html += '<table class="esup-prog"><tr><th>Format</th><th>Commandé</th><th>Fait</th><th>En cours</th><th>Reste</th></tr>'+
       pr.fmts.map(function(f){ return '<tr><td><strong>'+esc(f.format)+'</strong></td><td>'+f.cmd+'</td><td>'+f.fait+'</td><td>'+f.enCours+'</td><td>'+f.reste+'</td></tr>'; }).join('')+'</table>';
   }
-  if(qtyRulesOn()){
+  {
     var pend = sa.filter(function(x){ return x.status !== 'done' && (parseInt(x.qty)||0) > 0; });
     if(pend.length){
       var pt = 0; pend.forEach(function(x){ pt += parseInt(x.qty)||0; });
@@ -21613,14 +21663,14 @@ function esupOpenManager(cmdId, key){
     html += '<div style="font-size:.76rem;font-weight:800;margin:8px 0 3px">Saisies</div>'+
       sa.map(function(s){
         var d = esupSlotDate(s) ? new Date(esupSlotDate(s)).toLocaleDateString('fr-FR') : '';
-        if(qtyRulesOn() && isDir && esupIsLots(key) && esupPlanLines(c, key, s.format)){
+        if(iAm && esupIsLots(key) && esupPlanLines(c, key, s.format)){
           return '<div style="font-size:.8rem;padding:5px 0;border-top:1px solid var(--brd)">'+(s.status==='done'?'✅':'🟡')+' '+esc(s.format)+' <span style="color:var(--mut)">· '+esc(esupOwnerName(s))+' · '+d+'</span>'+
             (s.status==='done' ? '<div style="margin-top:3px"><strong>'+esupQtyText(key, s)+'</strong> <span style="color:var(--mut)">'+esupLotsText(s)+'</span></div>' : '<div style="margin-top:3px;color:var(--mut)">en cours (sachets à saisir avec Terminer)</div>')+
             '<div style="display:flex;gap:6px;margin-top:4px">'+
               (s.status==='done' ? '<button class="esup-btn ok" style="flex:1" onclick="esupAdminReopenLots(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">↩ Rouvrir pour corriger</button>' : '<button class="esup-btn ok" style="flex:1" onclick="cm(\'m-esup\');esupOpenTerm(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">✅ Terminer</button>')+
               '<button class="esup-btn del" onclick="esupAdminDelSaisie(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">🗑</button></div></div>';
         }
-        if(qtyRulesOn() && isDir){
+        if(iAm){
           return '<div style="font-size:.8rem;padding:5px 0;border-top:1px solid var(--brd)">'+(s.status==='done'?'✅':'🟡')+' '+esc(s.format)+' <span style="color:var(--mut)">— '+esc(esupOwnerName(s))+(esupSlotDate(s)?' · '+new Date(esupSlotDate(s)).toLocaleDateString('fr-FR'):'')+'</span>'+
             '<div style="display:flex;gap:6px;margin-top:4px;align-items:center"><input type="number" min="0" inputmode="numeric" id="esupadm-q-'+esc(s.id)+'" value="'+(parseInt(s.qty)||0)+'" style="width:90px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:6px">'+
             (s.status==='done' ? '' : '<button class="esup-btn ok" onclick="esupAdminValidate(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">✅ Valider</button>')+
@@ -21737,10 +21787,8 @@ function esupSlotInner(wk, di, hi, canEdit){
   rows.forEach(function(r){
     var s = r.s, c = r.c, done = s.status === 'done';
     var q = parseInt(s.qty)||0;
-    var rulesOn = qtyRulesOn();
-    if(!rulesOn || done) recap[r.key] = (recap[r.key]||0) + esupStatQty(r.key, s);
+    if(done) recap[r.key] = (recap[r.key]||0) + esupStatQty(r.key, s);
     var max = esupMaxFor(Object.assign({id:r.cmdId}, c), r.key, s.format, r.sid);
-    if(rulesOn){
       // Règles de quantité : saisie en cours = « 0 / saisie à la fin » ; terminée = verrouillée (pas de « Rouvrir »)
       html += '<div class="esup-row">'+
         '<div><span class="esup-tag">'+esupLabel(r.key)+'</span><strong style="font-size:.88rem">'+esc(c.nom||c.cmd||'')+'</strong></div>'+
@@ -21751,22 +21799,11 @@ function esupSlotInner(wk, di, hi, canEdit){
             : (q > 0
                 ? '<span style="font-weight:800;font-size:.9rem">'+q+' pcs</span> <span style="font-size:.74rem;color:var(--acc);font-weight:800">🟡 à valider (non compté tant que pas terminé)</span>'
                 : '<span style="font-weight:700;font-size:.78rem;color:var(--mut)">0 / saisie à la fin</span> <span style="font-size:.74rem;color:var(--acc);font-weight:800">🟡 en cours</span>'))+
-          (isDir ? ' <button class="esup-btn" onclick="esupOpenManager(\''+r.cmdId+'\',\''+r.key+'\')">✏️ Quantité (admin)</button>' : '')+
+          (iAm ? ' <button class="esup-btn" onclick="esupOpenManager(\''+r.cmdId+'\',\''+r.key+'\')">✏️ Quantité (admin)</button>' : '')+
           (canEdit && !done ? ' <button class="esup-btn ok" onclick="esupOpenTerm(\''+r.cmdId+'\',\''+r.key+'\',\''+r.sid+'\')">✅ Terminer</button>'+
                      ' <button class="esup-btn del" onclick="esupDelSaisie(\''+r.cmdId+'\',\''+r.key+'\',\''+r.sid+'\')">✕</button>' : '')+
         '</div></div>';
       return;
-    }
-    html += '<div class="esup-row">'+
-      '<div><span class="esup-tag">'+esupLabel(r.key)+'</span><strong style="font-size:.88rem">'+esc(c.nom||c.cmd||'')+'</strong></div>'+
-      '<div style="font-size:.74rem;color:var(--mut);margin-top:2px">'+esc(c.site||'')+' · '+esc(c.cmd||'')+' · <strong>'+esc(s.format)+'</strong></div>'+
-      '<div class="esup-row-bot">'+
-        (canEdit && !done
-          ? '<input class="esup-qty" type="number" inputmode="numeric" min="1" max="'+max+'" value="'+q+'" onchange="esupSetQtyFromInput(\''+r.cmdId+'\',\''+r.key+'\',\''+r.sid+'\',this)"> <span style="font-size:.74rem;color:var(--mut)">pcs (max '+max+')</span>'
-          : '<span style="font-weight:800;font-size:.9rem">'+q+' pcs</span> '+(done?'<span style="font-size:.74rem;color:var(--grn);font-weight:800">✅ terminé</span>':'<span style="font-size:.74rem;color:var(--acc);font-weight:800">🟡 en cours</span>'))+
-        (canEdit ? ' <button class="esup-btn '+(done?'':'ok')+'" onclick="esupToggleDone(\''+r.cmdId+'\',\''+r.key+'\',\''+r.sid+'\')">'+(done?'↩ Rouvrir':'✅ Terminer')+'</button>'+
-                   ' <button class="esup-btn del" onclick="esupDelSaisie(\''+r.cmdId+'\',\''+r.key+'\',\''+r.sid+'\')">✕</button>' : '')+
-      '</div></div>';
   });
   var recapKeys = Object.keys(recap);
   if(recapKeys.length){
@@ -21837,13 +21874,12 @@ function esupDetailHtml(c){
     var sl = esupSaisieList(c, k).sort(function(x,y){ return (x.at||0)-(y.at||0); });
     var list = '';
     if(sl.length){
-      var rOn = qtyRulesOn();
       list = '<div id="esup-det-'+esc(k)+'" style="display:none;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--card)">'+
         sl.map(function(x){
           var q = parseInt(x.qty)||0, dn = x.status==='done';
           var d = esupSlotDate(x) ? new Date(esupSlotDate(x)).toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'}) : '';
           var right = dn ? '<strong>'+esupQtyText(k, x)+'</strong> <span style="color:var(--grn);font-weight:800">✅</span>'
-            : '<span style="color:var(--red);font-weight:800">'+(q>0 ? q+' pcs saisis — ' : '')+'⚠ pas terminée'+(rOn?' (non comptée)':'')+'</span>';
+            : '<span style="color:var(--red);font-weight:800">'+(q>0 ? q+' pcs saisis — ' : '')+'⚠ pas terminée'+' (non comptée)'+'</span>';
           return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.78rem;border-top:1px dashed var(--brd)"><span><strong>'+esc(esupOwnerName(x))+'</strong> <span style="color:var(--mut)">· '+d+' · '+esc(x.format||'')+'</span></span><span style="text-align:right">'+right+'</span></div>';
         }).join('')+'</div>';
     }
@@ -21866,8 +21902,8 @@ function esupBadgeHtml(c){
 function renderEtapesSupAdmin(){
   var block = document.getElementById('admin-esup-block');
   if(!block) return;
-  block.style.display = isDir ? '' : 'none';
-  if(!isDir) return;
+  block.style.display = iAm ? '' : 'none';
+  if(!iAm) return;
   var el = document.getElementById('admin-esup-list');
   if(!el) return;
   if(el.contains(document.activeElement)) return; // ne pas casser une saisie en cours
@@ -22234,7 +22270,7 @@ function qtyLineMatches(c, l){
 // Commande « Produite » mais pas encore contrôlée : règles actives, commande créée depuis l'activation,
 // statut done, au moins un format badges, et contrôle qualité pas encore validé (champ additif commande.cq).
 function qtyAwaitingControl(c){
-  if(!qtyRulesOn() || !c || c.status !== 'done') return false;
+  if(!c || c.status !== 'done') return false;
   if(!(c.createdAt && S_qtyRules.firstOnAt && c.createdAt >= S_qtyRules.firstOnAt)) return false;
   var fm = c.formats || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(i){ return fm[i]; });
   var hasBadge = fm.some(function(f){ return f && qtyIsBadgeFmt(f); });
@@ -22398,30 +22434,12 @@ function qtyMaxFor(c, lines, format, sec, opts){
 // ══════════════════════════════════════════════════════════════
 var QTY_PREFILL_MAX = 1000;
 var S_qtyRules = {on:false};
-function qtyRulesOn(){ return true; }   // règles de quantité : toujours actives (l'ancien interrupteur Admin a été retiré)
 function startQtyRulesListener(){
   db.ref('settings/qtyRules').on('value', function(snap){
     var v = snap.val(), was = S_qtyRules.on;
     S_qtyRules = {on: !!(v && v.enabled === true), firstOnAt: (v && (v.firstOnAt || v.at)) || 0};
-    if(typeof renderQtyRulesAdmin === 'function') renderQtyRulesAdmin();
     if(was !== S_qtyRules.on && curTab === 'report' && typeof rptRender === 'function') rptRender();
   });
-}
-function qtySetRules(on){
-  var upd = {enabled: !!on, at: Date.now(), by: getMyName()};
-  // Date de la toute première activation : sert au Contrôle qualité (commandes créées avant = ancienne règle)
-  if(on && !S_qtyRules.firstOnAt) upd.firstOnAt = upd.at;
-  else if(on && S_qtyRules.firstOnAt) upd.firstOnAt = S_qtyRules.firstOnAt;
-  fbu('settings/qtyRules', upd);
-  toast(on ? '✅ Règles de quantité activées' : '⏸️ Règles de quantité désactivées');
-}
-function renderQtyRulesAdmin(){
-  var b = document.getElementById('admin-qty-block'); if(!b) return;
-  b.style.display = isDir ? '' : 'none';
-  var st = document.getElementById('admin-qty-state'); if(!st) return;
-  var on = qtyRulesOn();
-  st.innerHTML = '<span style="font-weight:800;color:'+(on?'var(--grn)':'var(--mut)')+'">'+(on?'● ACTIVÉES':'○ Désactivées (fonctionnement d\'avant)')+'</span> '+
-    '<button class="btn '+(on?'bdano':'bpri')+'" style="flex:none;padding:7px 14px;margin-left:8px" onclick="qtySetRules('+(on?'false':'true')+')">'+(on?'Désactiver':'Activer')+'</button>';
 }
 
 // Toutes les lignes de rapport (tous producteurs) utiles pour une commande, ou une liste de commandes.
@@ -22440,7 +22458,7 @@ function qtyLoadLines(arg){
       add('reports/'+uid);
       if(users[uid].role === 'admin' || isAdminEmail(users[uid].email)) add('reports_admin/'+uid);
     });
-    if(me && (iAm || isDir)) add('reports_admin/'+me.uid);
+    if(me && (iAm)) add('reports_admin/'+me.uid);
     return Promise.all(ps).then(function(all){
       var out = [];
       all.forEach(function(r){
@@ -22490,7 +22508,7 @@ function qtyLinesAt(path){
 // Appelé en tête de rptMarkLineDone / rptMarkReadyForTable. Retourne true si on prend la main
 // (fenêtre de quantité) ; false = on laisse le code d'avant faire son travail.
 function qtyInterceptTerminer(kind, wk, di, hi, sec, btn, autoFlow){
-  if(!qtyRulesOn() || !btn || btn.dataset.qtyOk === '1' || !btn.closest || !btn.closest('.rpt-line')) return false;
+  if(!btn || btn.dataset.qtyOk === '1' || !btn.closest || !btn.closest('.rpt-line')) return false;
   var path = rptBasePath()+'/'+wk+'/d'+di+'/h'+hi+'/lines';
   function legacy(){ if(kind==='fix'){ toast('Cette ligne n\'est pas liée à une commande', 1); return; } btn.dataset.qtyOk = '1'; if(kind==='ready') rptMarkReadyForTable(wk,di,hi,sec,btn,autoFlow); else rptMarkLineDone(wk,di,hi,sec,btn); }
   qtyLinesAt(path).then(function(lines){
@@ -22955,7 +22973,7 @@ function dedDelDefect(cmdId, pid){
   fbd('commandes/'+cmdId+'/defauts/'+pid).then(function(){ cm('m-esup'); toast('Défectueux retiré'); dedSyncSoon(cmdId); });
 }
 // Qui valide les mouvements et corrige les défectueux : admin et direction (liste extensible plus tard)
-function dedCanValidate(){ return !!(iAm || isDir); }
+function dedCanValidate(){ return !!(iAm); }
 
 // ── Mouvements entre références (ex. pinback 56 sans épingles vers unpinback 56) ──
 // stockTransfers/{id} = {at, by, from, to, qty, motif, statut:'attente'|'valide'|'refuse', vby, vat, mode}
@@ -23033,8 +23051,8 @@ function dedAudit(cmds){
 var _dedAdminData = null;
 function dedAdminRender(reload){
   var el = document.getElementById('admin-ded-body'); if(!el) return;
-  el.parentNode.style.display = (iAm || isDir) ? '' : 'none';
-  if(!(iAm || isDir)) return;
+  el.parentNode.style.display = (iAm) ? '' : 'none';
+  if(!(iAm)) return;
   if(reload || !_dedAdminData){
     Promise.all([fbg(dedPath()), fbg('stockTransfers'), fbg('commandes')]).then(function(r){
       _dedAdminData = {ledger:r[0].val()||{}, tr:r[1].val()||{}, cmds:r[2].val()||{}}; dedAdminDraw();
@@ -23156,7 +23174,7 @@ function dedAuditCopy(){
 // La commande est toujours ajoutée. En mode OMBRE : pop-up pour la personne qui dépiaute + bandeau pour l'admin et la direction.
 // En mode TEST : pop-up et bandeau réservés à l'admin (le temps de vérifier que les chiffres sont justes).
 // commandes/{id}/stockAlert = {at, by, fmts:[{label, qty, miss:[{ref,besoin,dispo,manque}]}], ok:[labels], vu:{by,at}}
-function dedStockCanSee(){ return S_ded.mode === 'ombre' ? !!(iAm || isDir) : S_ded.mode === 'test' ? !!iAm : false; }
+function dedStockCanSee(){ return S_ded.mode === 'ombre' ? !!(iAm) : S_ded.mode === 'test' ? !!iAm : false; }
 function dedStockHtml(al, intro){
   var h = intro ? '<div style="font-size:.86rem;margin-bottom:10px">'+intro+'</div>' : '';
   (al.fmts||[]).forEach(function(f){
@@ -23267,7 +23285,7 @@ function invcApplyItems(){
   return invcItems().map(function(r){ return {iid:r.item.id, cid:r.cat.id, name:r.item.name, cat:r.cat.name, unitPiece:catUnit(r.cat) === 'piece', cur:r.item}; });
 }
 function invcApplyBtnsHtml(){
-  if(!S_invc || invcPhase() !== 'valide' || !(iAm || isDir)) return '';
+  if(!S_invc || invcPhase() !== 'valide' || !(iAm)) return '';
   if(S_invc.essai) return '<div style="font-size:.76rem;color:var(--mut);margin-top:10px">🧪 Essai : l\'application au stock est désactivée.</div>';
   var a = S_invc.applique;
   if(!a) return '<button class="btn bsuc" style="width:100%;margin-top:12px" onclick="invcApplyPreview()">📥 Appliquer l\'inventaire au stock de l\'app</button>';
@@ -23277,7 +23295,7 @@ function invcApplyBtnsHtml(){
   return h;
 }
 function invcApplyPreview(){
-  if(!(iAm || isDir) || !S_invc || invcPhase() !== 'valide' || S_invc.essai) return;
+  if(!(iAm) || !S_invc || invcPhase() !== 'valide' || S_invc.essai) return;
   var plan = invcApplyPlan(S_invc.lignes, S_invc.fige, invcApplyItems()), f = function(n){ return n.toLocaleString('fr-FR'); };
   var rows = plan.ok.slice().sort(function(a, b){ return Math.abs(b.after - b.before) - Math.abs(a.after - a.before); });
   var h = '<div style="font-size:.84rem;margin-bottom:8px">Le stock de l\'app va devenir <b>exactement le total compté</b> (cartons fermés + cartons ouverts + bacs). Une copie de l\'état d\'avant est gardée pour pouvoir annuler.</div>'+
@@ -23292,7 +23310,7 @@ function invcApplyPreview(){
 }
 var _invcApplying = false;
 function invcApplyDo(){
-  if(_invcApplying || !(iAm || isDir) || !S_invc || invcPhase() !== 'valide' || S_invc.essai) return;
+  if(_invcApplying || !(iAm) || !S_invc || invcPhase() !== 'valide' || S_invc.essai) return;
   var v = document.getElementById('invc-apl-conf');
   if(!v || String(v.value||'').trim().toUpperCase() !== 'APPLIQUER'){ toast('Tape APPLIQUER pour confirmer', 1); return; }
   var plan = invcApplyPlan(S_invc.lignes, S_invc.fige, invcApplyItems()), campId = S_invc.id, prevApp = S_invc.applique || null;
@@ -23468,7 +23486,7 @@ function renderDepCmdList(){
         ((poleCfgOn() && c.pStat && cmdIsMixed(c)) ? polesBannerHtml(c.pStat) : '')+
         esupCardHtml(c)+
         '<div style="display:flex;gap:6px;margin-top:10px">'+
-          ((c.status==='waiting' || (c.status==='in_progress' && (iAm||isDir)))
+          ((c.status==='waiting' || (c.status==='in_progress' && (iAm)))
             ? '<button onclick="depDelCommande(\''+c.id+'\',\''+c.status+'\')" style="padding:7px 12px;border-radius:8px;border:1px solid var(--red);background:none;color:var(--red);font-size:.75rem;cursor:pointer">🗑</button>'
             : '')+
         '</div>'+
@@ -23658,13 +23676,13 @@ function pickSplitStickerEntries(c, list){
 }
 function pickEligibleFormats0(c, sec, pendingTable){
   // Sublimation (pôle numérique), règles de quantité inactives : produits numériques de la commande
-  if(sec === 'sub' && !(qtyRulesOn() && window._qtyAllLines)){
+  if(sec === 'sub' && !(window._qtyAllLines)){
     var nf = (c.formats||[]).filter(function(f){ return f && f.pole === 'numerique' && f.qty>0; });
     if(!nf.length) nf = (c.formats||[]).filter(function(f){ return f && f.pole === 'numerique'; });
     return nf;
   }
   // Règles de quantité : formats encore à produire sur ce poste (qty = RESTE), calculés sur les lignes de tous les producteurs
-  if(qtyRulesOn() && sec && window._qtyAllLines) return qtyEligibleFormats(c, sec, window._qtyAllLines);
+  if(sec && window._qtyAllLines) return qtyEligibleFormats(c, sec, window._qtyAllLines);
   var fmts = (c.formats||[]).filter(function(f){ return f.qty>0 && (!f.pole||f.pole==='badges'); });
   if(!fmts.length) fmts = (c.formats||[]).filter(function(f){ return !f.pole||f.pole==='badges'; });
   // (Avant : une commande sans aucun produit badge retombait sur tous ses produits,
@@ -23683,14 +23701,11 @@ function openPickCommande(wk, di, hi, sec, poste){
   // Pour la section Table, prioriser celles ayant un passage en attente
   var pendingTablePromise = (sec === 'table') ? getPendingTableKeys() : Promise.resolve(null);
 
-  var qtyLinesPromise = Promise.resolve(null);
-  if(qtyRulesOn()){
-    var openCache = Object.keys(S_cmdIndex.byId||{}).map(function(id){ return S_cmdIndex.byId[id]; }).filter(function(c){ return c && c.status !== 'done'; });
-    qtyLinesPromise = qtyLoadLines(openCache.length ? openCache : [{}]);
-  }
+  var openCache = Object.keys(S_cmdIndex.byId||{}).map(function(id){ return S_cmdIndex.byId[id]; }).filter(function(c){ return c && c.status !== 'done'; });
+  var qtyLinesPromise = qtyLoadLines(openCache.length ? openCache : [{}]);
   Promise.all([fbg('commandes'), pendingTablePromise, qtyLinesPromise]).then(function(results){
     var snap = results[0], pendingTable = results[1];
-    window._qtyAllLines = qtyRulesOn() ? (results[2] || []) : null;
+    window._qtyAllLines = results[2] || [];
     var data = snap.val()||{};
     var list = Object.keys(data)
       .map(function(id){ return Object.assign({id:id}, data[id]); })
@@ -23751,15 +23766,8 @@ function openPickCommande(wk, di, hi, sec, poste){
       html += '</div></div><div style="margin:10px 0;border-top:1px solid var(--brd)"></div>';
     }
 
-    // Option saisie manuelle (supprimée quand les règles de quantité sont actives : tout passe par une commande du Dépiautage)
-    if(qtyRulesOn()){
-      if(!list.length) html += '<div style="text-align:center;color:var(--mut);font-size:.88rem;padding:14px 6px">Aucune commande à produire sur ce poste.<br>Ajoute d\'abord la commande dans <strong>Dépiautage</strong>.</div>';
-    } else {
-    html += '<button onclick="pickSaisieManuelle()" '+
-      'style="width:100%;padding:10px;border-radius:10px;border:1.5px dashed var(--brd);'+
-      'background:none;color:var(--mut);cursor:pointer;font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem">'+
-      '✏️ Saisie manuelle</button>';
-    }
+    // Pas de saisie manuelle : tout passe par une commande du Dépiautage
+    if(!list.length) html += '<div style="text-align:center;color:var(--mut);font-size:.88rem;padding:14px 6px">Aucune commande à produire sur ce poste.<br>Ajoute d\'abord la commande dans <strong>Dépiautage</strong>.</div>';
     html += '</div>';
 
     document.getElementById('cf-msg').innerHTML = html;
@@ -23787,11 +23795,10 @@ function pickSelectCommande(cmdId){
   var ctx = window._pickCtx;
   var sec = ctx ? ctx.sec : null;
   var pendingTablePromise = (sec === 'table') ? getPendingTableKeys() : Promise.resolve(null);
-  var qtyLinesPromise2 = Promise.resolve(null);
-  if(qtyRulesOn()) qtyLinesPromise2 = fbg('commandes/'+cmdId).then(function(sn){ return qtyLoadLines(Object.assign({id:cmdId}, sn.val()||{})); });
+  var qtyLinesPromise2 = fbg('commandes/'+cmdId).then(function(sn){ return qtyLoadLines(Object.assign({id:cmdId}, sn.val()||{})); });
   Promise.all([fbg('commandes/'+cmdId), pendingTablePromise, qtyLinesPromise2]).then(function(results){
     var c = results[0].val(), pendingTable = results[1];
-    window._qtyAllLines = qtyRulesOn() ? (results[2] || []) : null;
+    window._qtyAllLines = results[2] || [];
     if(!c) return;
     c.id = cmdId;
     cm('m-confirm');
@@ -24007,7 +24014,7 @@ function pickConfirmFormat(cmdId, c, fmt){
       site:    c.site||'',
       cmd:     c.cmd||'',
       format:  fmt.format||'',
-      qty:     qtyRulesOn() ? '' : String(fmt.qty||''),   // règles de quantité : saisie au « Terminer »
+      qty:     '',   // règles de quantité : saisie au « Terminer »
       sec:     ctx.sec,
       status:  'ongoing',
       startedAt: Date.now(),
@@ -24137,7 +24144,6 @@ function updateCmdStatusIfDone(cmdId){
       // Une étape supplémentaire demandée (cartonnette, sachet…) et pas finie
       // garde la commande visible : elle ne passe "Terminée" qu'une fois tout fait.
       if(allDone && !esupIncompleteKeys(c).length){
-        if(!qtyRulesOn()){ fbu('commandes/'+cmdId, {status:'done'}); return; }
         // Règles de quantité : tous les formats à 100 %, aucune ligne en cours, aucune réimpression ouverte
         qtyLoadLines(Object.assign({id:cmdId}, c)).then(function(all){
           var cc = Object.assign({id:cmdId}, c);
@@ -26076,8 +26082,7 @@ function adminCatchUpCmdStatus(){
           }
         };
         if(allDone && !esupIncompleteKeys(c).length){
-          if(!qtyRulesOn()){ fixed++; fbu('commandes/'+id, {status:'done'}); finish(); }
-          else qtyLoadLines(Object.assign({id:id}, c)).then(function(all){
+          qtyLoadLines(Object.assign({id:id}, c)).then(function(all){
             var cc = Object.assign({id:id}, c);
             var st = qtyCommandeState(cc, all, {reprints:S_rp});
             var okNum = true;   // pôle numérique activé : les produits numériques doivent aussi être terminés (comme updateCmdStatusIfDone)
@@ -26128,7 +26133,7 @@ function admForgottenRefresh(){
           ls.forEach(function(l, li){
             if(!l) return;
             // terminée SANS quantité (ancienne clôture automatique par une réimpression) — règles actives, ligne liée à une commande
-            var noQty = qtyRulesOn() && l.status === 'done' && l.cmdId && !qtyParse(l.qty) && (!S_qtyRules.firstOnAt || (l.doneAt||0) >= S_qtyRules.firstOnAt);
+            var noQty = l.status === 'done' && l.cmdId && !qtyParse(l.qty) && (!S_qtyRules.firstOnAt || (l.doneAt||0) >= S_qtyRules.firstOnAt);
             if(noQty){ out.push({base:r.base, name:r.name, wk:wk, di:di, hi:hi, li:li, l:l, date:d.getTime(), noQty:true}); return; }
             if(!past || l.status !== 'ongoing' || l.readyForTable) return;
             out.push({base:r.base, name:r.name, wk:wk, di:di, hi:hi, li:li, l:l, date:d.getTime()});
@@ -26137,7 +26142,7 @@ function admForgottenRefresh(){
       });
     });
     // Saisies d'étapes supplémentaires restées « en cours » sur un jour passé (règles de quantité)
-    if(qtyRulesOn()){
+    {
       esupEachSaisie((S_cmdIndex && S_cmdIndex.byId) || {}, function(c, k, sa){
         if(sa.status === 'done') return;
         var ps = esupParseSlot(sa.slot); if(!ps) return;
@@ -26220,7 +26225,7 @@ function admForgottenDone(i){
       var st = qtyCommandeState(Object.assign({id:l.cmdId}, c), all, {reprints:S_rp});
       var k = qtyFmtKey(l.format), F = st.formats.filter(function(x){ return x.key===k; })[0];
       var max = qtyMaxFor(Object.assign({id:l.cmdId}, c), all, l.format, l.sec||'semi', {reprints:S_rp});
-      if(qtyRulesOn() && q > max){ toast('Maximum possible : '+max.toLocaleString('fr-FR')+' (reste de la commande)', 1); return {ok:false}; }
+      if(q > max){ toast('Maximum possible : '+max.toLocaleString('fr-FR')+' (reste de la commande)', 1); return {ok:false}; }
       return {ok:true, F:F};
     });
   }
@@ -26235,7 +26240,7 @@ function admForgottenDone(i){
         fbs(f.path, f.lines).then(function(){ toast('✅ Quantité enregistrée'); syncCmdStatus(l.cmdId, l.site, l.cmd); admForgottenRefresh(); });
         return;
       }
-      if(qtyRulesOn() && r.F && r.F.twoStep && (l.sec||'semi') === 'semi'){
+      if(r.F && r.F.twoStep && (l.sec||'semi') === 'semi'){
         toTable = r.F.tableMandatory;
         // table « selon cas » : pièces comptées finies sans table (cas d'une ligne oubliée)
         f.L.tableNeeded = toTable;
@@ -26553,7 +26558,7 @@ function espTaskRender(){
 function espTaskHTML(t, isDone){
   return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--brd)">'
     +'<input type="checkbox" '+(isDone?'checked':'')+' onchange="espTaskToggle(\''+t.id+'\')" style="width:16px;height:16px;accent-color:var(--grn);cursor:pointer;flex-shrink:0">'
-    +'<span style="flex:1;font-size:.85rem;'+(isDone?'text-decoration:line-through;color:var(--mut)':'color:var(--txt)')+'">'+t.text+'</span>'
+    +'<span style="flex:1;font-size:.85rem;'+(isDone?'text-decoration:line-through;color:var(--mut)':'color:var(--txt)')+'">'+esc(t.text)+'</span>'
     +'<button onclick="espTaskDelete(\''+t.id+'\')" style="background:none;border:none;color:var(--mut);cursor:pointer;font-size:.85rem;padding:2px 6px">✕</button>'
     +'</div>';
 }
@@ -27313,7 +27318,7 @@ function dashAggregateCommandeDetail(c, allReports){
 // Mêmes champs que dans Dépiautage (commandes/{id}/dateDepart et /urgent) : rien n'est dupliqué.
 // Réservé à ceux qui ont le droit « Tableau de bord » (ou direction / admin).
 function canDashEditDepart(){
-  return !!(iAm || isDir || (me_perms && me_perms['tabs_dashboard'] === true));
+  return !!(iAm || (me_perms && me_perms['tabs_dashboard'] === true));
 }
 function dashDepartEditBtn(c){
   if(!canDashEditDepart() || !c || !c.id) return '';
@@ -27973,8 +27978,8 @@ function dashRenderAujourdhui(){
     html += '<div style="background:var(--card);border:1.5px solid var(--brd);border-radius:12px;overflow:hidden;margin-bottom:16px">';
     agg.enCours.forEach(function(l){
       html += '<div style="display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--brd);font-size:.8rem;flex-wrap:wrap">'+
-        '<span>'+(secLabel[l.sec]||l.sec)+' · <strong>'+(l.name||'—')+'</strong></span>'+
-        '<span style="color:var(--mut)">'+(l.site||'—')+' '+(l.cmd||'—')+' · '+(l.format||'—')+'</span>'+
+        '<span>'+(secLabel[l.sec]||l.sec)+' · <strong>'+esc(l.name||'—')+'</strong></span>'+
+        '<span style="color:var(--mut)">'+esc((l.site||'—')+' '+(l.cmd||'—')+' · '+(l.format||'—'))+'</span>'+
         '<span style="font-family:Open Sans,sans-serif;font-weight:700;color:var(--acc)">'+(l.qty > 0 ? l.qty+' pcs' : 'en cours')+'</span>'+
       '</div>';
     });
@@ -27992,7 +27997,7 @@ function dashRenderAujourdhui(){
     opUids.forEach(function(uid){
       var t = agg.termineParOp[uid];
       html += '<div style="display:flex;padding:9px 12px;font-size:.82rem;border-bottom:1px solid var(--brd)">'+
-        '<span style="flex:2">'+(t.name||'—')+'</span>'+
+        '<span style="flex:2">'+esc(t.name||'—')+'</span>'+
         '<span style="flex:1;text-align:right">'+(t.semi||'—')+'</span>'+
         '<span style="flex:1;text-align:right">'+(t.auto||'—')+'</span>'+
         '<span style="flex:1;text-align:right">'+(t.table||'—')+'</span>'+
@@ -28184,7 +28189,7 @@ function dashComputeSituationBase(c, listOpt){
   var rp = (typeof viewPole !== 'undefined' && viewPole === 'numerique') ? null : dashFindActiveReprint(c, listOpt);
   if(c.status === 'done'){
     // Règles de quantité : une réimpression ouverte passe avant « Terminée », et « Terminée » n'arrive qu'après le contrôle qualité
-    if(qtyRulesOn() && rp){
+    if(rp){
       return {key:'reprint', label:'Attente réimpression', color:'var(--red)', bg:'rgba(220,38,38,.12)',
         sub: 'réimpr. '+(RP_STATUS_LABELS_SHORT[rp.status]||rp.status)};
     }
@@ -28300,7 +28305,7 @@ function dashRenderCommandesParJourHtml(agg){
     var situation = dashComputeSituation(c);
     return '<div onclick="dashOpenCommandeDetail(\''+c.id+'\')" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--brd);cursor:pointer;font-size:.8rem;flex-wrap:wrap">'+
       '<strong style="min-width:64px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(dashCmdLabel(c))+'">'+dashCmdLabel(c)+'</strong>'+
-      '<span style="color:var(--mut);min-width:44px">'+(c.site||'—')+'</span>'+
+      '<span style="color:var(--mut);min-width:44px">'+esc(c.site||'—')+'</span>'+
       '<span style="font-size:0.68rem;font-family:Open Sans,sans-serif;font-weight:800;padding:2px 8px;border-radius:99px;background:'+situation.bg+';color:'+situation.color+';border:1px solid '+situation.color+';white-space:nowrap">'+situation.label+'</span>'+
       (situation.sub ? '<span style="font-size:0.66rem;color:'+situation.color+';white-space:nowrap">'+situation.sub+'</span>' : '')+
     '</div>';
@@ -28454,7 +28459,7 @@ function dashRunSearch(){
     var producersTxt = S_dash.producersLoaded ? (dashProducersFor(c).join(', ')||'—') : '…';
     return '<tr style="border-bottom:1px solid var(--brd)'+(overdue ? ';background:rgba(220,38,38,.16);box-shadow:inset 4px 0 0 var(--red)' : (c.urgent && c.status!=='done'?';background:rgba(220,38,38,.08)':''))+'">'+
       '<td style="padding:7px 9px;font-weight:700;white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-decoration:underline;text-decoration-color:var(--brd);text-underline-offset:3px" title="'+esc(dashCmdLabel(c))+' — cliquer pour le détail" onclick="dashOpenCommandeDetail(\''+c.id+'\')">'+dashSavBadgeHtml(c)+esupBadgeHtml(c)+dashCmdLabel(c)+'</td>'+
-      '<td style="padding:7px 9px;color:var(--mut);white-space:nowrap">'+(c.site||'—')+'</td>'+
+      '<td style="padding:7px 9px;color:var(--mut);white-space:nowrap">'+esc(c.site||'—')+'</td>'+
       '<td style="padding:7px 9px">'+situationHtml+'</td>'+
       '<td class="c-wrap" style="padding:7px 9px;color:var(--mut)">'+formatsTxt+'</td>'+
       '<td style="padding:7px 9px;text-align:right;font-family:Open Sans,sans-serif;font-weight:700;white-space:nowrap">'+qty.toLocaleString('fr-FR')+'</td>'+
