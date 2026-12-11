@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1400';
+var APP_VERSION = '2026.12.11-1530';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3121,6 +3121,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:154, d:'11/12/2026', tag:'admin', t:'Admin : onglets pilotés par les cases + code de sécurité', x:'Les cases de la fiche de droits décident maintenant des onglets visibles pour tous les comptes, admins compris (tout reste visible tant que rien n\'est décoché). Admin > Droits reste toujours visible pour un admin. Retirer le rôle Admin à un compte, le désactiver ou le supprimer demande un code de sécurité commun (créé au premier besoin, modifiable depuis la fiche d\'un admin). Le dernier admin actif ne peut jamais être retiré, désactivé ni supprimé.'},
   {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). La fiche d\'un admin est complète comme celle des autres collaborateurs (nom, rôle, pôle, droits) : on peut le repasser en Direction ou Collaborateur, sauf son propre compte.'},
   {n:152, d:'11/12/2026', tag:'all', t:'Pôle numérique : lancer plusieurs formats d\'un coup', x:'En ajoutant une commande dans Sublimation ou Stickers, des cases à cocher permettent de lancer plusieurs formats ensemble (rien n\'est coché au départ, « Tout cocher » disponible). Les formats lancés ensemble se terminent d\'un seul bouton « Terminer le groupe », avec une quantité modifiable par format. Pour les stickers, une référence présente sur deux lignes du bon reste en deux lignes. Le pôle badges ne change pas.'},
   {n:151, d:'11/12/2026', tag:'dashboard', t:'Détail commande : même référence sur deux lignes', x:'Quand une commande contient la même référence sur deux lignes (ex. MAG8054 en 45 et 40 pour deux finitions), le détail affichait « 85/40 dépasse ». Les deux quantités sont maintenant additionnées : 85/85.'},
@@ -3621,7 +3622,6 @@ function rtFindSub(id){
 }
 // Le sous-onglet du Tableau de bord est-il autorisé pour moi ? (k = 'recherche' | 'synthese' | 'aujourdhui' | 'capacite' | 'sav' | 'retard' | 'transport')
 function dashSubAllowed(k){
-  if(iAm) return true;
   var s = rtFindSub('dash_'+k);
   return s ? rtSubOn(me_perms, isDir, s) : true;
 }
@@ -3649,10 +3649,9 @@ var RIGHTS_TEMPLATES = {
     actions:[]}
 };
 function applyTabPerms(){
-  // Admin : tout visible
+  // Admin : tout visible au départ ; ensuite il suit les mêmes cases que les autres comptes (l'onglet Admin reste toujours visible pour un admin)
   if(iAm){
     document.querySelectorAll('.ao').forEach(function(el){ el.style.display=''; });
-    return;
   }
   // Si une permission action existe, elle implique la visibilite de l'onglet
   var ACTION_FALLBACK = {
@@ -3665,7 +3664,8 @@ function applyTabPerms(){
       if((el.getAttribute('onclick')||'').indexOf("'"+t.key+"'")<0) return;
       var tabPerm = me_perms['tabs_'+t.key];
       var visible;
-      if(tabPerm === true)       { visible = true; }
+      if(iAm && t.key === 'admin') { visible = true; }
+      else if(tabPerm === true)  { visible = true; }
       else if(tabPerm === false) { visible = false; }
       else {
         var actionKey = ACTION_FALLBACK[t.key];
@@ -12179,18 +12179,22 @@ function rightsActionRow(key, perms, indent){
     '<input type="checkbox" id="perm-'+key+'" '+(rightsActionOn(key, perms) ? 'checked' : '')+' style="width:18px;height:18px;accent-color:var(--grn);flex-shrink:0">'+
     '<span style="font-size:.82rem">'+rightsPermLabel(key)+'</span></label>';
 }
-// Compte Admin : il a accès à tout (le code passe avant les cases). On coche donc tout pour que l'écran dise la même chose que ce qu'il voit.
-function rightsAdminShowAll(){
+// Compte Admin : les onglets suivent les cases comme pour tout le monde. Seuls Admin et Droits restent toujours cochés (filet de sécurité).
+// Les actions (valider, supprimer...) sont toujours permises à un admin : elles s'affichent cochées et ne sont pas modifiées.
+function rightsAdminLock(){
   var root = document.getElementById('rights-tree'); if(!root) return;
-  root.querySelectorAll('input[type=checkbox]').forEach(function(x){ x.checked = true; });
+  function lock(id){ var e = document.getElementById(id); if(e){ e.checked = true; e.disabled = true; } }
+  lock('rt-admin'); lock('rs-admin_droits');
+  root.querySelectorAll('input[id^="perm-"]').forEach(function(x){ x.checked = true; x.disabled = true; });
   rightsRefresh();
   var note = document.createElement('div');
   note.style.cssText = 'font-size:.74rem;color:var(--mut);background:var(--sur);border-radius:8px;padding:8px 10px;margin:6px 0 4px';
-  note.textContent = '🛡️ Compte Admin : accès à tout. Les cases sont cochées pour refléter ce qui est visible. Elles ne sont pas enregistrées tant que le rôle reste Admin. Pour limiter un compte, passe son rôle en Direction ou Collaborateur puis choisis un modèle de droits.';
+  note.innerHTML = '🛡️ Compte Admin : les onglets cochés sont ceux qu\'il voit. Admin > Droits reste toujours visible pour pouvoir se rendre ses droits. Les actions sont toujours permises à un admin.'+
+    '<br><button type="button" class="btn bsec" style="margin-top:6px;padding:5px 10px;font-size:.74rem" onclick="adminLockChange()">🔒 Code de sécurité admin</button>';
   root.insertBefore(note, root.firstChild);
 }
 function rightsTreeHtml(u, perms){
-  var dir = (u.role === 'direction');
+  var dir = (u.role === 'direction' || u.role === 'admin');
   var h = '<div id="rights-tree" style="margin-top:12px">'+
     '<div style="font-weight:700;font-size:.78rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Modèles de droits</div>'+
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px">'+
@@ -12244,6 +12248,7 @@ function rightsRefresh(){
 function rightsTreeCollect(old){
   var P = Object.assign({}, old || {});
   function chk(id){ var e = document.getElementById(id); return e ? !!e.checked : null; }
+  function chkA(id){ var e = document.getElementById(id); return (e && !e.disabled) ? !!e.checked : null; }   // case verrouillée (compte admin) : on garde l'ancienne valeur
   RIGHTS_TREE.forEach(function(top){
     var tOn = chk('rt-'+top.key);
     if(tOn === null) return;
@@ -12253,11 +12258,11 @@ function rightsTreeCollect(old){
       if(sOn === null) return;
       P['sub_'+sub.id] = sOn;
       if(sub.legacy) P['tabs_'+sub.legacy] = sOn;
-      (sub.actions || []).forEach(function(a){ var c = chk('perm-'+a); if(c !== null) P[a] = !!(c && tOn && sOn); });
+      (sub.actions || []).forEach(function(a){ var c = chkA('perm-'+a); if(c !== null) P[a] = !!(c && tOn && sOn); });
     });
-    (top.actions || []).forEach(function(a){ var c = chk('perm-'+a); if(c !== null) P[a] = !!(c && tOn); });
+    (top.actions || []).forEach(function(a){ var c = chkA('perm-'+a); if(c !== null) P[a] = !!(c && tOn); });
   });
-  RIGHTS_GENERAL.forEach(function(a){ var c = chk('perm-'+a); if(c !== null) P[a] = c; });
+  RIGHTS_GENERAL.forEach(function(a){ var c = chkA('perm-'+a); if(c !== null) P[a] = c; });
   return P;
 }
 function rightsApplyTemplate(k){
@@ -12350,7 +12355,7 @@ function openPermsPanel(uid){
       '</div>';
     document.querySelector('#m-confirm .btn.bdan').textContent = '💾 Enregistrer';
     document.querySelector('#m-confirm .btn.bdan').style.background = 'var(--grn)';
-    if(isAdm){ try{ rightsAdminShowAll(); }catch(e){} }
+    if(isAdm){ try{ rightsAdminLock(); }catch(e){} }
     cfCb = function(){
       var treePerms = rightsTreeCollect(perms);
       var jt = document.getElementById('perm-jobtitle');
@@ -12366,19 +12371,160 @@ function openPermsPanel(uid){
       var isProducerVal = isProducerEl ? isProducerEl.checked : (roleVal==='employee');
       var poleEl = document.getElementById('perm-pole');
       var poleVal = poleEl ? poleEl.value : 'badges';
+      // Filet de sécurité : un compte Admin garde toujours Admin > Droits ; un admin rétrogradé perd l'accès Admin
+      if(roleVal === 'admin'){ treePerms.tabs_admin = true; treePerms.sub_admin_droits = true; }
+      else if(u.role === 'admin'){ treePerms.tabs_admin = false; treePerms.sub_admin_droits = false; treePerms.sub_admin_interventions = false; treePerms.sub_admin_reglages = false; }
       var _updU = Object.assign({perms:treePerms,jobTitle:jobTitle||null,role:roleVal,isProducer:isProducerVal,pole:(poleVal==='numerique'||poleVal==='tous')?poleVal:null,numHelp:(document.getElementById('perm-numhelp')&&document.getElementById('perm-numhelp').checked)?true:null,inPlanning:(document.getElementById('perm-in-planning')&&!document.getElementById('perm-in-planning').checked)?false:null}, nmUpd);
-      if(u.role === 'admin' && roleVal === 'admin') delete _updU.perms;   // un admin a accès à tout : les cases affichées ne sont pas enregistrées
-      fbu('users/'+permsUserId,_updU).then(function(){ try{ renderAdmin(); }catch(e){} });
-      // Reset confirm button
-      document.querySelector('#m-confirm .btn.bdan').textContent = 'Oui, confirmer';
-      document.querySelector('#m-confirm .btn.bdan').style.background = 'var(--red)';
+      var doSave = function(){
+        fbu('users/'+permsUserId,_updU).then(function(){ try{ renderAdmin(); }catch(e){} });
+        toast('✅ Droits mis à jour !');
+      };
+      var _btn = document.querySelector('#m-confirm .btn.bdan');
+      if(_btn){ _btn.textContent = 'Oui, confirmer'; _btn.style.background = 'var(--red)'; }
       cm('m-confirm');
-      toast('✅ Droits mis à jour !');
+      // Changer le rôle d'un compte Admin demande le code de sécurité
+      if((u.role === 'admin' || isAdminEmail(u.email)) && roleVal !== 'admin'){
+        var _tn = (u.name||u.email||'ce compte');
+        adminOthersCount(permsUserId, function(n){ if(n < 1){ adminLastMsg(n); return; } adminLockAsk('Retirer le rôle Admin à "'+_tn+'"', doSave); });
+        return;
+      }
+      doSave();
     };
     om('m-confirm');
   });
 }
 
+
+
+// ── CODE DE SÉCURITÉ ADMIN ──────────────────────────────────────────────
+// Un seul code commun aux admins, stocké chiffré (SHA-256 + sel) dans settings/adminLock. Il est demandé pour retirer le rôle Admin
+// d'un compte, le désactiver ou le supprimer. Protège des erreurs de manipulation (le contrôle se fait dans l'application : ce n'est
+// pas une barrière contre quelqu'un qui modifierait Firebase à la main).
+function sha256hex(str){
+  var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var b = unescape(encodeURIComponent(String(str))), bytes = [], i;
+  for(i = 0; i < b.length; i++) bytes.push(b.charCodeAt(i));
+  var bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while(bytes.length % 64 !== 56) bytes.push(0);
+  var hi = Math.floor(bitLen / 4294967296), lo = bitLen >>> 0;
+  bytes.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);
+  function rot(x,n){ return (x>>>n)|(x<<(32-n)); }
+  for(var off = 0; off < bytes.length; off += 64){
+    var w = [];
+    for(i = 0; i < 16; i++) w[i] = (bytes[off+4*i]<<24)|(bytes[off+4*i+1]<<16)|(bytes[off+4*i+2]<<8)|bytes[off+4*i+3];
+    for(i = 16; i < 64; i++){
+      var s0 = rot(w[i-15],7)^rot(w[i-15],18)^(w[i-15]>>>3), s1 = rot(w[i-2],17)^rot(w[i-2],19)^(w[i-2]>>>10);
+      w[i] = (w[i-16]+s0+w[i-7]+s1)|0;
+    }
+    var a=H[0],bb=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(i = 0; i < 64; i++){
+      var S1 = rot(e,6)^rot(e,11)^rot(e,25), ch = (e&f)^(~e&g), t1 = (h+S1+ch+K[i]+w[i])|0;
+      var S0 = rot(a,2)^rot(a,13)^rot(a,22), mj = (a&bb)^(a&c)^(bb&c), t2 = (S0+mj)|0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=bb; bb=a; a=(t1+t2)|0;
+    }
+    H[0]=(H[0]+a)|0; H[1]=(H[1]+bb)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+  }
+  return H.map(function(x){ return ('00000000'+(x>>>0).toString(16)).slice(-8); }).join('');
+}
+function adminLockHash(salt, code){ return sha256hex(String(salt)+'|'+String(code)); }
+var _alockCb = null;
+function adminLockInputStyle(){ return 'width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.95rem;padding:10px 12px;margin:0 0 8px;outline:none'; }
+// Demande le code (le crée s'il n'existe pas encore), puis exécute onOk()
+function adminLockAsk(title, onOk){
+  if(!iAm){ toast('Réservé aux administrateurs', 1); return; }
+  fbg('settings/adminLock').then(function(snap){
+    var lk = snap.val();
+    var has = !!(lk && lk.hash && lk.salt);
+    _alockCb = onOk;
+    var st = adminLockInputStyle();
+    var html = '<div style="font-size:.84rem;color:var(--mut);margin-bottom:10px">'+(has
+      ? 'Entre le code de sécurité admin pour continuer.'
+      : 'Aucun code de sécurité n\'est défini. Crée-le maintenant (4 caractères minimum) : il sera demandé pour retirer le rôle Admin, désactiver ou supprimer un compte admin.')+'</div>'+
+      '<input type="password" id="alock-in" autocomplete="off" placeholder="'+(has?'Code de sécurité':'Nouveau code')+'" style="'+st+'">'+
+      (has ? '' : '<input type="password" id="alock-in2" autocomplete="off" placeholder="Confirme le code" style="'+st+'">')+
+      '<div id="alock-err" style="color:var(--red);font-size:.78rem;min-height:1em;margin-bottom:6px"></div>'+
+      '<button onclick="adminLockSubmit()" style="width:100%;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;cursor:pointer">'+(has?'Valider':'Créer le code et continuer')+'</button>';
+    esupOpenModal('🔒 '+title, html);
+    setTimeout(function(){ var i = document.getElementById('alock-in'); if(i) i.focus(); }, 80);
+  }).catch(function(){ toast('Impossible de vérifier le code (connexion). Réessaie.', 1); });
+}
+function adminLockSubmit(){
+  var inp = document.getElementById('alock-in'), inp2 = document.getElementById('alock-in2'), err = document.getElementById('alock-err');
+  var code = inp ? inp.value : '';
+  function bad(m){ if(err) err.textContent = m; }
+  fbg('settings/adminLock').then(function(snap){
+    var lk = snap.val();
+    if(lk && lk.hash && lk.salt){
+      if(adminLockHash(lk.salt, code) !== lk.hash){ bad('Code incorrect.'); return; }
+      var cb = _alockCb; _alockCb = null; cm('m-esup'); if(cb) cb();
+      return;
+    }
+    if(code.length < 4){ bad('4 caractères minimum.'); return; }
+    if(!inp2 || inp2.value !== code){ bad('Les deux codes ne sont pas identiques.'); return; }
+    var salt = gid() + Math.random().toString(36).slice(2);
+    fbs('settings/adminLock', {salt: salt, hash: adminLockHash(salt, code), at: Date.now(), by: getMyName()}).then(function(){
+      toast('🔒 Code de sécurité créé');
+      var cb = _alockCb; _alockCb = null; cm('m-esup'); if(cb) cb();
+    }).catch(function(){ bad('Enregistrement refusé (règles Firebase). Le code n\'a pas été créé.'); });
+  }).catch(function(){ bad('Connexion impossible, réessaie.'); });
+}
+// Créer ou changer le code (le code actuel est demandé s'il existe)
+function adminLockChange(){
+  if(!iAm){ toast('Réservé aux administrateurs', 1); return; }
+  fbg('settings/adminLock').then(function(snap){
+    var lk = snap.val(), has = !!(lk && lk.hash && lk.salt), st = adminLockInputStyle();
+    var html = (has ? '<input type="password" id="alock-cur" autocomplete="off" placeholder="Code actuel" style="'+st+'">' : '')+
+      '<input type="password" id="alock-new" autocomplete="off" placeholder="Nouveau code (4 caractères minimum)" style="'+st+'">'+
+      '<input type="password" id="alock-new2" autocomplete="off" placeholder="Confirme le nouveau code" style="'+st+'">'+
+      '<div id="alock-err" style="color:var(--red);font-size:.78rem;min-height:1em;margin-bottom:6px"></div>'+
+      '<button onclick="adminLockChangeSubmit()" style="width:100%;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;cursor:pointer">Enregistrer le code</button>';
+    esupOpenModal(has ? '🔒 Changer le code de sécurité' : '🔒 Créer le code de sécurité', html);
+  });
+}
+function adminLockChangeSubmit(){
+  var cur = document.getElementById('alock-cur'), n1 = document.getElementById('alock-new'), n2 = document.getElementById('alock-new2'), err = document.getElementById('alock-err');
+  function bad(m){ if(err) err.textContent = m; }
+  fbg('settings/adminLock').then(function(snap){
+    var lk = snap.val();
+    if(lk && lk.hash && lk.salt && adminLockHash(lk.salt, cur ? cur.value : '') !== lk.hash){ bad('Code actuel incorrect.'); return; }
+    if(!n1 || n1.value.length < 4){ bad('4 caractères minimum.'); return; }
+    if(n1.value !== (n2 ? n2.value : '')){ bad('Les deux codes ne sont pas identiques.'); return; }
+    var salt = gid() + Math.random().toString(36).slice(2);
+    fbs('settings/adminLock', {salt: salt, hash: adminLockHash(salt, n1.value), at: Date.now(), by: getMyName()}).then(function(){
+      cm('m-esup'); toast('🔒 Code de sécurité enregistré');
+    }).catch(function(){ bad('Enregistrement refusé (règles Firebase).'); });
+  }).catch(function(){ bad('Connexion impossible, réessaie.'); });
+}
+// Il doit toujours rester au moins un admin actif : renvoie (via cb) le nombre d'AUTRES admins actifs (-1 si la lecture échoue)
+function adminOthersCount(uid, cb){
+  fbg('users').then(function(snap){
+    var all = snap.val() || {}, n = 0;
+    Object.keys(all).forEach(function(k){
+      var x = all[k] || {};
+      if(k !== uid && !x.disabled && (x.role === 'admin' || isAdminEmail(x.email))) n++;
+    });
+    cb(n);
+  }).catch(function(){ cb(-1); });
+}
+function adminLastMsg(n){
+  toast(n < 0 ? 'Vérification impossible (connexion). Réessaie.' : 'Action refusée : il doit toujours rester au moins un admin actif.', 1);
+}
+// Si le compte visé est un admin : refuse si c'est le dernier, sinon demande le code avant d'exécuter run() ; sinon exécute directement
+function adminLockGuardUser(uid, title, run){
+  fbg('users/'+uid).then(function(snap){
+    var t = snap.val() || {};
+    if(t.role === 'admin' || isAdminEmail(t.email)){
+      adminOthersCount(uid, function(n){
+        cm('m-confirm');
+        if(n < 1){ adminLastMsg(n); return; }
+        adminLockAsk(title, run);
+      });
+    }
+    else run();
+  }).catch(function(){ cm('m-confirm'); toast('Vérification impossible (connexion). Réessaie.', 1); });
+}
 
 // Désactive un compte (au lieu de le supprimer) : sa fiche est conservée
 // mais marquée disabled:true, ce qui lui coupe l'accès immédiatement (voir
@@ -12393,9 +12539,13 @@ function askDisableUser(uid,name){
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
   if(cfBtn){ cfBtn.textContent='🚫 Oui, désactiver'; cfBtn.style.background='var(--red)'; cfBtn.style.color='#fff'; }
   cfCb=function(){
-    fbu('users/'+uid, {disabled:true, disabledAt:Date.now()}).then(function(){
-      cm('m-confirm');renderAdmin();toast('🚫 Collaborateur désactivé');
-    });
+    var doIt = function(){
+      fbu('users/'+uid, {disabled:true, disabledAt:Date.now()}).then(function(){
+        cm('m-confirm');renderAdmin();toast('🚫 Collaborateur désactivé');
+      });
+    };
+    if(me && uid === me.uid){ toast('Tu ne peux pas désactiver ton propre compte.', 1); return; }
+    adminLockGuardUser(uid, 'Désactiver "'+name+'"', doIt);
   };
   om('m-confirm');
 }
@@ -12414,7 +12564,11 @@ function askDeleteUserPermanently(uid,name){
   document.getElementById('cf-msg').textContent='Sa fiche sera effacée pour de bon (droits, historique de nom...). Il/elle restera bloqué(e) à la connexion, comme pour un compte désactivé.';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
   if(cfBtn){ cfBtn.textContent='🗑 Oui, supprimer'; cfBtn.style.background='var(--red)'; cfBtn.style.color='#fff'; }
-  cfCb=function(){fbd('users/'+uid);cm('m-confirm');renderAdmin();toast('🗑 Fiche supprimée définitivement');};
+  cfCb=function(){
+    var doIt = function(){ fbd('users/'+uid);cm('m-confirm');renderAdmin();toast('🗑 Fiche supprimée définitivement'); };
+    if(me && uid === me.uid){ toast('Tu ne peux pas supprimer ton propre compte.', 1); return; }
+    adminLockGuardUser(uid, 'Supprimer "'+name+'"', doIt);
+  };
   om('m-confirm');
 }
 
@@ -19164,7 +19318,6 @@ function updateGroupNav(name){
 
 // Droit « Production » : visible par défaut pour tous, masqué seulement si le droit est explicitement retiré (false)
 function prodGroupAllowed(){
-  if(iAm) return true;
   return !(me_perms && me_perms['tabs_production'] === false);
 }
 // Si l'utilisateur n'a pas le droit Production alors que c'est le groupe affiché, on l'envoie sur le premier groupe auquel il a droit
@@ -19202,12 +19355,12 @@ function redirectIfProductionHidden(){
 function applyTabPermsGroups(){
   RIGHTS_TREE.forEach(function(top){
     var gb = document.getElementById('grp-'+top.key);
-    var topOn = iAm || rtTopOn(me_perms, isDir, top);
+    var topOn = (iAm && top.key === 'admin') || rtTopOn(me_perms, isDir, top);
     if(gb) gb.style.display = topOn ? '' : 'none';
     (top.subs||[]).forEach(function(sub){
       if(sub.btn.indexOf('dash-tab-') === 0) return; // géré par dashApplyRights (pôle numérique)
       var sb = document.getElementById(sub.btn);
-      if(sb) sb.style.display = (iAm || rtSubOn(me_perms, isDir, sub)) ? '' : 'none';
+      if(sb) sb.style.display = ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, isDir, sub)) ? '' : 'none';
     });
   });
   try { dashApplyRights(); } catch(e){}
