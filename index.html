@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1900';
+var APP_VERSION = '2026.12.11-2000';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3123,6 +3123,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:157, d:'11/12/2026', tag:'prod', t:'Sachets : composition et comptage par sachet', x:'Quand on ajoute l\'étape « Conditionnement (sachet) » à une commande, on décrit la composition par format (individuel, par 10, 50, 100 ou un mélange comme 5 × 10 + 2 × 25) avec un contrôle du total. En production, l\'opérateur indique combien de sachets de chaque type il a terminés ; les statistiques comptent maintenant des sachets (4 sachets au lieu de 55 pièces). Les étapes déjà ajoutées gardent l\'ancien fonctionnement.'},
   {n:156, d:'11/12/2026', tag:'stats', t:'Statistiques : fin du classement, ma ligne + moyenne de l\'équipe', x:'La production par collaborateur n\'est plus un classement (plus de rangs ni de barres). Chaque collaborateur voit sa ligne et la moyenne de l\'équipe ; les admins voient tout le monde par ordre alphabétique, avec la moyenne. Nouvelle case « Voit la production de tous les collaborateurs » dans la fiche de droits.'},
   {n:155, d:'11/12/2026', tag:'admin', t:'Admin › Droits : le rôle « Direction » disparaît', x:'Il ne reste que Collaborateur et Admin : tout se règle avec les cases de la fiche. Le modèle « Direction » est retiré. Un ancien compte encore en Direction n\'aurait plus de droits par défaut : le passer en Collaborateur ou Admin.'},
   {n:154, d:'11/12/2026', tag:'admin', t:'Admin : onglets pilotés par les cases + code de sécurité', x:'Les cases de la fiche de droits décident maintenant des onglets visibles pour tous les comptes, admins compris (tout reste visible tant que rien n\'est décoché). Admin > Droits reste toujours visible pour un admin. Retirer le rôle Admin à un compte, le désactiver ou le supprimer demande un code de sécurité commun (créé au premier besoin, modifiable depuis la fiche d\'un admin). Le dernier admin actif ne peut jamais être retiré, désactivé ni supprimé. Les actions (valider les réimpressions, alertes, saisie des suivis…) sont aussi réglables par case pour un admin.'},
@@ -15300,7 +15301,7 @@ function rptRenderTotals(data){
     esupRowsHtml = '<div style="border-top:1px solid var(--brd);margin:10px 0 6px"></div>'+
       '<div style="font-size:.72rem;color:var(--mut);margin-bottom:4px">📦 Étapes supplémentaires — comptées à part, non incluses dans le total ci-dessus</div>'+
       Object.keys(esupWkT.byKey).map(function(k){
-        return '<div class="rpt-totals-row"><span>'+esupLabel(k)+'</span><span>'+esupWkT.byKey[k].toLocaleString('fr-FR')+' pcs</span></div>';
+        return '<div class="rpt-totals-row"><span>'+esupLabel(k)+'</span><span>'+esupWkT.byKey[k].toLocaleString('fr-FR')+' '+esupUnit(k)+'</span></div>';
       }).join('');
   }
   el.innerHTML = '<div class="rpt-totals">'+
@@ -20788,8 +20789,9 @@ function esupRefreshAll(){
   if(document.getElementById('dep-cmd-list') && curTab==='depiautage') renderDepCmdList();
 }
 
-function esupActivate(cmdId, key, formats, note){
+function esupActivate(cmdId, key, formats, note, plan){
   var o = {req:true, at:Date.now(), by:getMyName(), formats:(formats&&formats.length)?formats:null, note:note||null};
+  if(plan && plan.length) o.plan = plan;
   return fbu(esupPath(cmdId,key), o).then(function(){
     toast('✅ '+esupInfo(key).label+' ajoutée à la commande');
     esupReevaluate(cmdId);
@@ -20867,6 +20869,7 @@ function esupOpenTerm(cmdId, key, sid){
     if(sa.status === 'done'){ toast('Cette saisie est déjà terminée', 1); esupRefreshAll(); return; }
     var max = esupMaxFor(c, key, sa.format, sid);
     if(max <= 0){ toast('Cette étape est déjà complète pour ce format — supprime cette saisie (✕).', 1); return; }
+    if(esupIsLots(key) && esupPlanLines(c, key, sa.format)){ esupOpenTermLots(c, key, sa, sid); return; }   // sachets : composition par type
     var pr = esupProgress(c, key), f = pr.fmts.filter(function(x){ return esupNorm(x.format)===esupNorm(sa.format); })[0] || {cmd:0, fait:0};
     var legacy = parseInt(sa.qty)||0, pre = legacy > 0 ? Math.min(legacy, max) : '';
     window._esupTerm = {cmdId:cmdId, key:key, sid:sid};
@@ -20884,6 +20887,7 @@ function esupOpenTerm(cmdId, key, sid){
 }
 function esupTermConfirm(){
   var T = window._esupTerm; if(!T) return;
+  if(T.lots){ esupTermConfirmLots(T); return; }
   var inp = document.getElementById('esup-term-in'), errEl = document.getElementById('esup-term-err');
   function err(m){ if(errEl) errEl.textContent = m; }
   var q = parseInt(String(inp ? inp.value : '').replace(/\s/g,''));
@@ -20961,7 +20965,7 @@ function esupEachSaisie(cmdObj, cb){
 function esupWeekTotals(cmdObj, prefix){
   var out = {byDay:[{},{},{},{},{}], byKey:{}, any:false};
   esupEachSaisie(cmdObj, function(c, k, sa){
-    var q = parseInt(sa.qty)||0;
+    var q = esupStatQty(k, sa);
     if(qtyRulesOn() && sa.status !== 'done') return;
     if(q <= 0 || String(sa.slot||'').indexOf(prefix+'/') !== 0) return;
     var ps = esupParseSlot(sa.slot);
@@ -21277,7 +21281,7 @@ function esupStatsByUid(cmdObj, firstDay, lastDay){
   var out = {};
   esupEachSaisie(cmdObj, function(c, k, sa){
     if(sa.status !== 'done') return;
-    var q = parseInt(sa.qty)||0;
+    var q = esupStatQty(k, sa);
     var ps = esupParseSlot(sa.slot);
     if(!ps || ps.base !== 'reports' || q <= 0) return;
     var dk = statsWkDayKey(ps.wk, ps.di);
@@ -21288,7 +21292,7 @@ function esupStatsByUid(cmdObj, firstDay, lastDay){
   return out;
 }
 // "🗂️ cartonnette 6 000 · 🚶️ sachet 1 200" (ordre du catalogue)
-function esupMapLabel(map){
+function esupMapLabel(map, withUnit){
   var keys = Object.keys(map||{}).filter(function(k){ return (map[k]||0) > 0; });
   if(!keys.length) return '';
   var order = esupCatalogue(true).map(function(x){ return x.key; });
@@ -21296,7 +21300,7 @@ function esupMapLabel(map){
     var ia = order.indexOf(a), ib = order.indexOf(b);
     return (ia<0?999:ia)-(ib<0?999:ib);
   });
-  return keys.map(function(k){ return esupShort(k)+' '+map[k].toLocaleString('fr-FR'); }).join(' · ');
+  return keys.map(function(k){ return esupShort(k)+' '+map[k].toLocaleString('fr-FR')+(withUnit ? ' '+esupUnit(k) : ''); }).join(' · ');
 }
 function esupCurrentWeekTotals(){
   if(!rptUid || !rptStoreUid || !rptWeekStart) return {byDay:[{},{},{},{},{}], byKey:{}, any:false};
@@ -21324,6 +21328,220 @@ function esupCardHtml(c){
   }).join('');
   return '<div class="esup-card"><div class="esup-card-t">📦 Étapes supplémentaires</div><div class="esup-chips">'+chips+'</div></div>';
 }
+// ── Sachets : composition (lots) ──────────────────────────────────────────
+// Pour l'étape « sachet » uniquement : à l'ajout, on décrit la composition (N sachets de P pièces, par format) ;
+// l'opérateur déclare ensuite combien de sachets de chaque type il a terminés. Les statistiques comptent des SACHETS.
+// Une étape sans composition (ajoutée avant cette mise à jour) garde l'ancien fonctionnement : 1 pièce = 1 sachet.
+function esupIsLots(key){ return key === 'sachet'; }
+function esupUnit(key){ return key === 'sachet' ? 'sachets' : 'pcs'; }
+// Quantité comptée dans les statistiques / totaux : sachets pour une saisie à composition, pièces sinon
+function esupStatQty(key, sa){
+  if(esupIsLots(key) && sa && sa.sachets !== undefined && sa.sachets !== null) return parseInt(sa.sachets)||0;
+  return parseInt(sa && sa.qty)||0;
+}
+function esupLotKey(par){ return 'p'+par; }
+// Composition d'un format : [{par, n}] (même contenance regroupée), ou null si aucune composition
+function esupPlanLines(c, key, format){
+  var e = c && c.etapesSup && c.etapesSup[key]; var pl = e && e.plan;
+  if(!pl) return null;
+  if(!Array.isArray(pl)) pl = Object.keys(pl).map(function(i){ return pl[i]; });
+  var by = {}, order = [];
+  pl.forEach(function(x){
+    if(!x || esupNorm(x.format) !== esupNorm(format)) return;
+    var par = parseInt(x.par)||0, n = parseInt(x.n)||0;
+    if(par <= 0 || n <= 0) return;
+    if(!by[par]){ by[par] = {par:par, n:0}; order.push(par); }
+    by[par].n += n;
+  });
+  if(!order.length) return null;
+  order.sort(function(a,b){ return a-b; });
+  return order.map(function(par){ return by[par]; });
+}
+// Sachets déjà terminés par contenance (saisies terminées du format, hors excludeSid)
+function esupLotsDone(c, key, format, excludeSid){
+  var out = {};
+  esupSaisieList(c, key).forEach(function(sa){
+    if(sa.id === excludeSid || sa.status !== 'done' || esupNorm(sa.format) !== esupNorm(format) || !sa.lots) return;
+    Object.keys(sa.lots).forEach(function(k){
+      var par = parseInt(String(k).replace(/^p/,''))||0;
+      if(par > 0) out[par] = (out[par]||0) + (parseInt(sa.lots[k])||0);
+    });
+  });
+  return out;
+}
+// [{par, n (prévus), done, reste}]
+function esupLotsReste(c, key, format, excludeSid){
+  var pl = esupPlanLines(c, key, format); if(!pl) return null;
+  var d = esupLotsDone(c, key, format, excludeSid);
+  return pl.map(function(L){ var dn = Math.min(d[L.par]||0, L.n); return {par:L.par, n:L.n, done:dn, reste:L.n - dn}; });
+}
+function esupLotsText(sa){
+  if(!sa || !sa.lots) return '';
+  return Object.keys(sa.lots).map(function(k){ return {par:parseInt(String(k).replace(/^p/,''))||0, n:parseInt(sa.lots[k])||0}; })
+    .filter(function(x){ return x.n > 0; }).sort(function(a,b){ return a.par-b.par; })
+    .map(function(x){ return x.n+' × '+x.par; }).join(' + ');
+}
+// « 55 pcs » ou, pour une saisie à composition, « 4 sachets (55 pcs) »
+function esupQtyText(key, sa){
+  var q = parseInt(sa && sa.qty)||0;
+  if(esupIsLots(key) && sa && sa.sachets !== undefined && sa.sachets !== null) return (parseInt(sa.sachets)||0)+' sachets ('+q+' pcs)';
+  return q+' pcs';
+}
+// -- Fenêtre d'ajout : composition par format --
+window._esupPlan = null;
+function esupPlanBuild(fmts){
+  var map = {}, order = [];
+  fmts.forEach(function(f){
+    var n = esupNorm(f.format);
+    if(!map[n]){ map[n] = {format:f.format, qty:0}; order.push(n); }
+    map[n].qty += parseInt(f.qty)||0;
+  });
+  var lines = {};
+  order.forEach(function(n){ lines[n] = [{par:1, n:map[n].qty}]; });
+  return {map:map, order:order, lines:lines};
+}
+function esupPlanPresetLines(qty, p){
+  if(p <= 1) return [{par:1, n:qty}];
+  if(qty < p) return [{par:qty, n:1}];
+  var out = [], n = Math.floor(qty/p), r = qty % p;
+  if(n > 0) out.push({par:p, n:n});
+  if(r > 0) out.push({par:r, n:1});
+  return out;
+}
+function esupPlanSum(lines){ var t = 0; lines.forEach(function(L){ t += (parseInt(L.par)||0)*(parseInt(L.n)||0); }); return t; }
+function esupPlanChosenNorms(){
+  var all = window._esupFmts || [], cbs = document.querySelectorAll('.esup-fmt-cb'), out = [];
+  function add(f){ var n = esupNorm(f); if(out.indexOf(n) < 0) out.push(n); }
+  if(!cbs.length){ all.forEach(add); return out; }
+  cbs.forEach(function(cb){ if(cb.checked) add(all[parseInt(cb.getAttribute('data-i'))]); });
+  return out;
+}
+function esupPlanTotHtml(P, n){
+  var f = P.map[n], tot = esupPlanSum(P.lines[n]), ok = tot === f.qty;
+  return '<span style="color:'+(ok?'var(--grn)':'var(--red)')+';font-weight:800">Total : '+tot.toLocaleString('fr-FR')+' / '+f.qty.toLocaleString('fr-FR')+' pcs '+(ok?'✓':'✗')+'</span>';
+}
+function esupPlanRender(){
+  var box = document.getElementById('esup-plan-box'); if(!box || !window._esupPlan) return;
+  var P = window._esupPlan, norms = esupPlanChosenNorms();
+  var st = 'width:64px;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:6px 8px;outline:none;text-align:center';
+  var h = '<div style="font-size:.78rem;font-weight:800;margin:12px 0 4px">Composition des sachets</div>';
+  norms.forEach(function(n){
+    var f = P.map[n]; if(!f) return;
+    var idx = P.order.indexOf(n);
+    h += '<div style="border:1.5px solid var(--brd);border-radius:10px;padding:8px 10px;margin-bottom:8px">'+
+      '<div style="font-size:.84rem;font-weight:800;margin-bottom:6px">'+esc(f.format)+' <span style="color:var(--mut);font-weight:600">· '+f.qty.toLocaleString('fr-FR')+' pcs</span></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+
+        [[1,'Individuel'],[10,'Par 10'],[50,'Par 50'],[100,'Par 100']].map(function(b){ return '<button type="button" class="esup-btn" onclick="esupPlanPreset('+idx+','+b[0]+')">'+b[1]+'</button>'; }).join('')+
+      '</div>'+
+      P.lines[n].map(function(L, li){
+        return '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:.84rem">'+
+          '<input type="number" inputmode="numeric" min="1" value="'+(L.n||'')+'" oninput="esupPlanEdit('+idx+','+li+',\'n\',this.value)" style="'+st+'"> sachet(s) de '+
+          '<input type="number" inputmode="numeric" min="1" value="'+(L.par||'')+'" oninput="esupPlanEdit('+idx+','+li+',\'par\',this.value)" style="'+st+'"> pcs '+
+          '<button type="button" class="esup-btn del" onclick="esupPlanDel('+idx+','+li+')">✕</button></div>';
+      }).join('')+
+      '<button type="button" class="esup-btn" onclick="esupPlanAdd('+idx+')">＋ Autre conditionnement</button>'+
+      '<div id="esup-plan-tot-'+idx+'" style="margin-top:6px;font-size:.82rem">'+esupPlanTotHtml(P, n)+'</div>'+
+    '</div>';
+  });
+  box.innerHTML = h;
+}
+function esupPlanPreset(idx, p){ var P = window._esupPlan, n = P && P.order[idx]; if(!n) return; P.lines[n] = esupPlanPresetLines(P.map[n].qty, p); esupPlanRender(); }
+function esupPlanAdd(idx){ var P = window._esupPlan, n = P && P.order[idx]; if(!n) return; P.lines[n].push({par:1, n:1}); esupPlanRender(); }
+function esupPlanDel(idx, li){ var P = window._esupPlan, n = P && P.order[idx]; if(!n) return; P.lines[n].splice(li, 1); esupPlanRender(); }
+function esupPlanEdit(idx, li, field, v){
+  var P = window._esupPlan, n = P && P.order[idx]; if(!n || !P.lines[n][li]) return;
+  P.lines[n][li][field] = parseInt(v)||0;
+  var t = document.getElementById('esup-plan-tot-'+idx); if(t) t.innerHTML = esupPlanTotHtml(P, n);
+}
+// Plan à enregistrer pour les formats choisis, ou {err} si un total ne tombe pas juste
+function esupPlanCollect(){
+  var P = window._esupPlan; if(!P) return {plan:null};
+  var out = [], bad = null;
+  esupPlanChosenNorms().forEach(function(n){
+    var f = P.map[n]; if(!f) return;
+    var lines = P.lines[n].filter(function(L){ return (parseInt(L.par)||0) > 0 && (parseInt(L.n)||0) > 0; });
+    if(esupPlanSum(lines) !== f.qty){ bad = bad || ('Le total des sachets de '+f.format+' doit être de '+f.qty+' pcs.'); return; }
+    lines.forEach(function(L){ out.push({format:f.format, par:parseInt(L.par), n:parseInt(L.n)}); });
+  });
+  if(bad) return {err:bad};
+  return {plan:out};
+}
+// -- Fenêtre « Terminer » : sachets terminés par type --
+function esupOpenTermLots(c, key, sa, sid){
+  var rest = esupLotsReste(c, key, sa.format, sid);
+  window._esupTerm = {cmdId:c.id, key:key, sid:sid, lots:true};
+  var st = 'width:76px;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:1rem;padding:8px;outline:none;text-align:center';
+  var h = '<div style="font-size:.86rem;margin-bottom:8px"><strong>'+esc(c.nom||c.cmd||'')+'</strong> · '+esupLabel(key)+' · '+esc(sa.format)+'</div>'+
+    '<div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Indique combien de sachets de chaque type tu as terminés.</div>';
+  rest.forEach(function(L){
+    h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;'+(L.reste<=0?'opacity:.5':'')+'">'+
+      '<div style="flex:1;font-size:.86rem">Sachets de <strong>'+L.par+'</strong> pcs <span style="color:var(--mut)">(reste '+L.reste+' sur '+L.n+')</span></div>'+
+      (L.reste > 0 ? '<input type="text" inputmode="numeric" class="esup-lot-in" data-par="'+L.par+'" data-max="'+L.reste+'" placeholder="0" oninput="esupLotsTotal()" style="'+st+'">' : '<span style="font-size:.78rem;color:var(--grn);font-weight:800">✅ fait</span>')+
+    '</div>';
+  });
+  h += '<div id="esup-lot-tot" style="font-size:.84rem;font-weight:800;margin:6px 0"></div>'+
+    '<div id="esup-term-err" style="color:var(--red);font-size:.8rem;min-height:1em"></div>'+
+    '<button onclick="esupTermConfirm()" style="width:100%;margin-top:6px;padding:12px;border-radius:10px;border:none;background:var(--grn);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:.95rem;cursor:pointer">✅ Terminer</button>';
+  esupOpenModal('Terminer', h);
+  esupLotsTotal();
+}
+function esupLotsRead(){
+  var lots = {}, sachets = 0, pcs = 0;
+  document.querySelectorAll('.esup-lot-in').forEach(function(inp){
+    var par = parseInt(inp.getAttribute('data-par'))||0, n = parseInt(String(inp.value).replace(/\s/g,''))||0;
+    if(par > 0 && n > 0){ lots[esupLotKey(par)] = n; sachets += n; pcs += n*par; }
+  });
+  return {lots:lots, sachets:sachets, pcs:pcs};
+}
+function esupLotsTotal(){
+  var r = esupLotsRead(), el = document.getElementById('esup-lot-tot');
+  if(el) el.textContent = r.sachets > 0 ? '= '+r.sachets+' sachet(s) · '+r.pcs.toLocaleString('fr-FR')+' pcs' : '';
+}
+function esupTermConfirmLots(T){
+  var errEl = document.getElementById('esup-term-err');
+  function err(m){ if(errEl) errEl.textContent = m; }
+  var r = esupLotsRead();
+  if(!(r.sachets > 0)){ err('Saisis au moins un sachet terminé.'); return; }
+  err('Vérification…');
+  fbg('commandes/'+T.cmdId).then(function(sn){
+    var c0 = sn.val(); if(!c0){ cm('m-esup'); return; }
+    var c = Object.assign({id:T.cmdId}, c0);
+    var sa = c.etapesSup && c.etapesSup[T.key] && c.etapesSup[T.key].saisies && c.etapesSup[T.key].saisies[T.sid];
+    if(!sa || sa.status === 'done'){ cm('m-esup'); esupRefreshAll(); return; }
+    var rest = esupLotsReste(c, T.key, sa.format, T.sid) || [], bad = null;
+    Object.keys(r.lots).forEach(function(k){
+      var par = parseInt(k.slice(1)), L = rest.filter(function(x){ return x.par === par; })[0];
+      if(!L || r.lots[k] > L.reste) bad = bad || ('Sachets de '+par+' : maximum '+(L ? L.reste : 0)+' (déjà faits par un collègue ?)');
+    });
+    if(bad){ err(bad); return; }
+    fbu(esupPath(T.cmdId,T.key)+'/saisies/'+T.sid, {qty:r.pcs, sachets:r.sachets, lots:r.lots, status:'done', doneAt:Date.now()}).then(function(){
+      cm('m-esup'); window._esupTerm = null;
+      toast('✅ Terminé : '+r.sachets+' sachet(s), '+r.pcs.toLocaleString('fr-FR')+' pcs');
+      esupReevaluate(T.cmdId);
+      esupRefreshAll();
+    });
+  });
+}
+// Admin : rouvrir une saisie à composition terminée (efface ses sachets, à re-saisir via « Terminer »)
+function esupAdminReopenLots(cmdId, key, sid){
+  fbu(esupPath(cmdId,key)+'/saisies/'+sid, {status:'ongoing', doneAt:null, qty:0, sachets:null, lots:null, fixedBy:getMyName(), fixedAt:Date.now()}).then(function(){
+    cm('m-esup'); toast('↩ Saisie rouverte'); esupReevaluate(cmdId); esupRefreshAll();
+  });
+}
+// Résumé « sachets faits / prévus » d'une étape (pour la fiche commande)
+function esupLotsSummary(c, key){
+  if(!esupIsLots(key)) return '';
+  var tf = esupTargetFormats(c, key), seen = {}, out = [];
+  tf.forEach(function(t){
+    var n = esupNorm(t.format); if(seen[n]) return; seen[n] = true;
+    var rest = esupLotsReste(c, key, t.format, null); if(!rest) return;
+    var tot = 0, fait = 0;
+    rest.forEach(function(L){ tot += L.n; fait += L.done; });
+    out.push(esc(t.format)+' : '+fait+'/'+tot+' sachets'+(fait < tot ? ' (reste '+rest.filter(function(L){ return L.reste > 0; }).map(function(L){ return L.reste+' × '+L.par; }).join(' + ')+')' : ''));
+  });
+  return out.join(' · ');
+}
+
 function esupOpenModal(title, html){
   document.getElementById('esup-title').textContent = title;
   document.getElementById('esup-body').innerHTML = html;
@@ -21340,14 +21558,17 @@ function esupOpenActivate(cmdId, key){
   if(fmts.length > 1){
     html += '<div style="font-size:.78rem;font-weight:800;margin-bottom:4px">Formats concernés</div>'+
       fmts.map(function(f,i){
-        return '<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><input type="checkbox" class="esup-fmt-cb" data-i="'+i+'" checked style="width:18px;height:18px"> <strong>'+esc(f.format)+'</strong> <span style="color:var(--mut)">'+(parseInt(f.qty)||0)+' pcs</span></label>';
+        return '<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><input type="checkbox" class="esup-fmt-cb" data-i="'+i+'" checked onchange="esupPlanRender()" style="width:18px;height:18px"> <strong>'+esc(f.format)+'</strong> <span style="color:var(--mut)">'+(parseInt(f.qty)||0)+' pcs</span></label>';
       }).join('');
   }
+  if(esupIsLots(key)) html += '<div id="esup-plan-box"></div>';
   html += '<div style="font-size:.78rem;font-weight:800;margin:10px 0 4px">Note (facultatif)</div>'+
     '<input type="text" id="esup-note" maxlength="120" placeholder="ex. sachet zip 10×15" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 10px;outline:none">'+
     '<button onclick="esupActivateConfirm(\''+cmdId+'\',\''+key+'\')" style="width:100%;margin-top:12px;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;cursor:pointer">✅ Ajouter cette étape à la commande</button>';
   window._esupFmts = fmts.map(function(f){ return f.format; });
+  window._esupPlan = esupIsLots(key) ? esupPlanBuild(fmts) : null;
   esupOpenModal(esupLabel(key), html);
+  if(esupIsLots(key)) esupPlanRender();
 }
 function esupActivateConfirm(cmdId, key){
   var all = window._esupFmts || [];
@@ -21359,9 +21580,15 @@ function esupActivateConfirm(cmdId, key){
     if(!chosen.length){ toast('Choisis au moins un format', 1); return; }
   }
   var note = (document.getElementById('esup-note')||{}).value || '';
+  var plan = null;
+  if(esupIsLots(key)){
+    var pc = esupPlanCollect();
+    if(pc.err){ toast(pc.err, 1); return; }
+    plan = pc.plan;
+  }
   cm('m-esup');
   // null = tous les formats badges (comportement par défaut, y compris si un format est ajouté plus tard)
-  esupActivate(cmdId, key, chosen.length === all.length ? null : chosen, note.trim());
+  esupActivate(cmdId, key, chosen.length === all.length ? null : chosen, note.trim(), plan);
 }
 function esupOpenManager(cmdId, key){
   var c = esupCmd(cmdId);
@@ -21386,6 +21613,13 @@ function esupOpenManager(cmdId, key){
     html += '<div style="font-size:.76rem;font-weight:800;margin:8px 0 3px">Saisies</div>'+
       sa.map(function(s){
         var d = esupSlotDate(s) ? new Date(esupSlotDate(s)).toLocaleDateString('fr-FR') : '';
+        if(qtyRulesOn() && isDir && esupIsLots(key) && esupPlanLines(c, key, s.format)){
+          return '<div style="font-size:.8rem;padding:5px 0;border-top:1px solid var(--brd)">'+(s.status==='done'?'✅':'🟡')+' '+esc(s.format)+' <span style="color:var(--mut)">· '+esc(esupOwnerName(s))+' · '+d+'</span>'+
+            (s.status==='done' ? '<div style="margin-top:3px"><strong>'+esupQtyText(key, s)+'</strong> <span style="color:var(--mut)">'+esupLotsText(s)+'</span></div>' : '<div style="margin-top:3px;color:var(--mut)">en cours (sachets à saisir avec Terminer)</div>')+
+            '<div style="display:flex;gap:6px;margin-top:4px">'+
+              (s.status==='done' ? '<button class="esup-btn ok" style="flex:1" onclick="esupAdminReopenLots(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">↩ Rouvrir pour corriger</button>' : '<button class="esup-btn ok" style="flex:1" onclick="cm(\'m-esup\');esupOpenTerm(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">✅ Terminer</button>')+
+              '<button class="esup-btn del" onclick="esupAdminDelSaisie(\''+cmdId+'\',\''+key+'\',\''+esc(s.id)+'\')">🗑</button></div></div>';
+        }
         if(qtyRulesOn() && isDir){
           return '<div style="font-size:.8rem;padding:5px 0;border-top:1px solid var(--brd)">'+(s.status==='done'?'✅':'🟡')+' '+esc(s.format)+' <span style="color:var(--mut)">— '+esc(esupOwnerName(s))+(esupSlotDate(s)?' · '+new Date(esupSlotDate(s)).toLocaleDateString('fr-FR'):'')+'</span>'+
             '<div style="display:flex;gap:6px;margin-top:4px;align-items:center"><input type="number" min="0" inputmode="numeric" id="esupadm-q-'+esc(s.id)+'" value="'+(parseInt(s.qty)||0)+'" style="width:90px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:6px">'+
@@ -21504,7 +21738,7 @@ function esupSlotInner(wk, di, hi, canEdit){
     var s = r.s, c = r.c, done = s.status === 'done';
     var q = parseInt(s.qty)||0;
     var rulesOn = qtyRulesOn();
-    if(!rulesOn || done) recap[r.key] = (recap[r.key]||0) + q;
+    if(!rulesOn || done) recap[r.key] = (recap[r.key]||0) + esupStatQty(r.key, s);
     var max = esupMaxFor(Object.assign({id:r.cmdId}, c), r.key, s.format, r.sid);
     if(rulesOn){
       // Règles de quantité : saisie en cours = « 0 / saisie à la fin » ; terminée = verrouillée (pas de « Rouvrir »)
@@ -21513,7 +21747,7 @@ function esupSlotInner(wk, di, hi, canEdit){
         '<div style="font-size:.74rem;color:var(--mut);margin-top:2px">'+esc(c.site||'')+' · '+esc(c.cmd||'')+' · <strong>'+esc(s.format)+'</strong></div>'+
         '<div class="esup-row-bot">'+
           (done
-            ? '<span style="font-weight:800;font-size:.9rem">'+q+' pcs</span> <span style="font-size:.74rem;color:var(--grn);font-weight:800">✅ terminé</span>'
+            ? '<span style="font-weight:800;font-size:.9rem">'+esupQtyText(r.key, s)+'</span> <span style="font-size:.74rem;color:var(--grn);font-weight:800">✅ terminé</span>'
             : (q > 0
                 ? '<span style="font-weight:800;font-size:.9rem">'+q+' pcs</span> <span style="font-size:.74rem;color:var(--acc);font-weight:800">🟡 à valider (non compté tant que pas terminé)</span>'
                 : '<span style="font-weight:700;font-size:.78rem;color:var(--mut)">0 / saisie à la fin</span> <span style="font-size:.74rem;color:var(--acc);font-weight:800">🟡 en cours</span>'))+
@@ -21537,7 +21771,7 @@ function esupSlotInner(wk, di, hi, canEdit){
   var recapKeys = Object.keys(recap);
   if(recapKeys.length){
     html += '<div style="font-size:.72rem;color:var(--mut);margin-top:6px">Total du créneau : '+
-      recapKeys.map(function(k){ return esupShort(k)+' '+recap[k]+' pcs'; }).join(' · ')+'</div>';
+      recapKeys.map(function(k){ return esupShort(k)+' '+recap[k]+' '+esupUnit(k); }).join(' · ')+'</div>';
   }
   if(hasOpts){
     html += '<button class="esup-btn" style="width:100%;margin-top:8px;padding:9px" onclick="esupOpenPicker(\''+wk+'\','+di+','+hi+')">＋ Ajouter une étape supplémentaire</button>';
@@ -21608,7 +21842,7 @@ function esupDetailHtml(c){
         sl.map(function(x){
           var q = parseInt(x.qty)||0, dn = x.status==='done';
           var d = esupSlotDate(x) ? new Date(esupSlotDate(x)).toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'}) : '';
-          var right = dn ? '<strong>'+q+' pcs</strong> <span style="color:var(--grn);font-weight:800">✅</span>'
+          var right = dn ? '<strong>'+esupQtyText(k, x)+'</strong> <span style="color:var(--grn);font-weight:800">✅</span>'
             : '<span style="color:var(--red);font-weight:800">'+(q>0 ? q+' pcs saisis — ' : '')+'⚠ pas terminée'+(rOn?' (non comptée)':'')+'</span>';
           return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.78rem;border-top:1px dashed var(--brd)"><span><strong>'+esc(esupOwnerName(x))+'</strong> <span style="color:var(--mut)">· '+d+' · '+esc(x.format||'')+'</span></span><span style="text-align:right">'+right+'</span></div>';
         }).join('')+'</div>';
@@ -21616,6 +21850,7 @@ function esupDetailHtml(c){
     return '<div style="padding:6px 0;border-top:1px solid var(--brd);font-size:.82rem'+(sl.length?';cursor:pointer':'')+'"'+(sl.length?' onclick="var e=document.getElementById(\'esup-det-'+esc(k)+'\');if(e)e.style.display=e.style.display===\'none\'?\'\':\'none\'"':'')+'><strong>'+esupLabel(k)+'</strong>'+(sl.length?' <span style="font-size:.7rem;color:var(--mut)">▾ détail par producteur</span>':'')+' — '+
       (pr.complete ? '<span style="color:var(--grn);font-weight:800">✅ terminée'+(pr.clos?' (clôturée)':'')+'</span>' : '<span style="color:var(--acc);font-weight:800">⏳ '+esupProgText(pr)+'</span>')+
       (det ? '<div style="font-size:.74rem;color:var(--mut);margin-top:2px">'+det+'</div>' : '')+
+      (esupLotsSummary(c, k) ? '<div style="font-size:.74rem;color:var(--mut)">🚶️ '+esupLotsSummary(c, k)+'</div>' : '')+
       (pr.note ? '<div style="font-size:.74rem;color:var(--mut)">📝 '+esc(pr.note)+'</div>' : '')+
       list+'</div>';
   }).join('');
@@ -24934,7 +25169,7 @@ function loadStats(){
               +'<span>📦 Moy. par cmd : <strong style="color:var(--txt)">'+perCmd.toLocaleString('fr-FR')+' pcs</strong></span>'
             +'</div>'
             +(o.etapes && esupMapLabel(o.etapes)
-              ? '<div style="font-size:.75rem;color:var(--mut);margin-top:6px">📦 Étapes (hors total) : <strong style="color:var(--acc)">'+esupMapLabel(o.etapes)+'</strong> pcs</div>'
+              ? '<div style="font-size:.75rem;color:var(--mut);margin-top:6px">📦 Étapes (hors total) : <strong style="color:var(--acc)">'+esupMapLabel(o.etapes, true)+'</strong></div>'
               : '')
           +'</div>';
         };
@@ -25239,8 +25474,8 @@ function exportStatsPDF(){
       row('   dont Semi '+s.semi+' · Auto '+s.auto+' · Table '+s.table+' · '+Object.keys(s.cmds).length+' cmd(s)', '', MUT);
       if(s.etapes && esupMapLabel(s.etapes)){
         // pas d'emoji dans le PDF (police standard) : libellés sans icône
-        var etTxt = Object.keys(s.etapes).map(function(k){ return esupInfo(k).label+' '+s.etapes[k]; }).join(' · ');
-        row('   Etapes (hors total) : '+etTxt+' pcs', '', MUT);
+        var etTxt = Object.keys(s.etapes).map(function(k){ return esupInfo(k).label+' '+s.etapes[k]+' '+esupUnit(k); }).join(' · ');
+        row('   Etapes (hors total) : '+etTxt, '', MUT);
       }
     });
   }
