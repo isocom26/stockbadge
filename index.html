@@ -2142,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-1200';
+var APP_VERSION = '2026.12.11-1330';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2582,7 +2582,7 @@ function getCachedPerms(uid){
 // Rafraîchit le nom affiché en haut et dans Mon compte (après lecture de la fiche)
 function myNameRefreshUi(){
   try{
-    if(!me || iAm) return;
+    if(!me || (iAm && isAdminEmail(me.email))) return;
     var nm = getMyName();
     var a = document.getElementById('uav'); if(a) a.textContent = (nm || '?').slice(0,2).toUpperCase();
     var n = document.getElementById('uname'); if(n) n.textContent = nm;
@@ -2895,8 +2895,8 @@ auth.onAuthStateChanged(function(u) {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
-    document.getElementById('uav').textContent = iAm ? 'AL' : (u.displayName || u.email || '?').slice(0,2).toUpperCase();
-    document.getElementById('uname').textContent = iAm ? 'ALEX' : (u.displayName || u.email.split('@')[0]);
+    document.getElementById('uav').textContent = (iAm && isAdminEmail(u.email)) ? 'AL' : (u.displayName || u.email || '?').slice(0,2).toUpperCase();
+    document.getElementById('uname').textContent = (iAm && isAdminEmail(u.email)) ? 'ALEX' : (u.displayName || u.email.split('@')[0]);
     document.getElementById('abadge').style.display = (iAm||isDir) ? 'inline' : 'none';
     document.getElementById('abadge').textContent = iAm ? 'Admin' : 'Direction';
     saveQuickProfile(u.email, u.displayName);
@@ -2943,7 +2943,7 @@ auth.onAuthStateChanged(function(u) {
         freshMachineType = ud.machineType || 'semi';
         freshPole = ud.pole || 'badges';
         freshNumHelp = ud.numHelp === true;
-        me_dispName = ud.dispName || ''; myNameRefreshUi();
+        me_dispName = ud.dispName || ((ud.role === 'admin' && !isAdminEmail(u.email)) ? (ud.name || '') : ''); myNameRefreshUi();
         // Garde la fiche /users à jour : e-mail changé (Mon compte) et titre du compte admin
         try {
           var upd = {};
@@ -3121,7 +3121,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
-  {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). Un compte passé Admin n\'est plus modifiable depuis cette fiche : le retour en arrière se fait dans la base Firebase.'},
+  {n:153, d:'11/12/2026', tag:'admin', t:'Admin › Droits : rôle « Admin » disponible', x:'Dans la fiche d\'un collaborateur, la liste « Rôle » propose maintenant « Admin » (même accès complet que le compte administrateur). La fiche d\'un admin est complète comme celle des autres collaborateurs (nom, rôle, pôle, droits) : on peut le repasser en Direction ou Collaborateur, sauf son propre compte.'},
   {n:152, d:'11/12/2026', tag:'all', t:'Pôle numérique : lancer plusieurs formats d\'un coup', x:'En ajoutant une commande dans Sublimation ou Stickers, des cases à cocher permettent de lancer plusieurs formats ensemble (rien n\'est coché au départ, « Tout cocher » disponible). Les formats lancés ensemble se terminent d\'un seul bouton « Terminer le groupe », avec une quantité modifiable par format. Pour les stickers, une référence présente sur deux lignes du bon reste en deux lignes. Le pôle badges ne change pas.'},
   {n:151, d:'11/12/2026', tag:'dashboard', t:'Détail commande : même référence sur deux lignes', x:'Quand une commande contient la même référence sur deux lignes (ex. MAG8054 en 45 et 40 pour deux finitions), le détail affichait « 85/40 dépasse ». Les deux quantités sont maintenant additionnées : 85/85.'},
   {n:150, d:'10/12/2026', tag:'all', t:'Pôle numérique : commandes Stickers (U-Stickers, site UST)', x:'Scanne le QR du bon de commande UST (ex. UST-00211 | 09/12 | VBM-MONO x100 | …) : les lignes restent séparées, même quand une référence apparaît deux fois. Le rapport du pôle numérique a un nouveau bloc « Stickers » à côté de « Sublimation ». L\'admin choisit le poste de chaque produit numérique (Admin › Formats par pôle) et peut coller une liste de codes d\'un coup. Pas de stock ni de déduction pour les stickers. Le pôle badges ne change pas.'},
@@ -3683,13 +3683,15 @@ function applyTabPerms(){
 function userDispName(u, uid){
   u = u || {};
   if(me && uid && uid === me.uid && iAm) return getMyName();
-  if(u.role === 'admin' || (typeof isAdminEmail === 'function' && isAdminEmail(u.email))) return 'ALEX';
+  if(typeof isAdminEmail === 'function' && isAdminEmail(u.email)) return 'ALEX';
+  // Autre compte passé Admin (ex. Antoine) : il garde son propre nom (avant, tous les admins s'affichaient « ALEX »)
+  if(u.role === 'admin') return u.dispName || u.name || u.email || uid || '?';
   return u.name || u.email || uid || '?';
 }
 // Nom choisi par un admin dans Admin › Droits (champ additif users/{uid}/dispName) : prioritaire pour le compte concerné ; sans lui, comportement inchangé
 var me_dispName = '';
 function getMyName(){
-  if(iAm) return 'ALEX';
+  if(iAm && (!me || isAdminEmail(me.email))) return 'ALEX';
   return me ? (me_dispName || me.displayName || me.email.split('@')[0]) : '—';
 }
 var PRODUCT_FORMATS = [];   // rempli depuis Firebase (« referentiel ») au démarrage : voir refBoot()
@@ -12277,7 +12279,9 @@ function openPermsPanel(uid){
     var name = isAdm ? userDispName(u, uid) : (u.name||u.email||uid);
     document.getElementById('cf-title').textContent = '⚙️ ' + name;
     var curJob = u.jobTitle || '';
-    if(isAdm){
+    // Tous les admins (toi compris) ont maintenant la fiche complète. L'ancienne fiche réduite est désactivée.
+    var reducedAdminForm = false;
+    if(isAdm && reducedAdminForm){
       document.getElementById('cf-msg').innerHTML =
         '<div style="text-align:left;margin-top:8px"><div style="font-size:.76rem;color:var(--mut);margin-bottom:10px">Compte administrateur : accès complet, rôle et droits non modifiables.</div>'+
         '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Poste / Titre</label>'+
@@ -12307,9 +12311,9 @@ function openPermsPanel(uid){
       '<div style="font-size:.7rem;color:var(--mut);margin-bottom:10px">Les anciens rapports et historiques gardent l\'ancien nom. Le mot de passe et l\'e-mail se changent dans « Mon compte » par l\'utilisateur lui-même.</div>'+
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Rôle</label>'+
       '<select id="perm-role" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px">'+
-        '<option value="employee"'+(u.role==='employee'||!u.role?' selected':'')+'>👷 Collaborateur</option>'+
+        '<option value="employee"'+((u.role==='employee'||!u.role)?' selected':'')+'>👷 Collaborateur</option>'+
         '<option value="direction"'+(u.role==='direction'?' selected':'')+'>👔 Direction (accès complet sauf rapport prod.)</option>'+
-        (iAm ? '<option value="admin">🛡️ Admin (mêmes droits que toi, non modifiable ensuite depuis l\'app)</option>' : '')+
+        (iAm ? '<option value="admin"'+(u.role==='admin'?' selected':'')+'>🛡️ Admin (accès complet, mêmes droits que toi)</option>' : '')+
       '</select>'+
       '<label style="font-size:.78rem;color:var(--mut);display:block;margin-bottom:4px">Pôle</label>'+
       '<select id="perm-pole" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px">'+
@@ -12346,6 +12350,7 @@ function openPermsPanel(uid){
       if(nmVal && nmVal !== (u.name||'')){ nmUpd.name = nmVal; nmUpd.dispName = nmVal; }
       var newRole = document.getElementById('perm-role');
       var roleVal = newRole ? newRole.value : 'employee';
+      if(me && permsUserId === me.uid && roleVal !== 'admin'){ toast('Tu ne peux pas retirer le rôle Admin à ton propre compte.', 1); return; }
       var isProducerEl = document.getElementById('perm-is-producer');
       var isProducerVal = isProducerEl ? isProducerEl.checked : (roleVal==='employee');
       var poleEl = document.getElementById('perm-pole');
