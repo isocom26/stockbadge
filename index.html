@@ -1410,14 +1410,23 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
     <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Les codes produits connus de l'app, rangés par pôle. Un code mal rangé peut envoyer une commande en production alors qu'elle n'en a pas besoin (ou l'inverse) : tu peux ici en ajouter, en déplacer d'un pôle à l'autre ou en retirer.</div>
     <div style="display:flex;gap:8px;margin-bottom:10px">
       <input type="text" id="cf-new-code" placeholder="Nouveau code (ex: B90)" style="flex:1;min-width:0;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px 12px;outline:none;text-transform:uppercase">
-      <select id="cf-new-pole" style="flex:1;min-width:0;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px 8px;outline:none">
+      <select id="cf-new-pole" onchange="fmtNewPoleChanged()" style="flex:1;min-width:0;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px 8px;outline:none">
         <option value="badges">🏅 Badges / Magnets</option>
         <option value="numerique">🖥️ Pôle numérique</option>
         <option value="presentoir">📦 Présentoir</option>
       </select>
     </div>
+    <select id="cf-new-poste" style="display:none;width:100%;box-sizing:border-box;margin-bottom:10px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px 8px;outline:none">
+      <option value="sub">🖨️ Poste : Sublimation (mugs, gourdes…)</option>
+      <option value="stk">🏷️ Poste : Stickers</option>
+    </select>
     <button onclick="addCustomFormat()" style="width:100%;padding:9px;border-radius:8px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem;cursor:pointer;margin-bottom:14px">➕ Ajouter ce code</button>
+    <details style="margin:-6px 0 14px"><summary style="cursor:pointer;font-size:.8rem;color:var(--mut);font-weight:700">📋 Ajouter plusieurs codes d'un coup (collés depuis un tableur)</summary>
+      <textarea id="cf-bulk" rows="5" placeholder="Un code par ligne. Le pôle et le poste choisis plus haut s'appliquent à tous." style="width:100%;box-sizing:border-box;margin-top:8px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px 12px;outline:none;text-transform:uppercase;font-family:inherit"></textarea>
+      <button onclick="addCustomFormatsBulk()" style="width:100%;margin-top:6px;padding:9px;border-radius:8px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:700;font-size:0.89rem;cursor:pointer">➕ Ajouter cette liste</button>
+    </details>
     <div id="fp-tabs" style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap"></div>
+    <select id="fp-poste-filter" onchange="renderCustomFormatsList()" style="display:none;width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 10px;outline:none;margin-bottom:8px"><option value="">Tous les postes</option><option value="stk">🏷️ Stickers seulement</option><option value="sub">🖨️ Sublimation seulement</option></select>
     <input type="text" id="fp-search" oninput="renderCustomFormatsList()" placeholder="🔍 Rechercher un code" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none;margin-bottom:8px;text-transform:uppercase">
     <div id="admin-custom-formats-list" style="max-height:420px;overflow-y:auto"></div>
   </div>
@@ -2133,7 +2142,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.10-1800';
+var APP_VERSION = '2026.12.11-1000';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3112,6 +3121,8 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:151, d:'11/12/2026', tag:'dashboard', t:'Détail commande : même référence sur deux lignes', x:'Quand une commande contient la même référence sur deux lignes (ex. MAG8054 en 45 et 40 pour deux finitions), le détail affichait « 85/40 dépasse ». Les deux quantités sont maintenant additionnées : 85/85.'},
+  {n:150, d:'10/12/2026', tag:'all', t:'Pôle numérique : commandes Stickers (U-Stickers, site UST)', x:'Scanne le QR du bon de commande UST (ex. UST-00211 | 09/12 | VBM-MONO x100 | …) : les lignes restent séparées, même quand une référence apparaît deux fois. Le rapport du pôle numérique a un nouveau bloc « Stickers » à côté de « Sublimation ». L\'admin choisit le poste de chaque produit numérique (Admin › Formats par pôle) et peut coller une liste de codes d\'un coup. Pas de stock ni de déduction pour les stickers. Le pôle badges ne change pas.'},
   {n:149, d:'10/12/2026', tag:'admin', t:'Inventaire : appliquer le comptage validé au stock', x:'Une fois l\'inventaire validé et figé, un bouton « Appliquer l\'inventaire au stock » (admin et direction) remplace le stock de BAT 1 par le total compté : cartons fermés, cartons ouverts et bacs de production. Un aperçu avant/après est affiché et il faut taper APPLIQUER. L\'état d\'avant est sauvegardé et l\'admin peut annuler (les articles modifiés depuis ne sont pas touchés). Désactivé pour un essai.'},
   {n:148, d:'10/12/2026', tag:'all', t:'Retard livraison : tableau plus net', x:'Les lignes sont centrées et alignées, les colonnes ont des largeurs fixes, et dans la colonne Réclamation le bouton « Modifier » est toujours à droite au même endroit. Pour un colis à réclamer, le décompte est au-dessus et les boutons en dessous. Les statuts de réclamation ont chacun leur couleur : envoyée en orange, acceptée en vert, refusée en rouge.'},
   {n:147, d:'09/12/2026', tag:'dashboard', t:'Suivi transporteur : tarifs coursier 2025, hors zone au km, manutention', x:'Grille TBF / Jouve mise à jour avec les tarifs ISOCOM 2025 et la liste des communes par zone. Hors zone : choix « Hors zone » puis nombre de km (0,68 € du km). Manutention : nombre de demi-heures (13 € chacune). Tarifs modifiables dans Admin › Réglages › Expédition › Suivi transporteurs.'},
@@ -6795,7 +6806,8 @@ function buildCommandeCardHtml(g, cmdRef, extraFooterHtml){
   if(cmdRef && cmdRef.formats){
     cmdRef.formats.forEach(function(rf){
       if(rf.pole !== 'presentoir'){
-        refQtyByFmt[(rf.format||'').trim().toLowerCase()] = parseInt(rf.qty)||0;
+        var rqk = (rf.format||'').trim().toLowerCase();
+        refQtyByFmt[rqk] = (refQtyByFmt[rqk]||0) + (parseInt(rf.qty)||0);   // même référence sur deux lignes (finitions) : on additionne
       }
     });
   }
@@ -12586,12 +12598,79 @@ function startCustomFormatsListener(){
     S_formatOverrides = Object.keys(raw).map(function(id){ return Object.assign({id:id}, raw[id]); });
     loaded.o = true; refresh();
   }, function(){ loaded.o = true; refresh(); });
+  db.ref('formatPostes').on('value', function(snap){
+    var raw = snap.val() || {}, m = {};
+    Object.keys(raw).forEach(function(k){ var o = raw[k]; if(o && o.code && o.poste === 'stk') m[String(o.code).trim().toUpperCase()] = 'stk'; });
+    var changed = JSON.stringify(m) !== JSON.stringify(S_fmtPostes);
+    S_fmtPostes = m;
+    if(curTab && curTab.indexOf('admin_')===0) renderCustomFormatsList();
+    if(changed){ try{ rptRender(); }catch(e){} }
+  }, function(){});
 }
 function fmtPoleOf(code){
   if(DIGITAL_FORMATS.indexOf(code)>=0) return 'numerique';
   if(PRESENTOIR_FORMATS.indexOf(code)>=0) return 'presentoir';
   if(PRODUCT_FORMATS.indexOf(code)>=0) return 'badges';
   return '';
+}
+// ── Postes du pôle numérique : Sublimation (par défaut) ou Stickers ──
+// formatPostes/{clé} = {code, poste:'stk', at, by}. Absent = Sublimation (comportement d'avant).
+var S_fmtPostes = {};   // CODE en majuscules -> 'stk'
+function numPosteOf(code){ return S_fmtPostes[String(code||'').trim().toUpperCase()] === 'stk' ? 'stk' : 'sub'; }
+// Poste d'une ligne du rapport numérique : choisi à la création de la ligne, sinon celui de son produit.
+function rptPosteOfLine(l){
+  if(!l) return 'sub';
+  if(l.poste === 'stk' || l.poste === 'sub') return l.poste;
+  return numPosteOf(l.format);
+}
+// Clé de total d'une ligne : 'stk' pour un sticker, sinon sa section.
+function rptSecKey(l){ return (l && l.sec === 'sub' && rptPosteOfLine(l) === 'stk') ? 'stk' : ((l && l.sec) || 'semi'); }
+function fmtPosteSet(code, poste, quiet){
+  if(!iAm) return;
+  code = String(code||'').trim().toUpperCase(); if(!code) return;
+  var pr = (poste === 'stk')
+    ? fbs('formatPostes/'+fmtKey(code), {code:code, poste:'stk', at:Date.now(), by:getMyName()})
+    : fbd('formatPostes/'+fmtKey(code));
+  if(pr && pr.then){
+    pr.then(function(){ if(!quiet) toast('✅ '+code+' → '+(poste==='stk'?'Stickers':'Sublimation')); })
+      .catch(function(){ toast('⚠️ Écriture refusée pour le poste de '+code+' (règles Firebase du chemin formatPostes ?)', 1); });
+  }
+}
+function fmtAddOne(code, pole){
+  if(fmtPoleOf(code)) return false;
+  if(FMT_BASE && fmtOrigPole(code)){
+    fbs('formatOverrides/'+fmtKey(code), {code:code, pole:pole, at:Date.now()});   // code d'origine retiré plus tôt : on le remet
+  } else {
+    fbs('customFormats/'+gid(), {code:code, pole:pole, addedAt:Date.now()});
+  }
+  return true;
+}
+function fmtNewPoleChanged(){
+  var pe = document.getElementById('cf-new-pole'), po = document.getElementById('cf-new-poste');
+  if(po && pe) po.style.display = (pe.value === 'numerique') ? '' : 'none';
+}
+// Ajout de plusieurs codes d'un coup (collés depuis un tableur, un par ligne). Un code déjà dans le pôle numérique reçoit seulement son poste.
+function addCustomFormatsBulk(){
+  if(!iAm) return;
+  var ta = document.getElementById('cf-bulk'); if(!ta) return;
+  var pole = document.getElementById('cf-new-pole').value;
+  var poste = (pole === 'numerique') ? ((document.getElementById('cf-new-poste')||{}).value || 'sub') : 'sub';
+  var seen = {}, codes = [];
+  ta.value.split(/[\r\n;]+/).forEach(function(x){
+    var c = x.replace(/\t.*$/, '').trim().toUpperCase();   // une colonne collée depuis un tableur : on garde la 1re cellule
+    if(c && !seen[c]){ seen[c] = 1; codes.push(c); }
+  });
+  if(!codes.length){ toast('Colle au moins un code (un par ligne)', 1); return; }
+  var nAdd = 0, nPoste = 0, nOther = [];
+  codes.forEach(function(c){
+    var cur = fmtPoleOf(c);
+    if(!cur){ fmtAddOne(c, pole); nAdd++; if(pole === 'numerique' && poste === 'stk') fmtPosteSet(c, 'stk', true); }
+    else if(cur === 'numerique' && pole === 'numerique'){ fmtPosteSet(c, poste, true); nPoste++; }
+    else nOther.push(c);
+  });
+  ta.value = '';
+  fpTab = pole;
+  toast('✅ '+nAdd+' code(s) ajouté(s)'+(nPoste?', '+nPoste+' poste(s) mis à jour':'')+(nOther.length?' · '+nOther.length+' déjà dans un autre pôle (ignorés : '+nOther.slice(0,3).join(', ')+(nOther.length>3?'…':'')+')':''), nOther.length && !nAdd && !nPoste ? 1 : 0);
 }
 function addCustomFormat(){
   if(!iAm) return;
@@ -12601,11 +12680,8 @@ function addCustomFormat(){
   if(!code){ toast('Code du format obligatoire',1); return; }
   var pole = poleEl.value;
   if(fmtPoleOf(code)){ toast('Ce code existe déjà ('+fmtPoleLabel(fmtPoleOf(code))+')',1); return; }
-  if(FMT_BASE && fmtOrigPole(code)){
-    fbs('formatOverrides/'+fmtKey(code), {code:code, pole:pole, at:Date.now()});   // code d'origine retiré plus tôt : on le remet
-  } else {
-    fbs('customFormats/'+gid(), {code:code, pole:pole, addedAt:Date.now()});
-  }
+  fmtAddOne(code, pole);
+  if(pole === 'numerique' && ((document.getElementById('cf-new-poste')||{}).value) === 'stk') fmtPosteSet(code, 'stk', true);
   codeEl.value = '';
   fpTab = pole;
   toast('✅ Code "'+code+'" ajouté');
@@ -12653,6 +12729,9 @@ function renderCustomFormatsList(){
   var q = ((document.getElementById('fp-search')||{}).value||'').trim().toUpperCase();
   var list = (defs.filter(function(d){ return d[0]===fpTab; })[0] || defs[0])[2].slice().sort();
   if(q) list = list.filter(function(c){ return String(c).toUpperCase().indexOf(q)>=0; });
+  var pf = (fpTab === 'numerique') ? ((document.getElementById('fp-poste-filter')||{}).value || '') : '';
+  var pfEl = document.getElementById('fp-poste-filter'); if(pfEl) pfEl.style.display = (fpTab === 'numerique') ? '' : 'none';
+  if(pf) list = list.filter(function(c){ return numPosteOf(c) === pf; });
   if(!list.length){ el.innerHTML = '<div style="color:var(--mut);font-size:.8rem">Aucun code'+(q?' pour cette recherche':' dans ce pôle')+'.</div>'; return; }
   var ovr = {}; S_formatOverrides.forEach(function(o){ ovr[(o.code||'').toUpperCase()] = 1; });
   el.innerHTML = list.map(function(code){
@@ -12662,6 +12741,10 @@ function renderCustomFormatsList(){
     var ce = c.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     return '<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;margin-bottom:5px">'+
       '<div style="flex:1;min-width:0;font-family:Open Sans,sans-serif;font-weight:700;font-size:.85rem;overflow:hidden;text-overflow:ellipsis">'+esc(c)+tag+'</div>'+
+      (fpTab === 'numerique'
+        ? '<select onchange="fmtPosteSet(\''+ce+'\',this.value)" title="Poste du rapport de production" style="background:var(--card);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.75rem;padding:5px 4px">'+
+            '<option value="sub"'+(numPosteOf(c)==='sub'?' selected':'')+'>🖨️ Sublimation</option><option value="stk"'+(numPosteOf(c)==='stk'?' selected':'')+'>🏷️ Stickers</option></select>'
+        : '')+
       '<select onchange="fmtMove(\''+ce+'\',this.value)" style="background:var(--card);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.75rem;padding:5px 4px">'+
         defs.map(function(d){ return '<option value="'+d[0]+'"'+(d[0]===fpTab?' selected':'')+'>'+d[1]+'</option>'; }).join('')+
       '</select>'+
@@ -14245,7 +14328,7 @@ function rptRenderDays(data, wk, canEdit){
       var lines = (hData.lines || []).filter(rptLineInView);
       var halfSecTotals = {semi:0, auto:0, table:0};
       lines.forEach(function(l){
-        var s = l.sec||'semi';
+        var s = rptSecKey(l);
         halfSecTotals[s] = (halfSecTotals[s]||0) + (parseInt(l.qty)||0);
       });
       var halfIcon = hi===0 ? '☀️' : '🌙';
@@ -14267,7 +14350,9 @@ function rptRenderDays(data, wk, canEdit){
       }
       // Section SUBLIMATION (pôle numérique)
       if(viewPole !== 'badges'){
-        html += rptSectionHTML(lines.filter(function(l){ return l.sec==='sub'; }), di, hi, 'sub', '🖨️ Sublimation', canEdit, wk);
+        var subAllLines = lines.filter(function(l){ return l.sec==='sub'; });
+        html += rptSectionHTML(subAllLines.filter(function(l){ return rptPosteOfLine(l) !== 'stk'; }), di, hi, 'sub', '🖨️ Sublimation', canEdit, wk, {poste:'sub', all:subAllLines});
+        html += rptSectionHTML(subAllLines.filter(function(l){ return rptPosteOfLine(l) === 'stk'; }), di, hi, 'sub', '🏷️ Stickers', canEdit, wk, {poste:'stk', all:subAllLines});
       }
 
       // Étapes supplémentaires (cartonnette, sachet…) : zone à part, jamais dans les totaux (pôle badges seulement)
@@ -14319,33 +14404,43 @@ function rptSecTotalsLabel(t){
   if(t.auto)  parts.push(t.auto+' auto');
   if(t.table) parts.push(t.table+' table');
   if(t.sub)   parts.push(t.sub+' sublimation');
+  if(t.stk)   parts.push(t.stk+' stickers');
   return parts.length ? parts.join(' · ') : '';
 }
 
-function rptSectionHTML(lines, di, hi, sec, label, canEdit, wk){
+// Les lignes Stickers et Sublimation partagent la section de données « sub » mais s'affichent dans deux blocs :
+// chaque ligne affichée porte donc son rang réel dans « sub » (data-sidx), utilisé à la place du rang à l'écran.
+function rptSidx(row){
+  var v = row && row.getAttribute ? row.getAttribute('data-sidx') : null;
+  return (v === null || v === '') ? -1 : parseInt(v, 10);
+}
+function rptSectionHTML(lines, di, hi, sec, label, canEdit, wk, opt){
+  opt = opt || null;
+  var secId = (opt && opt.poste === 'stk') ? 'stk' : sec;
   var total = lines.reduce(function(s,l){return s+(parseInt(l.qty)||0);},0);
   var html = '<div class="rpt-section">'+
     '<div class="rpt-section-hdr">'+
       '<span class="rpt-section-title">'+label+'</span>'+
-      '<span class="rpt-section-total" id="rpt-sec-total-'+di+'-'+hi+'-'+sec+'">'+(total?total+' pcs':'')+'</span>'+
+      '<span class="rpt-section-total" id="rpt-sec-total-'+di+'-'+hi+'-'+secId+'">'+(total?total+' pcs':'')+'</span>'+
     '</div>';
   if(!lines.length && !canEdit){
     html += '<div style="color:var(--mut);font-size:.78rem;padding:4px 0">Aucune commande</div>';
   }
   lines.forEach(function(l,li){
-    html += rptLineHTML(l, di, hi, sec, canEdit, wk);
+    html += rptLineHTML(l, di, hi, sec, canEdit, wk, (opt && opt.all) ? opt.all.indexOf(l) : undefined);
   });
   // (Le bloc "en attente de passage en table" a été retiré ici — la
   // priorisation se fait désormais dans le sélecteur "Choisir une commande"
   // de la section Table, pas par injection automatique dans le rapport.)
   if(canEdit){
-    html += '<button class="rpt-add-line" data-wk="'+wk+'" data-di="'+di+'" data-hi="'+hi+'" data-sec="'+sec+'" onclick="rptHandlePickOrAdd(this)">+ Ajouter une commande</button>';
+    html += '<button class="rpt-add-line" data-wk="'+wk+'" data-di="'+di+'" data-hi="'+hi+'" data-sec="'+sec+'"'+(opt && opt.poste ? ' data-poste="'+opt.poste+'"' : '')+' onclick="rptHandlePickOrAdd(this)">+ Ajouter une commande</button>';
   }
   html += '</div>';
   return html;
 }
 
-function rptLineHTML(l, di, hi, sec, canEdit, wk){
+function rptLineHTML(l, di, hi, sec, canEdit, wk, sidx){
+  var sidxAttr = (typeof sidx === 'number' && sidx >= 0) ? ' data-sidx="'+sidx+'"' : '';
   var siteOpts = siteCodes().concat((l.site && siteCodes().indexOf(l.site) < 0) ? [l.site] : []).map(function(s){
     return '<option value="'+s+'"'+(l.site===s?' selected':'')+'>'+s+'</option>';
   }).join('');
@@ -14389,7 +14484,7 @@ function rptLineHTML(l, di, hi, sec, canEdit, wk){
       : l.readyForTable
       ? '<span style="font-size:.7rem;padding:3px 8px;border-radius:6px;background:rgba(59,130,246,.15);color:#1d4ed8;border:1px solid #1d4ed8">🔄 Prête table</span>'
       : '<span class="rpt-ongoing-badge">🟡 En cours</span>';
-    return '<div class="rpt-line'+(isDone?' done-line':'')+'">'+
+    return '<div class="rpt-line'+(isDone?' done-line':'')+'"'+sidxAttr+'>'+
       '<div class="rpt-line-row1">'+
         '<span style="font-size:.82rem;font-weight:600">'+(l.site||'—')+'</span>'+
         '<span style="font-size:.78rem;color:var(--mut)">'+(l.cmd||'—')+'</span>'+
@@ -14456,7 +14551,7 @@ function rptLineHTML(l, di, hi, sec, canEdit, wk){
     qtyField = '<input type="text" inputmode="numeric" placeholder="Pcs" value="'+(l.qty||'')+'" data-key="'+lineKey+'" data-field="qty" class="rpt-qty-input" onchange="var p=window._rptBtnParams[this.dataset.key];rptSaveLine(this,p.wk,p.di,p.hi,p.sec)"'+((isDone||(qlinked&&l.readyForTable))?' disabled':'')+'>';
   }
 
-  return '<div class="rpt-line'+(isDone?' done-line':'')+'">'+
+  return '<div class="rpt-line'+(isDone?' done-line':'')+'"'+sidxAttr+'>'+
     '<div class="rpt-line-row1">'+
       '<select data-key="'+lineKey+'" data-field="site" onchange="var p=window._rptBtnParams[this.dataset.key];rptSaveLine(this,p.wk,p.di,p.hi,p.sec)"'+((isDone||qlinked)?' disabled':'')+'>'+
         '<option value="">Site…</option>'+siteOpts+
@@ -14530,6 +14625,7 @@ function rptMarkLineDone(wk, di, hi, sec, btn, fullLi){
       var allRows = line.parentElement.querySelectorAll('.rpt-line');
       var idx = -1;
       allRows.forEach(function(r,i){ if(r===line) idx=i; });
+        var _sx = rptSidx(line); if(_sx >= 0) idx = _sx;
       var secLines = lines.filter(function(l){ return (l.sec||'semi')===sec; });
       var otherLines = lines.filter(function(l){ return (l.sec||'semi')!==sec; });
       if(idx>=0 && idx<secLines.length){
@@ -14662,6 +14758,7 @@ function rptMarkLineDone(wk, di, hi, sec, btn, fullLi){
         var allRows = line.parentElement.querySelectorAll('.rpt-line');
         var idx = -1;
         allRows.forEach(function(r,i){ if(r===line) idx=i; });
+        var _sx = rptSidx(line); if(_sx >= 0) idx = _sx;
         var secLines = lines.filter(function(l){ return (l.sec||'semi')===sec; });
         currentLine = (idx>=0 && idx<secLines.length) ? secLines[idx] : null;
       }
@@ -14731,6 +14828,7 @@ function rptMarkReadyForTable(wk, di, hi, sec, btn, autoFlow){
     var allRows = row.parentElement.querySelectorAll('.rpt-line');
     var idx = -1;
     allRows.forEach(function(r,i){ if(r===row) idx=i; });
+    var _sx = rptSidx(row); if(_sx >= 0) idx = _sx;
     var secLines = lines.filter(function(l){ return (l.sec||'semi')===sec; });
     var otherLines = lines.filter(function(l){ return (l.sec||'semi')!==sec; });
     if(idx>=0 && idx<secLines.length){
@@ -14744,12 +14842,14 @@ function rptMarkReadyForTable(wk, di, hi, sec, btn, autoFlow){
 }
 
 
-function rptAddLine(wk, di, hi, sec){
+function rptAddLine(wk, di, hi, sec, poste){
   var path = rptBasePath()+'/'+wk+'/d'+di+'/h'+hi+'/lines';
   fbg(path).then(function(snap){
     var lines = snap.val() || [];
     var fmt = (sec === 'auto') ? AUTO_FORMAT_FIXED : '';
-    lines.push({site:'',cmd:'',format:fmt,qty:'',sec:sec,status:'ongoing',startedAt:Date.now()});
+    var nl = {site:'',cmd:'',format:fmt,qty:'',sec:sec,status:'ongoing',startedAt:Date.now()};
+    if(sec === 'sub' && poste) nl.poste = poste;   // ligne créée depuis le bloc Stickers ou Sublimation
+    lines.push(nl);
     fbs(path, lines).then(function(){ rptRender(); });
   });
 }
@@ -14763,6 +14863,7 @@ function rptSaveLine(el, wk, di, hi, sec){
     var allRows = row.parentElement.querySelectorAll('.rpt-line');
     var idx = -1;
     allRows.forEach(function(r,i){ if(r===row) idx=i; });
+    var _sx = rptSidx(row); if(_sx >= 0) idx = _sx;
     // Filter lines for this section
     var secLines = lines.filter(function(l,i){
       return l.sec===sec || (!l.sec&&sec==='semi');
@@ -14802,13 +14903,13 @@ function rptUpdateInlineTotals(data){
       var halfSecTotals = {semi:0, auto:0, table:0};
       lines.forEach(function(l){
         var q = parseInt(l.qty)||0;
-        var s = l.sec||'semi';
+        var s = rptSecKey(l);
         halfSecTotals[s] = (halfSecTotals[s]||0)+q;
         daySecTotals[s] = (daySecTotals[s]||0)+q;
       });
       var halfLbl = document.getElementById('rpt-half-total-'+di+'-'+hi);
       if(halfLbl) halfLbl.textContent = rptSecTotalsLabel(halfSecTotals);
-      ['semi','auto','table','sub'].forEach(function(s){
+      ['semi','auto','table','sub','stk'].forEach(function(s){
         var secLbl = document.getElementById('rpt-sec-total-'+di+'-'+hi+'-'+s);
         if(secLbl) secLbl.textContent = halfSecTotals[s] ? (halfSecTotals[s]+' pcs') : '';
       });
@@ -14832,6 +14933,7 @@ function rptDelLine(wk, di, hi, sec, btn){
       var allRows = row.parentElement.querySelectorAll('.rpt-line');
       var idx = -1;
       allRows.forEach(function(r,i){ if(r===row) idx=i; });
+    var _sx = rptSidx(row); if(_sx >= 0) idx = _sx;
       var secLines = lines.filter(function(l){ return (l.sec||'semi')===sec; });
       var otherLines = lines.filter(function(l){ return (l.sec||'semi')!==sec; });
       var deletedLine = (idx>=0) ? secLines[idx] : null;
@@ -14998,7 +15100,7 @@ function rptRenderTotals(data){
       lines.forEach(function(l){
         if(!rptLineInView(l)) return;
         var q = parseInt(l.qty)||0;
-        var s = l.sec||'semi';
+        var s = rptSecKey(l);
         grand += q;
         bySec[s] = (bySec[s]||0)+q;
         byDaySec[di][s] = (byDaySec[di][s]||0)+q;
@@ -15029,6 +15131,7 @@ function rptRenderTotals(data){
     (bySec.auto?'<div class="rpt-totals-row"><span>⚙️ Automatique</span><span>'+bySec.auto.toLocaleString('fr-FR')+' pcs</span></div>':'')+
     (bySec.table?'<div class="rpt-totals-row"><span>🪑 Table</span><span>'+bySec.table.toLocaleString('fr-FR')+' pcs</span></div>':'')+
     (bySec.sub?'<div class="rpt-totals-row"><span>🖨️ Sublimation</span><span>'+bySec.sub.toLocaleString('fr-FR')+' pcs</span></div>':'')+
+    (bySec.stk?'<div class="rpt-totals-row"><span>🏷️ Stickers</span><span>'+bySec.stk.toLocaleString('fr-FR')+' pcs</span></div>':'')+
     '<div class="rpt-totals-row grand"><span>Total semaine</span><span>'+grand.toLocaleString('fr-FR')+' pcs</span></div>'+
     esupRowsHtml+
     '</div>';
@@ -18294,6 +18397,7 @@ function rptHandlePickOrAdd(btn){
   var di  = parseInt(btn.getAttribute('data-di'));
   var hi  = parseInt(btn.getAttribute('data-hi'));
   var sec = btn.getAttribute('data-sec');
+  var poste = btn.getAttribute('data-poste') || '';
   // Vérifier s'il y a des commandes disponibles
   fbg('commandes').then(function(snap){
     var data = snap.val()||{};
@@ -18301,11 +18405,11 @@ function rptHandlePickOrAdd(btn){
       return c.status === 'waiting' || c.status === 'in_progress';
     });
     if(hasCmds || qtyRulesOn()){
-      openPickCommande(wk, di, hi, sec);
+      openPickCommande(wk, di, hi, sec, poste);
     } else {
-      rptAddLine(wk, di, hi, sec);
+      rptAddLine(wk, di, hi, sec, poste);
     }
-  }).catch(function(){ if(qtyRulesOn()) toast('Chargement impossible — réessaie dans un instant.', 1); else rptAddLine(wk, di, hi, sec); });
+  }).catch(function(){ if(qtyRulesOn()) toast('Chargement impossible — réessaie dans un instant.', 1); else rptAddLine(wk, di, hi, sec, poste); });
 }
 
 
@@ -19663,6 +19767,18 @@ function markSearchGroupDone(srKey){
 // ══════════════════════════════════════════════════
 
 // ── Parser QR code planche ──
+// QR des bons de commande U-Stickers (site UST) : « UST-00211 | 09/12 | VBM-MONO x100 | VBM-MONO x100 | VBB-MONO x50 ».
+// Branche propre à UST (numéro à 5 chiffres, un format par segment, lignes en double conservées séparées).
+// Les autres sites passent par parseQRPlanche, inchangé.
+function parseQRUst(parts, num){
+  var result = { site:'UST', cmd:num, nom:'', date:(parts[1]||'').trim(), formats:[], error:null };
+  parts.slice(2).forEach(function(seg){
+    var fm = String(seg||'').trim().match(/^(.+?)\s+x\s*(\d+)\s*$/i);
+    if(fm) result.formats.push({ format: fm[1].trim().toUpperCase(), qty: parseInt(fm[2]) });
+  });
+  if(!result.formats.length) result.error = 'Aucun format détecté';
+  return result;
+}
 function parseQRPlanche(raw){
   raw = (raw||'').trim();
   var result = { site:'', cmd:'', nom:'', date:'', formats:[], error:null };
@@ -19672,6 +19788,8 @@ function parseQRPlanche(raw){
   if(parts.length < 3){ result.error = 'Format QR invalide'; return result; }
 
   var seg1 = parts[0].trim();
+  var mUst = seg1.match(/^UST\s*[-\u2013]\s*(\d{3,})\s*$/i);
+  if(mUst) return parseQRUst(parts, mUst[1]);
   var m = seg1.match(/^([A-Z]+)(\d{4})-(.+)$/i);
   if(!m){ result.error = 'Numéro de commande non reconnu'; return result; }
 
@@ -19922,7 +20040,7 @@ function depShowParsed(r, el){
   html += r.formats.map(function(f, i){
     if(depShared && depOthKind && checks[i].kind === depOthKind){ depOtherRows.push(f); return ''; }
     var c = checks[i], tag = '', fix = '', col = '';
-    if(c.kind==='num') tag = ' <span style="font-size:.68rem;color:var(--mut);font-weight:600">· pôle numérique</span>';
+    if(c.kind==='num') tag = ' <span style="font-size:.68rem;color:var(--mut);font-weight:600">· pôle numérique'+(numPosteOf(f.format)==='stk'?' · stickers':'')+'</span>';
     else if(c.kind==='pres') tag = ' <span style="font-size:.68rem;color:var(--mut);font-weight:600">· présentoir</span>';
     else if(c.kind==='bad'){
       col = 'color:#d97706;';
@@ -21934,6 +22052,7 @@ function qtyLocateLine(lines, btn, sec){
   var row = btn.closest('.rpt-line'); if(!row) return -1;
   var rows = row.parentElement.querySelectorAll('.rpt-line'), idx = -1;
   rows.forEach(function(r,i){ if(r===row) idx = i; });
+  var _sx = rptSidx(row); if(_sx >= 0) idx = _sx;
   var n = -1;
   for(var i=0; i<lines.length; i++){
     if(lines[i] && (lines[i].sec||'semi') === sec){ n++; if(n === idx) return i; }
@@ -23089,7 +23208,13 @@ function pendingTableHasFormat(pendingTable, c, format){
 // que les formats dont la gamme démarre par cette section, ou — en Table —
 // les formats semi→table déjà marqués prêts (voir pendingTableHasFormat).
 // Un format sans gamme reste toujours proposé (point A, rien ne change).
+// Dans le bloc Stickers (ou Sublimation) du rapport numérique, seuls les produits de ce poste sont proposés.
 function pickEligibleFormats(c, sec, pendingTable){
+  var r = pickEligibleFormats0(c, sec, pendingTable), ctx = window._pickCtx;
+  if(sec === 'sub' && ctx && ctx.sec === 'sub' && ctx.poste) r = r.filter(function(f){ return numPosteOf(f.format) === ctx.poste; });
+  return r;
+}
+function pickEligibleFormats0(c, sec, pendingTable){
   // Sublimation (pôle numérique), règles de quantité inactives : produits numériques de la commande
   if(sec === 'sub' && !(qtyRulesOn() && window._qtyAllLines)){
     var nf = (c.formats||[]).filter(function(f){ return f && f.pole === 'numerique' && f.qty>0; });
@@ -23108,9 +23233,9 @@ function pickEligibleFormats(c, sec, pendingTable){
   });
 }
 
-function openPickCommande(wk, di, hi, sec){
+function openPickCommande(wk, di, hi, sec, poste){
   // Stocker le contexte pour la création de ligne
-  window._pickCtx = {wk:wk, di:di, hi:hi, sec:sec};
+  window._pickCtx = {wk:wk, di:di, hi:hi, sec:sec, poste:poste||''};
 
   // Charger les commandes en attente / en cours
   // Pour la section Table, prioriser celles ayant un passage en attente
@@ -23291,6 +23416,7 @@ function pickConfirmFormat(cmdId, c, fmt){
       startedAt: Date.now(),
       cmdId:   cmdId  // lien vers /commandes
     });
+    if(ctx.sec === 'sub' && ctx.poste) secLines[secLines.length-1].poste = ctx.poste;   // bloc Stickers / Sublimation
     fbs(path, otherLines.concat(secLines)).then(function(){
       // Mettre à jour le statut de la commande → in_progress
       fbu('commandes/'+cmdId, {status:'in_progress'});
@@ -23308,7 +23434,7 @@ function pickSaisieManuelle(){
   var ctx = window._pickCtx;
   if(!ctx) return;
   // Saisie manuelle = comportement actuel
-  rptAddLine(ctx.wk, ctx.di, ctx.hi, ctx.sec);
+  rptAddLine(ctx.wk, ctx.di, ctx.hi, ctx.sec, ctx.poste);
 }
 
 // Mise à jour status /commandes quand toutes les lignes sont done
