@@ -2147,7 +2147,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.14-1300';
+var APP_VERSION = '2026.12.14-1400';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -12248,7 +12248,7 @@ function rightsAdminLock(){
   var note = document.createElement('div');
   note.style.cssText = 'font-size:.74rem;color:var(--mut);background:var(--sur);border-radius:8px;padding:8px 10px;margin:6px 0 4px';
   note.innerHTML = '🛡️ Compte Admin : les onglets cochés sont ceux qu\'il voit. Admin > Droits reste toujours visible pour pouvoir se rendre ses droits. Les actions (valider, alertes…) se règlent aussi avec les cases : tout est coché au départ, décocher retire l\'action à ce compte.'+
-    '<br><button type="button" class="btn bsec" style="margin-top:6px;padding:5px 10px;font-size:.74rem" onclick="adminLockChange()">🔒 Code de sécurité admin</button>';
+    '';
   root.insertBefore(note, root.firstChild);
 }
 function rightsTreeHtml(u, perms){
@@ -12454,106 +12454,40 @@ function openPermsPanel(uid){
 
 
 
-// ── CODE DE SÉCURITÉ ADMIN ──────────────────────────────────────────────
-// Un seul code commun aux admins, stocké chiffré (SHA-256 + sel) dans settings/adminLock. Il est demandé pour retirer le rôle Admin
-// d'un compte, le désactiver ou le supprimer. Protège des erreurs de manipulation (le contrôle se fait dans l'application : ce n'est
-// pas une barrière contre quelqu'un qui modifierait Firebase à la main).
-function sha256hex(str){
-  var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-  var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-  var b = unescape(encodeURIComponent(String(str))), bytes = [], i;
-  for(i = 0; i < b.length; i++) bytes.push(b.charCodeAt(i));
-  var bitLen = bytes.length * 8;
-  bytes.push(0x80);
-  while(bytes.length % 64 !== 56) bytes.push(0);
-  var hi = Math.floor(bitLen / 4294967296), lo = bitLen >>> 0;
-  bytes.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);
-  function rot(x,n){ return (x>>>n)|(x<<(32-n)); }
-  for(var off = 0; off < bytes.length; off += 64){
-    var w = [];
-    for(i = 0; i < 16; i++) w[i] = (bytes[off+4*i]<<24)|(bytes[off+4*i+1]<<16)|(bytes[off+4*i+2]<<8)|bytes[off+4*i+3];
-    for(i = 16; i < 64; i++){
-      var s0 = rot(w[i-15],7)^rot(w[i-15],18)^(w[i-15]>>>3), s1 = rot(w[i-2],17)^rot(w[i-2],19)^(w[i-2]>>>10);
-      w[i] = (w[i-16]+s0+w[i-7]+s1)|0;
-    }
-    var a=H[0],bb=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
-    for(i = 0; i < 64; i++){
-      var S1 = rot(e,6)^rot(e,11)^rot(e,25), ch = (e&f)^(~e&g), t1 = (h+S1+ch+K[i]+w[i])|0;
-      var S0 = rot(a,2)^rot(a,13)^rot(a,22), mj = (a&bb)^(a&c)^(bb&c), t2 = (S0+mj)|0;
-      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=bb; bb=a; a=(t1+t2)|0;
-    }
-    H[0]=(H[0]+a)|0; H[1]=(H[1]+bb)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
-  }
-  return H.map(function(x){ return ('00000000'+(x>>>0).toString(16)).slice(-8); }).join('');
-}
-function adminLockHash(salt, code){ return sha256hex(String(salt)+'|'+String(code)); }
+// ── CONFIRMATION PAR MOT DE PASSE ──────────────────────────────────────
+// Pour retirer le rôle Admin d'un compte, le désactiver ou le supprimer, l'admin connecté doit re-saisir SON propre mot de passe de
+// connexion (ré-authentification Firebase). Rien n'est stocké. Protège des erreurs de manipulation et d'un poste laissé ouvert
+// (le contrôle se fait dans l'application : ce n'est pas une barrière contre quelqu'un qui modifierait Firebase à la main).
 var _alockCb = null;
 function adminLockInputStyle(){ return 'width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.95rem;padding:10px 12px;margin:0 0 8px;outline:none'; }
-// Demande le code (le crée s'il n'existe pas encore), puis exécute onOk()
+// Demande le mot de passe de l'admin connecté, puis exécute onOk()
 function adminLockAsk(title, onOk){
   if(!iAm){ toast('Réservé aux administrateurs', 1); return; }
-  fbg('settings/adminLock').then(function(snap){
-    var lk = snap.val();
-    var has = !!(lk && lk.hash && lk.salt);
-    _alockCb = onOk;
-    var st = adminLockInputStyle();
-    var html = '<div style="font-size:.84rem;color:var(--mut);margin-bottom:10px">'+(has
-      ? 'Entre le code de sécurité admin pour continuer.'
-      : 'Aucun code de sécurité n\'est défini. Crée-le maintenant (4 caractères minimum) : il sera demandé pour retirer le rôle Admin, désactiver ou supprimer un compte admin.')+'</div>'+
-      '<input type="password" id="alock-in" autocomplete="off" placeholder="'+(has?'Code de sécurité':'Nouveau code')+'" style="'+st+'">'+
-      (has ? '' : '<input type="password" id="alock-in2" autocomplete="off" placeholder="Confirme le code" style="'+st+'">')+
-      '<div id="alock-err" style="color:var(--red);font-size:.78rem;min-height:1em;margin-bottom:6px"></div>'+
-      '<button onclick="adminLockSubmit()" style="width:100%;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;cursor:pointer">'+(has?'Valider':'Créer le code et continuer')+'</button>';
-    esupOpenModal('🔒 '+title, html);
-    setTimeout(function(){ var i = document.getElementById('alock-in'); if(i) i.focus(); }, 80);
-  }).catch(function(){ toast('Impossible de vérifier le code (connexion). Réessaie.', 1); });
+  if(!(me && me.email && me.reauthenticateWithCredential)){ toast('Connexion requise : reconnecte-toi puis réessaie.', 1); return; }
+  _alockCb = onOk;
+  var html = '<div style="font-size:.84rem;color:var(--mut);margin-bottom:10px">Pour confirmer, saisis ton mot de passe de connexion ('+esc(me.email)+').</div>'+
+    '<input type="password" id="alock-in" autocomplete="current-password" placeholder="Ton mot de passe" onkeydown="if(event.key===\'Enter\') adminLockSubmit()" style="'+adminLockInputStyle()+'">'+
+    '<div id="alock-err" style="color:var(--red);font-size:.78rem;min-height:1em;margin-bottom:6px"></div>'+
+    '<button id="alock-btn" onclick="adminLockSubmit()" style="width:100%;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;cursor:pointer">Confirmer</button>';
+  esupOpenModal('🔒 '+title, html);
+  setTimeout(function(){ var i = document.getElementById('alock-in'); if(i) i.focus(); }, 80);
 }
 function adminLockSubmit(){
-  var inp = document.getElementById('alock-in'), inp2 = document.getElementById('alock-in2'), err = document.getElementById('alock-err');
-  var code = inp ? inp.value : '';
-  function bad(m){ if(err) err.textContent = m; }
-  fbg('settings/adminLock').then(function(snap){
-    var lk = snap.val();
-    if(lk && lk.hash && lk.salt){
-      if(adminLockHash(lk.salt, code) !== lk.hash){ bad('Code incorrect.'); return; }
-      var cb = _alockCb; _alockCb = null; cm('m-esup'); if(cb) cb();
-      return;
-    }
-    if(code.length < 4){ bad('4 caractères minimum.'); return; }
-    if(!inp2 || inp2.value !== code){ bad('Les deux codes ne sont pas identiques.'); return; }
-    var salt = gid() + Math.random().toString(36).slice(2);
-    fbs('settings/adminLock', {salt: salt, hash: adminLockHash(salt, code), at: Date.now(), by: getMyName()}).then(function(){
-      toast('🔒 Code de sécurité créé');
-      var cb = _alockCb; _alockCb = null; cm('m-esup'); if(cb) cb();
-    }).catch(function(){ bad('Enregistrement refusé (règles Firebase). Le code n\'a pas été créé.'); });
-  }).catch(function(){ bad('Connexion impossible, réessaie.'); });
-}
-// Créer ou changer le code (le code actuel est demandé s'il existe)
-function adminLockChange(){
-  if(!iAm){ toast('Réservé aux administrateurs', 1); return; }
-  fbg('settings/adminLock').then(function(snap){
-    var lk = snap.val(), has = !!(lk && lk.hash && lk.salt), st = adminLockInputStyle();
-    var html = (has ? '<input type="password" id="alock-cur" autocomplete="off" placeholder="Code actuel" style="'+st+'">' : '')+
-      '<input type="password" id="alock-new" autocomplete="off" placeholder="Nouveau code (4 caractères minimum)" style="'+st+'">'+
-      '<input type="password" id="alock-new2" autocomplete="off" placeholder="Confirme le nouveau code" style="'+st+'">'+
-      '<div id="alock-err" style="color:var(--red);font-size:.78rem;min-height:1em;margin-bottom:6px"></div>'+
-      '<button onclick="adminLockChangeSubmit()" style="width:100%;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;cursor:pointer">Enregistrer le code</button>';
-    esupOpenModal(has ? '🔒 Changer le code de sécurité' : '🔒 Créer le code de sécurité', html);
+  var inp = document.getElementById('alock-in'), err = document.getElementById('alock-err'), btn = document.getElementById('alock-btn');
+  function bad(m){ if(err) err.textContent = m; if(btn){ btn.disabled = false; btn.textContent = 'Confirmer'; } }
+  var pwd = inp ? inp.value : '';
+  if(!pwd){ bad('Saisis ton mot de passe.'); return; }
+  if(!(me && me.email && me.reauthenticateWithCredential)){ bad('Connexion requise : reconnecte-toi.'); return; }
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ Vérification…'; }
+  me.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.email, pwd)).then(function(){
+    var cb = _alockCb; _alockCb = null; cm('m-esup'); if(cb) cb();
+  }).catch(function(er){
+    var c = er && er.code, msg = 'Vérification impossible. Réessaie.';
+    if(c === 'auth/wrong-password' || c === 'auth/invalid-credential' || c === 'auth/invalid-login-credentials') msg = 'Mot de passe incorrect.';
+    else if(c === 'auth/too-many-requests') msg = 'Trop de tentatives, réessaie plus tard.';
+    else if(c === 'auth/network-request-failed') msg = 'Connexion impossible, réessaie.';
+    bad(msg);
   });
-}
-function adminLockChangeSubmit(){
-  var cur = document.getElementById('alock-cur'), n1 = document.getElementById('alock-new'), n2 = document.getElementById('alock-new2'), err = document.getElementById('alock-err');
-  function bad(m){ if(err) err.textContent = m; }
-  fbg('settings/adminLock').then(function(snap){
-    var lk = snap.val();
-    if(lk && lk.hash && lk.salt && adminLockHash(lk.salt, cur ? cur.value : '') !== lk.hash){ bad('Code actuel incorrect.'); return; }
-    if(!n1 || n1.value.length < 4){ bad('4 caractères minimum.'); return; }
-    if(n1.value !== (n2 ? n2.value : '')){ bad('Les deux codes ne sont pas identiques.'); return; }
-    var salt = gid() + Math.random().toString(36).slice(2);
-    fbs('settings/adminLock', {salt: salt, hash: adminLockHash(salt, n1.value), at: Date.now(), by: getMyName()}).then(function(){
-      cm('m-esup'); toast('🔒 Code de sécurité enregistré');
-    }).catch(function(){ bad('Enregistrement refusé (règles Firebase).'); });
-  }).catch(function(){ bad('Connexion impossible, réessaie.'); });
 }
 // Il doit toujours rester au moins un admin actif : renvoie (via cb) le nombre d'AUTRES admins actifs (-1 si la lecture échoue)
 function adminOthersCount(uid, cb){
