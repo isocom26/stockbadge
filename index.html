@@ -2150,7 +2150,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.14-0930';
+var APP_VERSION = '2026.12.14-1030';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -4007,7 +4007,7 @@ function switchTab(name) {
   if (name==='stats') openStatsTab();
   if (name==='dashboard' && permsLoaded){ openDashboardTab(); dashSwitchSection('recherche'); } // ouverture directe sur « Commandes »
   if (name!=='dashboard') document.body.classList.remove('dash-commandes-wide');
-  if (name.indexOf('admin_')===0) { renderPrestataires(); renderSuppliers(); renderCustomFormatsList(); renderGammesList(); adminSelfRender(); machAdminRender(); rlvAdminRender(); siteAdminRender(); statutAdminRender(); listesAdminRender(); famAdminRender(); renderEtapesSupAdmin(); renderTranspAdmin(); renderQtyRulesAdmin(); renderPoleCfgAdmin(); renderDashboardSettings(); regRefresh(); }
+  if (name.indexOf('admin_')===0) { renderPrestataires(); renderSuppliers(); renderCustomFormatsList(); renderGammesList(); adminSelfRender(); machAdminRender(); rlvAdminRender(); siteAdminRender(); statutAdminRender(); listesAdminRender(); famAdminRender(); renderEtapesSupAdmin(); renderTranspAdmin(); renderPoleCfgAdmin(); renderDashboardSettings(); regRefresh(); }
   if (name==='qualite') openQualiteTab();
 }
 
@@ -8940,9 +8940,9 @@ function compEditSave(){
   compEdit = null; toast('✅ '+code+' enregistré'); compRender();
 }
 
-// ══ ÉTAPE C1 : soumission, validation (toi puis la direction), photo figée, rapport ══
+// ══ ÉTAPE C1 : soumission, validation (toi puis un autre admin), photo figée, rapport ══
 // inventaires/{id}: phase = (absent)|'comptage' → 'soumis' → 'valide1' → 'valide'
-//   soumis/valide1/valide2 = {par, le} ; commentaires/{clé} = {t, par, le} ; fige = {at, seuils, groupes:[…], lignes:{iid:{…}}}
+//   soumis/valide1/valide2 = {par, le} (valide1 porte aussi uid, pour exiger une autre personne en 2e validation) ; commentaires/{clé} = {t, par, le} ; fige = {at, seuils, groupes:[…], lignes:{iid:{…}}}
 // Le stock de l'app n'est PAS modifié (le recalage éventuel viendra dans une étape séparée).
 var INVC_ST = {ok:'Conforme', rec:'À recompter', crit:'À recompter absolument', nc:'Non comparable', neg:'EBP négatif', wait:'Non compté', pending:'Recomptage demandé'};
 function invcPhase(){ return (S_invc && S_invc.phase) || 'comptage'; }
@@ -8973,7 +8973,7 @@ function invcSubmit(){
   var rows = invcValidRows(), left = rows.filter(function(r){ return r.st === 'wait' || r.st === 'pending'; });
   if(left.length){ toast(left.length+' fourniture(s) pas encore comptée(s) ou à recompter', 1); return; }
   document.getElementById('cf-title').textContent = '📤 Soumettre à validation ?';
-  document.getElementById('cf-msg').textContent = 'Le comptage sera verrouillé. Tu pourras ensuite commenter les écarts, puis valider ; la direction validera en dernier.';
+  document.getElementById('cf-msg').textContent = 'Le comptage sera verrouillé. Tu pourras ensuite commenter les écarts, puis valider ; un autre admin validera en dernier.';
   cfCb = function(){ fbu('inventaires/'+S_invc.id, {phase:'soumis', soumis:{par:getMyName(), le:Date.now()}, valide1:null, valide2:null}).then(function(){ invcPane = 'valid'; toast('📤 Soumis à validation'); invcRender(); }).catch(function(){ toast('Erreur', 1); }); };
   om('m-confirm');
 }
@@ -8996,8 +8996,8 @@ function invcValidate1(){
   var need = invcNeedCom(invcValidRows());
   if(need.length){ toast(need.length+' écart(s) sans commentaire', 1); return; }
   document.getElementById('cf-title').textContent = '✅ Valider l\'inventaire ?';
-  document.getElementById('cf-msg').textContent = 'Ta validation est enregistrée. La direction doit ensuite valider à son tour pour figer le stock.';
-  cfCb = function(){ fbu('inventaires/'+S_invc.id, {phase:'valide1', valide1:{par:getMyName(), le:Date.now()}}).then(function(){ toast('✅ Validé — en attente de la direction'); invcRender(); }).catch(function(){ toast('Erreur', 1); }); };
+  document.getElementById('cf-msg').textContent = 'Ta validation est enregistrée. Un autre admin doit ensuite valider à son tour pour figer le stock.';
+  cfCb = function(){ fbu('inventaires/'+S_invc.id, {phase:'valide1', valide1:{par:getMyName(), uid:(me && me.uid) || null, le:Date.now()}}).then(function(){ toast('✅ Validé — en attente d\'un autre admin'); invcRender(); }).catch(function(){ toast('Erreur', 1); }); };
   om('m-confirm');
 }
 function invcBuildFige(){
@@ -9008,11 +9008,16 @@ function invcBuildFige(){
   });
   return {at:Date.now(), seuils:invcSeuils(), groupes:rows, lignes:lignes};
 }
+// La 2e validation doit venir d'une autre personne que la 1re (identifiant du compte, sinon nom pour les anciennes validations)
+function invcIsV1Person(v1){
+  if(!v1) return false;
+  if(v1.uid) return !!(me && me.uid === v1.uid);
+  return !!(v1.par && v1.par === getMyName());
+}
 function invcValidate2(){
   if(!iAm || !S_invc || invcPhase() !== 'valide1') return;
   var v1 = S_invc.valide1 || {};
-  if(!iAm && v1.par && v1.par === getMyName()){ toast('La 2e validation doit être faite par une autre personne', 1); return; }
-  if(iAm){ toast('La 2e validation est réservée à la direction', 1); return; }
+  if(invcIsV1Person(v1)){ toast('La 2e validation doit être faite par un autre admin', 1); return; }
   document.getElementById('cf-title').textContent = '🔒 Valider et figer ?';
   document.getElementById('cf-msg').textContent = 'Le stock compté sera figé (photo datée, non modifiable). Le stock de l\'app n\'est pas modifié.';
   cfCb = function(){
@@ -9023,7 +9028,7 @@ function invcValidate2(){
 function invcPhaseBar(){
   var p = invcPhase(), s = S_invc || {}, t = '', bg = 'var(--sur)';
   if(p === 'soumis'){ t = '📤 Soumis à validation par '+esc((s.soumis||{}).par||'')+' le '+invcFmtWhen(s.soumis); bg = 'rgba(245,158,11,.12)'; }
-  else if(p === 'valide1'){ t = '✅ Validé par '+esc((s.valide1||{}).par||'')+' le '+invcFmtWhen(s.valide1)+' — en attente de la direction'; bg = 'rgba(245,158,11,.12)'; }
+  else if(p === 'valide1'){ t = '✅ Validé par '+esc((s.valide1||{}).par||'')+' le '+invcFmtWhen(s.valide1)+' — en attente d\'un autre admin'; bg = 'rgba(245,158,11,.12)'; }
   else if(p === 'valide'){ t = '🔒 Inventaire validé et figé · '+esc((s.valide1||{}).par||'')+' le '+invcFmtWhen(s.valide1)+' · '+esc((s.valide2||{}).par||'')+' le '+invcFmtWhen(s.valide2); bg = 'rgba(34,197,94,.1)'; }
   else return '';
   return '<div style="background:'+bg+';border:1.5px solid var(--brd);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:.78rem;font-weight:700">'+t+'</div>';
@@ -9045,10 +9050,10 @@ function invcValidHtml(){
       (editable ? '<input type="text" value="'+esc(r.com||'')+'" placeholder="Commentaire'+((r.st==='rec'||r.st==='crit')?' (obligatoire)':'')+'" onchange="invcComment(\''+ek+'\',this)" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 10px;outline:none">'
                 : (r.com ? '<div style="font-size:.78rem;padding:6px 8px;background:var(--sur);border-radius:8px">💬 '+esc(r.com)+'</div>' : ''))+'</div>';
   }
-  var v1 = S_invc.valide1 || {}, canV1 = iAm && p === 'soumis', canV2 = false && p === 'valide1' && !(v1.par && v1.par === getMyName());
+  var v1 = S_invc.valide1 || {}, canV1 = iAm && p === 'soumis', canV2 = iAm && p === 'valide1' && !invcIsV1Person(v1);
   var btns = '';
   if(canV1) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px'+(lacks?';opacity:.5':'')+'" onclick="invcValidate1()">✅ Valider (toi)'+(lacks?' — '+lacks+' commentaire(s) manquant(s)':'')+'</button>';
-  if(canV2) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px" onclick="invcValidate2()">🔒 Valider et figer (direction)</button>';
+  if(canV2) btns += '<button class="btn bsuc" style="width:100%;margin-top:10px" onclick="invcValidate2()">🔒 Valider et figer (2e validation)</button>';
   if(iAm && (p === 'soumis' || p === 'valide1')) btns += '<button class="btn bsec" style="width:100%;margin-top:8px" onclick="invcReopen()">🔓 Rouvrir le comptage</button>';
   try{ btns += invcApplyBtnsHtml(); }catch(e){}
   return '<div class="inv-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.95rem">✅ Validation</div>'+
@@ -9077,7 +9082,7 @@ function invcReportPDF(){
   var s = S_invc, v1 = s.valide1 || {}, v2 = s.valide2 || {};
   pdfSectionTitle(doc, 'Synthèse', margin, y+12); y += 20;
   doc.autoTable({startY:y, margin:{left:margin,right:margin}, theme:'grid', styles:{fontSize:9, textColor:PDF_C.txt, lineColor:PDF_C.brd}, headStyles:pdfTableHead(),
-    head:[['Références','Conformes','À recompter','À recompter absolument','Non comparables','Soumis','Validé (1)','Validé (direction)']],
+    head:[['Références','Conformes','À recompter','À recompter absolument','Non comparables','Soumis','Validé (1)','Validé (2e)']],
     body:[[rows.length, cnt.ok||0, cnt.rec||0, cnt.crit||0, (cnt.nc||0)+(cnt.neg||0), s.soumis ? s.soumis.par+' '+invcFmtWhen(s.soumis) : '—', v1.par ? v1.par+' '+invcFmtWhen(v1) : '—', v2.par ? v2.par+' '+invcFmtWhen(v2) : '—']]});
   y = doc.lastAutoTable.finalY + 18;
   var ec = rows.filter(function(r){ return r.st === 'rec' || r.st === 'crit' || r.com; });
