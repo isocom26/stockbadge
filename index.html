@@ -2139,10 +2139,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 
 <script>
 // ── CONSTANTS ──
-var ADMIN = "alexandre-seveno@hotmail.fr";
-// Adresses reconnues comme admin : l'ancienne (hotmail) ET l'adresse entreprise, pour pouvoir changer l'e-mail du compte sans perdre les droits admin.
-var ADMIN_EMAILS = [ADMIN, "alexandre@iso-com.fr"];
-function isAdminEmail(e){ return !!e && ADMIN_EMAILS.indexOf(String(e).trim().toLowerCase()) >= 0; }
+// Plus d'adresse e-mail écrite dans le code : est admin tout compte dont la fiche users/{uid} porte role:'admin' (voir applyPermsValues).
 var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 
 // ── VERSION DE L'APP (bandeau "nouvelle version disponible") ──
@@ -2150,7 +2147,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.14-1200';
+var APP_VERSION = '2026.12.14-1300';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2590,7 +2587,7 @@ function getCachedPerms(uid){
 // Rafraîchit le nom affiché en haut et dans Mon compte (après lecture de la fiche)
 function myNameRefreshUi(){
   try{
-    if(!me || (iAm && isAdminEmail(me.email))) return;
+    if(!me) return;
     var nm = getMyName();
     var a = document.getElementById('uav'); if(a) a.textContent = (nm || '?').slice(0,2).toUpperCase();
     var n = document.getElementById('uname'); if(n) n.textContent = nm;
@@ -2602,6 +2599,8 @@ function saveCachedPerms(uid, data){
 
 function applyPermsValues(role, perms, machineType, pole, numHelp){
   me_role = role || 'employee';
+  iAm = (me_role === 'admin');   // seule la fiche (ou son cache) décide : aucune adresse en dur
+  try{ var _ab = document.getElementById('abadge'); if(_ab){ _ab.style.display = iAm ? 'inline' : 'none'; _ab.textContent = 'Admin'; } }catch(e){}
   me_perms = perms || {};
   me_machineType = machineType || 'semi';
   me_pole = (pole==='numerique' || pole==='tous') ? pole : 'badges';
@@ -2898,12 +2897,12 @@ function forceSignOutDisabled(uid, message){
 
 auth.onAuthStateChanged(function(u) {
   if (u) {
-    me = u; iAm = isAdminEmail(u.email) || u.role === 'admin';
+    me = u; var _c0 = getCachedPerms(u.uid); iAm = !!(_c0 && _c0.role === 'admin');   // confirmé juste après par la fiche (applyPermsValues)
     document.getElementById('loading').style.display = 'none';
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
-    document.getElementById('uav').textContent = (iAm && isAdminEmail(u.email)) ? 'AL' : (u.displayName || u.email || '?').slice(0,2).toUpperCase();
-    document.getElementById('uname').textContent = (iAm && isAdminEmail(u.email)) ? 'ALEX' : (u.displayName || u.email.split('@')[0]);
+    document.getElementById('uav').textContent = (u.displayName || u.email || '?').slice(0,2).toUpperCase();
+    document.getElementById('uname').textContent = (u.displayName || u.email.split('@')[0]);
     document.getElementById('abadge').style.display = (iAm) ? 'inline' : 'none';
     document.getElementById('abadge').textContent = iAm ? 'Admin' : 'Direction';
     saveQuickProfile(u.email, u.displayName);
@@ -2950,27 +2949,20 @@ auth.onAuthStateChanged(function(u) {
         freshMachineType = ud.machineType || 'semi';
         freshPole = ud.pole || 'badges';
         freshNumHelp = ud.numHelp === true;
-        me_dispName = ud.dispName || ((ud.role === 'admin' && !isAdminEmail(u.email)) ? (ud.name || '') : ''); myNameRefreshUi();
+        me_dispName = ud.dispName || (ud.role === 'admin' ? (ud.name || '') : ''); myNameRefreshUi(); try{ qpSetName(u.email, getMyName()); }catch(e){}
         // Garde la fiche /users à jour : e-mail changé (Mon compte) et titre du compte admin
         try {
           var upd = {};
           if(u.email && ud.email !== u.email) upd.email = u.email;
-          if(isAdminEmail(u.email) && !ud.jobTitle) upd.jobTitle = 'RESPONSABLE DE PRODUCTION';
           if(Object.keys(upd).length) fbu('users/'+u.uid, upd);
         } catch(e){}
-      } else if(iAm){
-        // Cas particulier : le compte admin historique (email ADMIN) peut
-        // se connecter avant même d'avoir sa propre fiche dans /users.
-        freshRole = 'admin';
-        freshPerms = {};
-        freshMachineType = 'semi';
-        freshPole = 'badges';
       } else {
         // Aucune fiche /users pour ce compte : un employé normal en a
         // forcément une (créée à la création du compte). Son absence
         // signifie donc un collaborateur supprimé — accès refusé, plutôt
         // que de retomber sur un profil "employé" sans restriction comme
         // avant ce correctif.
+        iAm = false;   // un ancien cache « admin » ne doit rien donner sans fiche
         forceSignOutDisabled(u.uid, 'Compte introuvable. Contacte un administrateur.');
         return;
       }
@@ -3032,6 +3024,12 @@ function getQuickProfiles(){
   } catch(e){ return []; }
 }
 
+// Met à jour le nom du profil mémorisé sur l'appareil une fois la fiche lue (nom enregistré dans Firebase)
+function qpSetName(email, name){
+  if(!email || !name) return;
+  var ps = getQuickProfiles(), p = ps.find(function(x){ return x.email === email; });
+  if(p && p.name !== name){ p.name = name; try{ localStorage.setItem(QP_KEY, JSON.stringify(ps)); }catch(e){} }
+}
 function saveQuickProfile(email, displayName){
   if(!email) return;
   var profiles = getQuickProfiles();
@@ -3039,7 +3037,7 @@ function saveQuickProfile(email, displayName){
   if(existing){
     existing.name = displayName || existing.name;
   } else {
-    profiles.push({email: email, name: isAdminEmail(email) ? 'ALEX' : (displayName || email.split('@')[0])});
+    profiles.push({email: email, name: displayName || email.split('@')[0]});
   }
   try { localStorage.setItem(QP_KEY, JSON.stringify(profiles)); } catch(e){}
 }
@@ -3061,7 +3059,6 @@ function renderQuickProfiles(){
   }
   wrap.style.display = 'block';
   el.innerHTML = profiles.map(function(p){
-    if(isAdminEmail(p.email)) p.name = 'ALEX';   // profils déjà mémorisés sur l'appareil
     var initials = (p.name||p.email||'?').slice(0,2).toUpperCase();
     return '<div class="l-profile" onclick="selectQuickProfile(\''+esc(p.email.replace(/'/g,"\\'"))+'\', this)">'+
       '<div class="l-profile-x"><div class="l-profile-av">'+initials+'</div>'+
@@ -3693,7 +3690,6 @@ function applyTabPerms(){
 function userDispName(u, uid){
   u = u || {};
   if(me && uid && uid === me.uid && iAm) return getMyName();
-  if(typeof isAdminEmail === 'function' && isAdminEmail(u.email)) return 'ALEX';
   // Autre compte passé Admin (ex. Antoine) : il garde son propre nom (avant, tous les admins s'affichaient « ALEX »)
   if(u.role === 'admin') return u.dispName || u.name || u.email || uid || '?';
   return u.name || u.email || uid || '?';
@@ -3701,7 +3697,6 @@ function userDispName(u, uid){
 // Nom choisi par un admin dans Admin › Droits (champ additif users/{uid}/dispName) : prioritaire pour le compte concerné ; sans lui, comportement inchangé
 var me_dispName = '';
 function getMyName(){
-  if(iAm && (!me || isAdminEmail(me.email))) return 'ALEX';
   return me ? (me_dispName || me.displayName || me.email.split('@')[0]) : '—';
 }
 var PRODUCT_FORMATS = [];   // rempli depuis Firebase (« referentiel ») au démarrage : voir refBoot()
@@ -3799,7 +3794,7 @@ function seedDemo() {
     c.items.forEach(function(i){ items[gid()]={name:i.name,qty:i.qty,alert:i.alert,ppc:i.ppc,photo:null}; });
     fbs('categories/'+cid,{name:c.name,desc:c.desc,photo:null,items:items,reserve_items:{}});
   });
-  if (me) fbs('users/'+me.uid,{name:'ALEX',email:(me.email||ADMIN),role:'admin'});
+  if (me) fbs('users/'+me.uid,{name:'ALEX',email:(me.email||''),role:'admin'});
 }
 
 // ── HELPERS ──
@@ -7095,7 +7090,7 @@ function doSearchCommands(q, el){
     // Charger reports_admin pour tous les admins
     Object.keys(users).forEach(function(uid){
       var u = users[uid];
-      if(u.role === 'admin' || isAdminEmail(u.email)){
+      if(u.role === 'admin'){
         promises.push(fbg('reports_admin/'+uid).then(function(snap){
           return {uid:uid+'_adm', name:userDispName(u, uid), data:snap.val()||{}};
         }));
@@ -12446,7 +12441,7 @@ function openPermsPanel(uid){
       if(_btn){ _btn.textContent = 'Oui, confirmer'; _btn.style.background = 'var(--red)'; }
       cm('m-confirm');
       // Changer le rôle d'un compte Admin demande le code de sécurité
-      if((u.role === 'admin' || isAdminEmail(u.email)) && roleVal !== 'admin'){
+      if((u.role === 'admin') && roleVal !== 'admin'){
         var _tn = (u.name||u.email||'ce compte');
         adminOthersCount(permsUserId, function(n){ if(n < 1){ adminLastMsg(n); return; } adminLockAsk('Retirer le rôle Admin à "'+_tn+'"', doSave); });
         return;
@@ -12566,7 +12561,7 @@ function adminOthersCount(uid, cb){
     var all = snap.val() || {}, n = 0;
     Object.keys(all).forEach(function(k){
       var x = all[k] || {};
-      if(k !== uid && !x.disabled && (x.role === 'admin' || isAdminEmail(x.email))) n++;
+      if(k !== uid && !x.disabled && (x.role === 'admin')) n++;
     });
     cb(n);
   }).catch(function(){ cb(-1); });
@@ -12578,7 +12573,7 @@ function adminLastMsg(n){
 function adminLockGuardUser(uid, title, run){
   fbg('users/'+uid).then(function(snap){
     var t = snap.val() || {};
-    if(t.role === 'admin' || isAdminEmail(t.email)){
+    if(t.role === 'admin'){
       adminOthersCount(uid, function(n){
         cm('m-confirm');
         if(n < 1){ adminLastMsg(n); return; }
@@ -14261,7 +14256,7 @@ function markReportLinesFromReprint(site, cmd, product, now, cmdId){
     // Charger reports_admin pour tous les admins
     Object.keys(users).forEach(function(uid){
       var u = users[uid];
-      if(u.role==='admin'||isAdminEmail(u.email)){
+      if(u.role==='admin'){
         (function(auid){
           promises.push(fbg('reports_admin/'+auid).then(function(snap){
             return {path:'reports_admin/'+auid, data:snap.val()||{}};
@@ -14926,7 +14921,7 @@ function rptMarkLineDone(wk, di, hi, sec, btn, fullLi){
       // Rapports admin de tous les admins
       Object.keys(users).forEach(function(uid){
         var u = users[uid];
-        if(u.role === 'admin' || isAdminEmail(u.email)){
+        if(u.role === 'admin'){
           (function(auid, aname){
             promises.push(fbg('reports_admin/'+auid).then(function(snap){
               return {uid:auid+'_adm', name:aname,
@@ -15836,14 +15831,17 @@ function mtgRenderTasksTable(named, adminResult, noExped){   // noExped : pôle 
 var mtgAdminUid = null;
 function mtgEnsureAdminUid(){
   if(mtgAdminUid) return Promise.resolve(mtgAdminUid);
-  if(iAm && me){ mtgAdminUid = me.uid; return Promise.resolve(mtgAdminUid); }
-  return fbg('users').then(function(sn){
+  // Propriétaire des feuilles de réunion : réglage settings/meetingsOwner (uid) s'il existe ; sinon ancien comportement (l'admin connecté, ou le premier admin)
+  return fbg('settings/meetingsOwner').then(function(o){ return o.val() ? String(o.val()) : null; }).catch(function(){ return null; }).then(function(owner){
+    if(owner){ mtgAdminUid = owner; return owner; }
+    if(iAm && me){ mtgAdminUid = me.uid; return mtgAdminUid; }
+    return fbg('users').then(function(sn){
     var us = sn.val() || {}, found = null;
-    Object.keys(us).forEach(function(u){ if(!found && us[u] && isAdminEmail(us[u].email)) found = u; });
-    if(!found) Object.keys(us).forEach(function(u){ if(!found && us[u] && us[u].role === 'admin') found = u; });
+    Object.keys(us).forEach(function(u){ if(!found && us[u] && us[u].role === 'admin') found = u; });
     mtgAdminUid = found || (me ? me.uid : null);
     return mtgAdminUid;
-  }).catch(function(){ return me ? me.uid : null; });
+    }).catch(function(){ return me ? me.uid : null; });
+  });
 }
 // Feuille privée de l'admin (comptée dans les totaux pour tout le monde, sans nom). Illisible → vide.
 function mtgFetchAdminSheet(wk){
@@ -18758,10 +18756,10 @@ function renderQualite(){
         return {uid:uid, name:userDispName(users[uid], uid), data:snap.val()||{}};
       }));
     });
-    // Inclure les rapports admin de tous les admins (email = ADMIN ou role='admin')
+    // Inclure les rapports admin de tous les admins (role='admin')
     Object.keys(users).forEach(function(uid){
       var u = users[uid];
-      if(u.role === 'admin' || isAdminEmail(u.email)){
+      if(u.role === 'admin'){
         promises.push(fbg('reports_admin/'+uid).then(function(snap){
           return {uid:uid+'_adm', name:userDispName(u, uid), data:snap.val()||{}};
         }));
@@ -22462,7 +22460,7 @@ function qtyLoadLines(arg){
       ps.push(fbgRange(base, from, '9999-99-99').then(function(s){ return {base:base, data:s.val()||{}}; })); }
     Object.keys(users).forEach(function(uid){
       add('reports/'+uid);
-      if(users[uid].role === 'admin' || isAdminEmail(users[uid].email)) add('reports_admin/'+uid);
+      if(users[uid].role === 'admin') add('reports_admin/'+uid);
     });
     if(me && (iAm)) add('reports_admin/'+me.uid);
     return Promise.all(ps).then(function(all){
@@ -24494,7 +24492,7 @@ function loadStatsNum(){
     Object.keys(users).forEach(function(uid){
       var u = users[uid] || {}, nm = userDispName(u, uid);
       ps.push(fbgRange('reports/'+uid, qFrom, '9999-99-99').then(function(s){ return {name:nm, data:s.val()||{}}; }));
-      if(u.role === 'admin' || isAdminEmail(u.email)) ps.push(fbgRange('reports_admin/'+uid, qFrom, '9999-99-99').then(function(s){ return {name:nm, data:s.val()||{}}; }));
+      if(u.role === 'admin') ps.push(fbgRange('reports_admin/'+uid, qFrom, '9999-99-99').then(function(s){ return {name:nm, data:s.val()||{}}; }));
     });
     return Promise.all(ps);
   }).then(function(reports){
@@ -26227,7 +26225,7 @@ function admForgottenRefresh(){
     Object.keys(users).forEach(function(uid){
       var nm = userDispName(users[uid], uid);
       add('reports/'+uid, nm);
-      if(users[uid].role === 'admin' || isAdminEmail(users[uid].email)) add('reports_admin/'+uid, nm);
+      if(users[uid].role === 'admin') add('reports_admin/'+uid, nm);
     });
     return Promise.all(ps);
   }).then(function(all){
@@ -27288,7 +27286,7 @@ function dashFetchAllReports(users){
   });
   Object.keys(users).forEach(function(uid){
     var u = users[uid];
-    if(u.role === 'admin' || isAdminEmail(u.email)){
+    if(u.role === 'admin'){
       reportPromises.push(fbg('reports_admin/'+uid).then(function(snap){
         return {name: userDispName(u, uid), data: snap.val()||{}, source:'reports_admin'};
       }));
