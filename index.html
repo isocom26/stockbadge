@@ -2150,7 +2150,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.11-2200';
+var APP_VERSION = '2026.12.14-0930';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3130,6 +3130,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:159, d:'14/12/2026', tag:'all', t:'Retard livraison : statuts qui ne débordent plus', x:'Dans le tableau Retard livraison, les badges « En acheminement » et « Livraison manquée » ne recouvrent plus la colonne Départ : la colonne Statut est plus large.'},
   {n:158, d:'11/12/2026', tag:'stock', t:'Réception : récapitulatif avant validation', x:'Après avoir saisi les quantités reçues, un récapitulatif s\'affiche (articles, pièces, écart avec la commande, stock avant et après). Rien n\'entre au stock avant « Confirmer ». Une réception sans aucune quantité est maintenant refusée.'},
   {n:157, d:'11/12/2026', tag:'prod', t:'Sachets : composition et comptage par sachet', x:'Quand on ajoute l\'étape « Conditionnement (sachet) » à une commande, on décrit la composition par format (individuel, par 10, 50, 100 ou un mélange comme 5 × 10 + 2 × 25) avec un contrôle du total. En production, l\'opérateur indique combien de sachets de chaque type il a terminés ; les statistiques comptent maintenant des sachets (4 sachets au lieu de 55 pièces). Les étapes déjà ajoutées gardent l\'ancien fonctionnement.'},
   {n:156, d:'11/12/2026', tag:'stats', t:'Statistiques : fin du classement, ma ligne + moyenne de l\'équipe', x:'La production par collaborateur n\'est plus un classement (plus de rangs ni de barres). Chaque collaborateur voit sa ligne et la moyenne de l\'équipe ; les admins voient tout le monde par ordre alphabétique, avec la moyenne. Nouvelle case « Voit la production de tous les collaborateurs » dans la fiche de droits.'},
@@ -9828,7 +9829,7 @@ function rlvRender(){
   }
   var narrow = (el.clientWidth || window.innerWidth) < 900, cards = '';
   var th = function(t){ return '<th style="padding:8px 10px;font-weight:700;white-space:nowrap;border-bottom:2px solid var(--brd)">'+t+'</th>'; };
-  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:900px;border-collapse:collapse;table-layout:fixed;font-size:.8rem"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:15%"><col style="width:9%"><col style="width:6%"><col style="width:6%"><col style="width:9%"><col style="width:6%"><col style="width:25%"></colgroup><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
+  if(!narrow) h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:1040px;border-collapse:collapse;table-layout:fixed;font-size:.8rem"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:14%"><col style="width:16%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:20%"></colgroup><thead><tr style="text-align:left;color:var(--mut);font-size:.68rem;text-transform:uppercase">'+
     th('Commande')+th('Transporteur')+th('N° de suivi')+th('Statut')+th('Départ')+th('Prévue')+th('Livré le')+th('Retard')+th('Réclamation')+'</tr></thead><tbody>';
   list.forEach(function(it){
     var url = ''; try{ url = suiviTrackUrl(RLV_LAB[it.tkey], it.num); }catch(e){}
