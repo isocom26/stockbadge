@@ -2150,7 +2150,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.14-1030';
+var APP_VERSION = '2026.12.14-1130';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -23111,13 +23111,17 @@ function dedAdminDraw(){
   var tot = dedTotals(d.ledger, trs, alive, S_ded.since), keys = Object.keys(tot).sort();
   var stock = {}; dedAllItems().forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock[k] = (stock[k]||0) + itemTotalPieces(r.item); });
   var stock2 = {}; dedAllItems('res').forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock2[k] = (stock2[k]||0) + itemTotalPieces(r.item); });
-  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Déduction '+(S_ded.mode==='test'?'de test':'ombre')+' par référence (pièces)</div>';
-  if(!keys.length) h += '<div style="font-size:.78rem;color:var(--mut)">Rien à afficher pour l\'instant.</div>';
+  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Déduction '+(S_ded.mode==='test'?'de test':'ombre')+' '+(_dedView==='cmd' ? 'par commande' : 'par référence')+' (pièces)</div>';
+  var _tg = 'padding:6px 12px;border-radius:99px;border:1.5px solid var(--brd);font-weight:700;font-size:.76rem;cursor:pointer;margin:0 6px 8px 0;';
+  h += '<div><button style="'+_tg+(_dedView!=='cmd' ? 'background:var(--acc);color:#000;border-color:var(--acc)' : 'background:var(--sur);color:var(--txt)')+'" onclick="dedSetView(\'ref\')">Par référence</button>'+
+    '<button style="'+_tg+(_dedView==='cmd' ? 'background:var(--acc);color:#000;border-color:var(--acc)' : 'background:var(--sur);color:var(--txt)')+'" onclick="dedSetView(\'cmd\')">Par commande</button></div>';
+  if(_dedView === 'cmd') h += dedCmdBoxHtml();
+  else if(!keys.length) h += '<div style="font-size:.78rem;color:var(--mut)">Rien à afficher pour l\'instant.</div>';
   else {
     h += '<div style="overflow:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:.74rem"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Réf.</th><th>Déduit</th><th>Réservé</th><th>Mvts</th><th>Stock BAT 1</th><th>Dispo BAT 1</th><th>BAT 2</th></tr>'+
       keys.map(function(k){ var r = tot[k], st = stock[k], mv = dedRound(r.tin - r.tout), dis = st==null ? null : dedRound(st + r.dispo);
-        return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left">'+esc(r.ref)+'</td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(r.res?r.res.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((dis!=null && dis<0)?'var(--red)':'var(--txt)')+'">'+(dis==null?'n/a':dis.toLocaleString('fr-FR'))+'</td><td>'+(stock2[k]||0).toLocaleString('fr-FR')+'</td></tr>'; }).join('')+'</table></div>'+
-      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo BAT 1 = stock BAT 1 − déduit − réservé ± mouvements ; BAT 2 = stock de la réserve (réassort possible). Réservé = ce qu\'il reste à produire sur les commandes ajoutées.</div>';
+        return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left"><a href="#" data-ref="'+esc(r.ref)+'" onclick="dedRefPick(this.dataset.ref);return false" style="color:inherit;text-decoration:underline dotted">'+esc(r.ref)+'</a></td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(r.res?r.res.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((dis!=null && dis<0)?'var(--red)':'var(--txt)')+'">'+(dis==null?'n/a':dis.toLocaleString('fr-FR'))+'</td><td>'+(stock2[k]||0).toLocaleString('fr-FR')+'</td></tr>'; }).join('')+'</table></div>'+
+      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo BAT 1 = stock BAT 1 − déduit − réservé ± mouvements ; BAT 2 = stock de la réserve (réassort possible). Réservé = ce qu\'il reste à produire sur les commandes ajoutées. Clique sur une référence pour voir les commandes qui l\'ont déduite.</div>';
   }
   var miss = [];
   Object.keys(d.ledger).forEach(function(cid){ if(!alive[cid]) return; var fm = (d.ledger[cid].fmts||{}); Object.keys(fm).forEach(function(fk){ if(fm[fk].miss && (fm[fk].good>0 || fm[fk].defects || fm[fk].ord>0)) miss.push((d.cmds[cid].cmd||cid)+' : '+fm[fk].label); }); });
@@ -23125,6 +23129,105 @@ function dedAdminDraw(){
   var tl = Object.keys(trs).map(function(k){ return trs[k]; }).sort(function(a,b){ return b.at-a.at; }).slice(0,10);
   if(tl.length) h += '<div style="margin-top:10px;font-size:.76rem"><b>Derniers mouvements validés :</b><br>'+tl.map(function(t){ return esc(new Date(t.at).toLocaleDateString('fr-FR'))+' · '+t.qty+' pcs · '+esc(t.from)+' → '+esc(t.to)+(t.motif?' ('+esc(t.motif)+')':'')+' · '+esc(t.by||'')+(t.vby && t.vby!==t.by ? ' · validé par '+esc(t.vby) : ''); }).join('<br>')+'</div>';
   el.innerHTML = h;
+}
+// ── Vue « Par commande » (lecture seule) : d'où vient chaque déduction, commande par commande ──
+var _dedView = 'ref', _dedRefF = '', _dedCmdQ = '', _dedCmdAll = false, _dedCmdOpen = {}, _dedOps = {}, _dedUsers = null;
+function dedNum(n){ return (Math.round(n*100)/100).toLocaleString('fr-FR'); }
+function dedSetView(v){ _dedView = v; if(v !== 'cmd'){ _dedRefF = ''; } dedAdminDraw(); }
+function dedRefPick(ref){ _dedRefF = ref; _dedView = 'cmd'; _dedCmdQ = ''; _dedCmdAll = false; dedAdminDraw(); }
+function dedRefClear(){ _dedRefF = ''; _dedCmdAll = false; dedAdminDraw(); }
+function dedCmdSearch(v){ _dedCmdQ = String(v||''); _dedCmdAll = false; dedCmdListRender(); }
+function dedCmdMore(){ _dedCmdAll = true; dedCmdListRender(); }
+function dedCmdRows(){
+  var d = _dedAdminData || {ledger:{}, cmds:{}}, out = [], rk = _dedRefF ? dedRk(_dedRefF) : '', q = String(_dedCmdQ||'').trim().toUpperCase();
+  Object.keys(d.ledger||{}).forEach(function(cid){
+    var c = d.cmds[cid]; if(!c) return;
+    if(q && (String(c.site||'')+' '+String(c.cmd||'')+' '+String(c.nom||'')).toUpperCase().indexOf(q) < 0) return;
+    var fm = (d.ledger[cid] && d.ledger[cid].fmts) || {}, ded = 0, refDed = 0, refRes = 0, good = 0, ord = 0, any = false;
+    Object.keys(fm).forEach(function(fk){
+      var f = fm[fk] || {}; good += f.good||0; ord += f.ord||0;
+      Object.keys(f.cons||{}).forEach(function(k){ var v = f.cons[k].qty||0; ded += v; if(rk && k === rk) refDed += v; });
+      Object.keys(f.res||{}).forEach(function(k){ if(rk && k === rk) refRes += f.res[k].qty||0; });
+      if(f.good || f.defects || Object.keys(f.cons||{}).length) any = true;
+    });
+    if(rk ? !(refDed > 0 || refRes > 0) : !any) return;
+    out.push({id:cid, c:c, ded:ded, refDed:refDed, refRes:refRes, good:good, ord:ord, at:c.createdAt || (d.ledger[cid]||{}).at || 0});
+  });
+  out.sort(function(a, b){ return rk ? (b.refDed - a.refDed) || (b.at - a.at) : b.at - a.at; });
+  return out;
+}
+function dedCmdBoxHtml(){
+  var inp = 'width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px;font-size:.8rem;margin-bottom:6px';
+  return (_dedRefF ? '<div style="font-size:.78rem;margin:0 0 6px;padding:6px 8px;background:var(--sur);border-radius:8px">Filtre : commandes qui ont déduit <b>'+esc(_dedRefF)+'</b> <a href="#" onclick="dedRefClear();return false" style="margin-left:6px">✕ retirer</a></div>' : '')+
+    '<input id="ded-cq" value="'+esc(_dedCmdQ)+'" placeholder="N° ou nom de commande…" oninput="dedCmdSearch(this.value)" style="'+inp+'"><div id="ded-cmd-list">'+dedCmdListHtml()+'</div>';
+}
+function dedCmdListRender(){ var el = document.getElementById('ded-cmd-list'); if(el) el.innerHTML = dedCmdListHtml(); }
+function dedCmdListHtml(){
+  var rows = dedCmdRows(), rk = _dedRefF, lim = _dedCmdAll ? rows.length : 40;
+  if(!rows.length) return '<div style="font-size:.78rem;color:var(--mut)">'+(rk ? 'Aucune commande n\'a déduit cette référence.' : 'Aucune commande avec une déduction pour l\'instant.')+'</div>';
+  var tot = 0; rows.forEach(function(r){ tot += r.refDed; });
+  var h = rk ? '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">Total déduit sur '+esc(rk)+' : <b>−'+dedNum(tot)+'</b> ('+rows.length+' commande'+(rows.length>1?'s':'')+', la plus grosse en premier)</div>' : '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">'+rows.length+' commande'+(rows.length>1?'s':'')+', la plus récente en premier. Clique sur une commande pour voir le détail.</div>';
+  h += '<div style="border:1px solid var(--brd);border-radius:8px;max-height:460px;overflow:auto">';
+  rows.slice(0, lim).forEach(function(r){
+    var c = r.c, open = !!_dedCmdOpen[r.id];
+    h += '<div style="border-bottom:1px solid var(--brd);padding:7px 8px;font-size:.78rem"><div style="display:flex;gap:6px;align-items:center;cursor:pointer" onclick="dedCmdToggle(\''+esc(r.id)+'\')">'+
+      '<span style="color:var(--mut)">'+(open?'▾':'▸')+'</span><div style="flex:1;min-width:0"><b>'+esc(c.site||'')+' · '+esc(c.cmd||'')+'</b> '+esc(c.nom||'')+
+      '<div style="font-size:.7rem;color:var(--mut)">'+(c.createdAt ? esc(new Date(c.createdAt).toLocaleDateString('fr-FR'))+' · ' : '')+dedNum(r.good)+' pcs produites depuis le démarrage'+(r.ord ? ' sur '+dedNum(r.ord)+' commandées' : '')+'</div></div>'+
+      '<div style="text-align:right;font-weight:800;white-space:nowrap">'+(rk ? '−'+dedNum(r.refDed)+(r.refRes ? '<div style="font-size:.68rem;font-weight:600;color:var(--mut)">réservé '+dedNum(r.refRes)+'</div>' : '') : '−'+dedNum(r.ded)+' <span style="font-size:.68rem;font-weight:600;color:var(--mut)">pcs</span>')+'</div></div>'+
+      (open ? dedCmdDetailHtml(r.id) : '')+'</div>';
+  });
+  h += '</div>';
+  if(rows.length > lim) h += '<a href="#" onclick="dedCmdMore();return false" style="font-size:.76rem;display:inline-block;margin-top:6px">Afficher les '+(rows.length-lim)+' autres</a>';
+  return h;
+}
+function dedRefList(m, sign){
+  var ks = Object.keys(m||{}); if(!ks.length) return '<span style="color:var(--mut)">rien</span>';
+  return ks.map(function(k){ var o = m[k]; return esc(o.ref||k)+' '+sign+dedNum(o.qty||0); }).join(' · ');
+}
+function dedCmdDetailHtml(cid){
+  var d = _dedAdminData || {ledger:{}, cmds:{}}, c = d.cmds[cid], e = d.ledger[cid]; if(!c || !e) return '';
+  var h = '<div style="margin:6px 0 2px 16px;font-size:.74rem">';
+  Object.keys(e.fmts||{}).forEach(function(fk){
+    var f = e.fmts[fk]; if(!f) return;
+    var hasAny = f.good || f.defects || Object.keys(f.cons||{}).length || Object.keys(f.res||{}).length; if(!hasAny && !f.miss) return;
+    h += '<div style="padding:5px 0;border-top:1px dashed var(--brd)"><b>'+esc(f.label||fk)+'</b> : '+dedNum(f.good||0)+' pcs bonnes'+(f.base ? ' <span style="color:var(--mut)">(+ '+dedNum(f.base)+' déjà produites avant le démarrage, non déduites)</span>' : '')+(f.ord ? ' sur '+dedNum(f.ord)+' commandées' : '');
+    if(f.miss){ h += '<div style="color:var(--red)">Aucune recette validée : rien déduit ni réservé.</div>'; }
+    else {
+      if(f.rec && f.rec.length) h += '<div style="color:var(--mut)">Recette par pièce : '+f.rec.map(function(r){ return esc(r.ref)+' ×'+dedNum(r.qty); }).join(' · ')+(f.recT && f.recT.length ? ' · passage en table : '+f.recT.map(function(r){ return esc(r.ref)+' ×'+dedNum(r.qty); }).join(' · ') : '')+'</div>';
+      h += '<div>Déduit : '+dedRefList(f.cons, '−')+'</div>';
+      if(f.res && Object.keys(f.res).length) h += '<div style="color:var(--mut)">Réservé (reste à produire) : '+dedRefList(f.res, '')+'</div>';
+    }
+    var dfs = []; try{ dfs = dedDefectsOf(c, fk); }catch(x){}
+    if(dfs.length){
+      h += '<div>Défectueux : '+dfs.map(function(x){ var j = x.jete || {}, jt = Object.keys(j).map(function(k){ return esc((j[k]&&j[k].ref)||k)+' '+dedNum(parseFloat(j[k]&&j[k].qty)||0); }).join(', ');
+        return dedNum(parseFloat(x.qty)||0)+' pcs'+(jt ? ' (jetés : '+jt+')' : ' (composants gardés)')+(x.by ? ' par '+esc(x.by) : ''); }).join(' · ')+'</div>';
+    }
+    h += '</div>';
+  });
+  var ops = _dedOps[cid];
+  h += '<div style="padding:5px 0;border-top:1px dashed var(--brd)"><b>Produit par</b> : ';
+  if(ops === 'load') h += '<span style="color:var(--mut)">chargement…</span>';
+  else if(ops === 'err') h += '<span style="color:var(--red)">lecture impossible</span>';
+  else if(!ops || !ops.length) h += '<span style="color:var(--mut)">aucune ligne de production retrouvée</span>';
+  else h += ops.map(function(o){ return esc(o.who)+' : '+esc(o.fmt||'?')+' '+dedNum(o.qty)+' pcs ('+esc(o.sec)+(o.date ? ', '+esc(o.date) : '')+(o.done ? '' : ', en cours')+')'; }).join('<br>');
+  return h+'</div></div>';
+}
+var _DED_SEC = {semi:'semi-auto', table:'table', auto:'automatique', sub:'numérique'};
+function dedCmdToggle(cid){
+  _dedCmdOpen[cid] = !_dedCmdOpen[cid];
+  dedCmdListRender();
+  if(!_dedCmdOpen[cid] || _dedOps[cid]) return;
+  var c = _dedAdminData && _dedAdminData.cmds[cid]; if(!c) return;
+  _dedOps[cid] = 'load'; dedCmdListRender();
+  var cmd = Object.assign({id:cid}, c);
+  Promise.all([qtyLoadLines(cmd), _dedUsers ? Promise.resolve(_dedUsers) : fbg('users').then(function(u){ return (_dedUsers = u.val() || {}); })]).then(function(r){
+    _dedOps[cid] = (r[0]||[]).filter(function(l){ return qtyLineMatches(cmd, l); }).map(function(l){
+      var uid = String(l._ref||'').split('|')[0].split('/')[1], u = (r[1]||{})[uid] || {};
+      return {who:u.name || (u.email ? String(u.email).split('@')[0] : '?'), fmt:l.format, qty:qtyParse(l.qty), sec:_DED_SEC[l.sec||'semi'] || (l.sec||'semi'), done:l.status === 'done',
+        date:l.startedAt ? new Date(l.startedAt).toLocaleDateString('fr-FR') : ''};
+    });
+    dedCmdListRender();
+  }).catch(function(){ _dedOps[cid] = 'err'; dedCmdListRender(); });
 }
 function dedAdmSearch(){
   var q = String((document.getElementById('ded-adm-q')||{}).value||'').trim().toUpperCase(), box = document.getElementById('ded-adm-res'); if(!box) return;
