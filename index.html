@@ -778,6 +778,10 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
       <button type="button" id="dash-dep-urgent" data-active="0" onclick="dashDepToggleUrgent()" style="white-space:nowrap"></button>
       <div id="dash-dep-jp" style="flex-basis:100%;width:100%"></div>
     </div>
+    <div style="margin-top:10px">
+      <button type="button" id="dash-dep-pa" data-active="0" onclick="dashDepTogglePa()" style="white-space:nowrap"></button>
+      <input type="text" id="dash-dep-pa-motif" maxlength="80" placeholder="Motif (ex. client fermé jusqu'à cette date)" style="display:none;width:100%;box-sizing:border-box;margin-top:8px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:9px 10px;outline:none">
+    </div>
     <div id="dash-dep-note" style="display:none;margin-top:10px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--red);background:rgba(220,38,38,.08);color:var(--red);font-size:.78rem;font-weight:700"></div>
     <div class="macts" style="margin-top:14px"><button class="btn bsec" onclick="cm('m-dash-depart')">Annuler</button><button class="btn bpri" onclick="dashDepSave()">Enregistrer</button></div>
   </div>
@@ -2147,7 +2151,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.14-1400';
+var APP_VERSION = '2026.12.14-1500';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -11030,6 +11034,8 @@ function dashLivSubmit(cmdId){
 // commandes/{id}/emportDispo = {at, byName, byUid, setShip?} ; pose aussi la date de remise (livraison.shipAt) si elle n'existe pas encore.
 function emportDispoSet(cmdId){
   if(!canSuiviSaisie()) return;
+  var cP = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId];
+  if(cP && pasAvantWait(cP) && !confirm('⏸️ Cette commande ne doit pas partir avant le '+pasAvantDateFr(cP)+(pasAvantMotif(cP) ? ' ('+pasAvantMotif(cP)+')' : '')+'.\n\nLa mettre quand même à disposition à l\'emport ?')) return;
   emportDispoWrite(cmdId, false);
 }
 // Écriture « Disponible à l'emport » (sans contrôle de droit : aussi appelée par la validation du contrôle qualité). Renvoie la promesse d'écriture.
@@ -11185,6 +11191,7 @@ function dashSuiviSubmit(cmdId){
   var have = {}; if(c) colisList(c).forEach(function(k){ have[String(k.num||'').trim()] = 1; });
   var fresh = nums.filter(function(n){ return !have[n]; }), skipped = nums.length - fresh.length;
   if(!fresh.length){ toast('Ces n° sont déjà sur la commande', 1); return; }
+  if(c && pasAvantWait(c) && !confirm('⏸️ Cette commande ne doit pas partir avant le '+pasAvantDateFr(c)+(pasAvantMotif(c) ? ' ('+pasAvantMotif(c)+')' : '')+'.\n\nAjouter quand même le colis ?')) return;
   var at = Date.now(), shipAt = suiviReadDate('dash-suivi-date'), upd = {};
   fresh.forEach(function(num){
     var entry = {transp:transp, num:num, at:at, shipAt:shipAt, byName:getMyName()};
@@ -18829,6 +18836,7 @@ function renderQualite(){
           groupItems.qtyState = cqQtyState;
           groupItems.cmdUrgent = !!(cmdDep && cmdDep.urgent);
           groupItems.cmdDepart = (cmdDep && cmdDep.dateDepart) || '';
+          groupItems.cmdPas = (cmdDep && pasAvantSet(cmdDep)) ? cmdDep : null;
           groupItems.cmdEsup = cmdDep || null;
           groupItems.pole = gPole;
           var cmdIdG = firstItem.l.cmdId || '';
@@ -19001,7 +19009,7 @@ function cqGroupCard(items, cmdNom, cmdFormats, qtyState){
   var lineRefs = items.map(function(it){ return {uid:it.uid, wk:it.wk, di:it.di, hi:it.hi, li:it.li}; });
   window._cqParams[cqKey] = lineRefs;
   window._cqIds = window._cqIds || {};
-  window._cqIds[cqKey] = {id: items.cmdObjId || '', pole: gPoleC};
+  window._cqIds[cqKey] = {id: items.cmdObjId || '', pole: gPoleC, pas: items.cmdPas || null};
 
   // Boutons selon statut
   var acts = '';
@@ -19054,6 +19062,7 @@ function cqGroupCard(items, cmdNom, cmdFormats, qtyState){
 
   return '<div class="cq-card '+cqStatus+'"'+(cqUrg?' style="border:2px solid var(--red);border-left:6px solid var(--red);background:rgba(220,38,38,.07)"':'')+'>'+
     (cqUrg?'<div style="display:inline-block;background:var(--red);color:#fff;font-weight:800;font-size:.75rem;padding:3px 10px;border-radius:99px;margin-bottom:8px">🚨 URGENT'+cqDepTxt+'</div>':'')+
+    ((cqStatus==='pending' && items.cmdPas) ? pasAvantChipHtml(items.cmdPas, true) : '')+
     '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;gap:8px">'+
       '<div>'+
         '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:1.03rem">'+(cmdNom?cmdNom+' <span style="color:var(--mut);font-weight:700;font-size:.82rem">· '+l0.cmd+'</span>':l0.cmd)+'</div>'+
@@ -19108,6 +19117,8 @@ function cqHandleConfirm(btn){
   var warn = '';
   if(digital) warn += '<br><br>🔴 <strong>Vérifier la présence :</strong> '+digital;
   if(presentoir) warn += '<br><br>🔴 <strong>Vérifier le présentoir :</strong> '+presentoir;
+  var cqPas = window._cqIds && window._cqIds[cqKey] && window._cqIds[cqKey].pas;
+  if(cqPas && pasAvantWait(cqPas)) warn += '<br><br>⏸️ <strong>Attention : cette commande ne doit pas partir avant le '+pasAvantDateFr(cqPas)+'</strong>'+(pasAvantMotif(cqPas) ? ' ('+esc(pasAvantMotif(cqPas))+')' : '')+'.';
   var cqEmpBox = document.getElementById('cqe-'+cqKey);
   if(cqEmpBox && cqEmpBox.checked) warn += '<br><br>🚶 <strong>La commande sera aussi « Disponible à l\'emport ».</strong>';
   if(warn){
@@ -23500,14 +23511,14 @@ function renderDepCmdList(){
       var createdDate = c.createdAt ? new Date(c.createdAt).toLocaleDateString('fr-FR') : '';
       var dateDepartLabel = c.dateDepart ? new Date(c.dateDepart+'T00:00:00').toLocaleDateString('fr-FR') : '';
       var dateDepartBlock = c.dateDepart
-        ? '🚚 Départ : '+dateDepartLabel+' <button onclick="event.stopPropagation();depEditDateDepart(\''+c.id+'\')" style="background:none;border:none;color:var(--acc);cursor:pointer;font-size:.72rem;padding:0 0 0 4px">✏️</button>'
+        ? (pasAvantSet(c) ? pasAvantChipHtml(c) : '🚚 Départ : '+dateDepartLabel)+' <button onclick="event.stopPropagation();depEditDateDepart(\''+c.id+'\')" style="background:none;border:none;color:var(--acc);cursor:pointer;font-size:.72rem;padding:0 0 0 4px">✏️</button>'
         : '<button onclick="event.stopPropagation();depEditDateDepart(\''+c.id+'\')" style="padding:4px 8px;border-radius:6px;border:1px solid var(--acc);background:none;color:var(--acc);font-size:.72rem;cursor:pointer">🗓 Définir la date de départ</button>';
       var cardBorder = c.urgent ? '2px solid var(--red)' : '1.5px solid var(--brd)';
       var cardBg = c.urgent ? 'rgba(220,38,38,.08)' : 'var(--card)';
       var urgentChip = c.urgent
         ? '<span style="display:inline-block;background:var(--red);color:#fff;font-size:.68rem;font-weight:800;padding:2px 8px;border-radius:99px;margin-bottom:4px;font-family:Open Sans,sans-serif">🚨 URGENT</span><br>'
         : '';
-      var searchTxt = [c.nom, c.cmd, c.site, c.date, c.dateDepart, dateDepartLabel, c.urgent?'urgent':'', c.createdBy].concat(badgeFormats.map(function(f){ return f.format; })).join(' ');
+      var searchTxt = [c.nom, c.cmd, c.site, c.date, c.dateDepart, dateDepartLabel, c.urgent?'urgent':'', pasAvantSet(c)?'pas avant':'', c.createdBy].concat(badgeFormats.map(function(f){ return f.format; })).join(' ');
       return '<div class="dep-card" data-search="'+esc(depNorm(searchTxt))+'" style="background:'+cardBg+';border:'+cardBorder+';border-radius:12px;padding:14px;margin-bottom:10px">'+
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">'+
           '<div>'+
@@ -23518,7 +23529,7 @@ function renderDepCmdList(){
               : '<strong style="font-family:Open Sans,sans-serif;font-size:1.03rem">'+c.cmd+'</strong>'+
                 '<span style="color:var(--mut);font-size:.8rem"> · '+c.site+'</span>')+
             (c.date ? '<div style="color:var(--mut);font-size:.75rem">Print le '+c.date+'</div>' : '')+
-            '<div id="dep-date-depart-'+c.id+'" data-current="'+(c.dateDepart||'')+'" data-urgent="'+(c.urgent?'1':'0')+'" style="color:var(--mut);font-size:.75rem;margin-top:2px">'+dateDepartBlock+'</div>'+
+            '<div id="dep-date-depart-'+c.id+'" data-current="'+(c.dateDepart||'')+'" data-urgent="'+(c.urgent?'1':'0')+'" data-pa="'+(pasAvantSet(c)?'1':'0')+'" data-pamotif="'+esc(pasAvantMotif(c))+'" style="color:var(--mut);font-size:.75rem;margin-top:2px">'+dateDepartBlock+'</div>'+
           '</div>'+
           status+
         '</div>'+
@@ -23576,6 +23587,53 @@ function depDelCommande(id, status){
 // que la direction puisse signaler une commande à traiter en priorité :
 // une fois validée, la fiche passe en rouge dans la liste et une pastille
 // de notification apparaît sur l'onglet Dépiautage (voir updateDepUrgentBadge).
+// ── « Ne pas expédier avant le… » ──
+// commandes/{id}/pasAvant = {motif, by, at} (facultatif). La date demandée est alors commandes/{id}/dateDepart : elle remplace la date de départ.
+// Jamais en même temps qu'« urgent ». Sans ce champ, rien ne change.
+function pasAvantKey(){ var d = new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function pasAvantSet(c){ return !!(c && c.pasAvant && /^\d{4}-\d{2}-\d{2}$/.test(c.dateDepart||'')); }
+function pasAvantWait(c){ return pasAvantSet(c) && c.dateDepart > pasAvantKey(); }
+function pasAvantDateFr(c){ return new Date(c.dateDepart+'T00:00:00').toLocaleDateString('fr-FR'); }
+function pasAvantMotif(c){ return (c && c.pasAvant && c.pasAvant.motif) ? String(c.pasAvant.motif) : ''; }
+function pasAvantDaysTxt(c){
+  var n = Math.round((new Date(c.dateDepart+'T00:00:00') - new Date(pasAvantKey()+'T00:00:00'))/86400000);
+  return n === 1 ? 'demain' : 'dans '+n+' jours';
+}
+// Pastille (big = encadré pleine largeur pour le contrôle qualité)
+function pasAvantChipHtml(c, big){
+  if(!pasAvantSet(c)) return '';
+  var wait = pasAvantWait(c), mo = pasAvantMotif(c);
+  if(!wait && c.status === 'done') return '';
+  var col = wait ? '#2563eb' : 'var(--grn)', bg = wait ? 'rgba(37,99,235,.10)' : 'rgba(16,185,129,.10)';
+  if(big){
+    return '<div style="margin:0 0 10px;padding:9px 12px;border-radius:10px;border:2px solid '+col+';background:'+bg+';color:'+col+'">'+
+      '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.9rem">'+(wait ? '⏸️ NE PAS EXPÉDIER AVANT LE '+pasAvantDateFr(c) : '✅ Date demandée atteinte : peut partir')+'</div>'+
+      '<div style="font-size:.76rem;font-weight:700;margin-top:2px">'+(wait ? pasAvantDaysTxt(c) : 'Pas avant le '+pasAvantDateFr(c))+(mo ? ' · '+esc(mo) : '')+'</div></div>';
+  }
+  return '<span title="'+esc(mo)+'" style="display:inline-block;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:99px;border:1.5px solid '+col+';background:'+bg+';color:'+col+'">'+
+    (wait ? '⏸️ Pas avant le '+pasAvantDateFr(c)+' ('+pasAvantDaysTxt(c)+')' : '✅ Peut partir (pas avant le '+pasAvantDateFr(c)+')')+'</span>'+(mo ? '<div style="font-size:.7rem;color:var(--mut);margin-top:2px">'+esc(mo)+'</div>' : '');
+}
+function pasAvantBtnStyle(active){
+  return active
+    ? 'padding:6px 10px;border-radius:8px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-size:.75rem;font-weight:700;cursor:pointer;white-space:nowrap'
+    : 'padding:6px 10px;border-radius:8px;border:1.5px solid #2563eb;background:none;color:#2563eb;font-size:.75rem;font-weight:700;cursor:pointer;white-space:nowrap';
+}
+function depSetPa(id, active){
+  var btn = document.getElementById('dep-pa-toggle-'+id), mo = document.getElementById('dep-pa-motif-'+id);
+  if(!btn) return;
+  btn.setAttribute('data-active', active?'1':'0'); btn.setAttribute('style', pasAvantBtnStyle(active));
+  btn.textContent = active ? '⏸️ Pas avant cette date' : '⏸️ Ne pas expédier avant';
+  if(mo) mo.style.display = active ? '' : 'none';
+}
+function depTogglePa(id){
+  var btn = document.getElementById('dep-pa-toggle-'+id); if(!btn) return;
+  var active = btn.getAttribute('data-active') !== '1';
+  depSetPa(id, active);
+  if(active){
+    var u = document.getElementById('dep-urgent-toggle-'+id);
+    if(u && u.getAttribute('data-active') === '1'){ u.setAttribute('data-active','0'); u.setAttribute('style', depUrgentBtnStyle(false)); u.textContent = '🚨 Marquer urgent'; }
+  }
+}
 function depEditDateDepart(id){
   var wrap = document.getElementById('dep-date-depart-'+id);
   if(!wrap) return;
@@ -23586,7 +23644,12 @@ function depEditDateDepart(id){
     '<button type="button" id="dep-urgent-toggle-'+id+'" data-active="'+(currentUrgent?'1':'0')+'" onclick="event.stopPropagation();depToggleUrgentPending(\''+id+'\')" style="'+depUrgentBtnStyle(currentUrgent)+'">'+(currentUrgent?'🚨 Urgent':'🚨 Marquer urgent')+'</button>'+
     '<button onclick="event.stopPropagation();depSaveDateDepart(\''+id+'\')" style="padding:6px 10px;border-radius:8px;border:none;background:var(--grn);color:#000;font-size:.75rem;font-weight:700;cursor:pointer">✅</button>'+
     jplusBarHtml('c'+id,'dep-date-depart-input-'+id)+
+    '<div style="flex-basis:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
+      '<button type="button" id="dep-pa-toggle-'+id+'" data-active="0" onclick="event.stopPropagation();depTogglePa(\''+id+'\')"></button>'+
+      '<input type="text" id="dep-pa-motif-'+id+'" maxlength="80" value="'+esc(wrap.getAttribute('data-pamotif')||'')+'" placeholder="Motif (ex. client fermé)" onclick="event.stopPropagation()" style="display:none;flex:1;min-width:140px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none">'+
+    '</div>'+
     '</div>';
+  depSetPa(id, wrap.getAttribute('data-pa')==='1');
   jplusBarStyle('c'+id);
   var inp = document.getElementById('dep-date-depart-input-'+id);
   if(inp) inp.focus();
@@ -23605,6 +23668,7 @@ function depToggleUrgentPending(id){
   btn.setAttribute('data-active', active?'1':'0');
   btn.setAttribute('style', depUrgentBtnStyle(active));
   btn.textContent = active ? '🚨 Urgent' : '🚨 Marquer urgent';
+  if(active) depSetPa(id, false);
 }
 
 function depSaveDateDepart(id){
@@ -23613,8 +23677,12 @@ function depSaveDateDepart(id){
   if(!val){ toast('⚠️ Merci de renseigner une date', 1); return; }
   var urgentBtn = document.getElementById('dep-urgent-toggle-'+id);
   var urgent = urgentBtn ? (urgentBtn.getAttribute('data-active')==='1') : false;
-  fbu('commandes/'+id, {dateDepart: val, urgent: urgent}).then(function(){
-    toast(urgent ? '🚨 Date mise à jour — commande marquée urgente' : '✅ Date de départ mise à jour');
+  var paBtn = document.getElementById('dep-pa-toggle-'+id), pa = !!(paBtn && paBtn.getAttribute('data-active') === '1');
+  if(pa && val < pasAvantKey()){ toast('⚠️ La date « pas avant » est déjà passée', 1); return; }
+  var motifEl = document.getElementById('dep-pa-motif-'+id), motif = motifEl ? motifEl.value.trim().slice(0,80) : '';
+  if(pa) urgent = false;
+  fbu('commandes/'+id, {dateDepart: val, urgent: urgent, pasAvant: pa ? {motif: motif, by: getMyName(), at: Date.now()} : null}).then(function(){
+    toast(pa ? '⏸️ Ne pas expédier avant le '+new Date(val+'T00:00:00').toLocaleDateString('fr-FR') : (urgent ? '🚨 Date mise à jour — commande marquée urgente' : '✅ Date de départ mise à jour'));
     renderDepCmdList();
   });
 }
@@ -27370,7 +27438,7 @@ function dashDepartBlockHtml(c){
   var dep = c.dateDepart ? new Date(c.dateDepart+'T00:00:00').toLocaleDateString('fr-FR') : 'non définie';
   var urg = c.urgent ? '<span style="display:inline-block;background:var(--red);color:#fff;font-size:.68rem;font-weight:800;padding:2px 8px;border-radius:99px;margin-left:6px">🚨 URGENT</span>' : '';
   return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:10px;border:1.5px solid '+(c.urgent?'var(--red)':'var(--brd)')+';background:'+(c.urgent?'rgba(220,38,38,.08)':'var(--card)')+';font-size:.84rem">'
-    +'<span>🚚 Départ prévu : <strong>'+dep+'</strong>'+urg+'</span>'
+    +'<span>'+(pasAvantSet(c) ? pasAvantChipHtml(c) : '🚚 Départ prévu : <strong>'+dep+'</strong>'+urg)+'</span>'
     +(canDashEditDepart() ? '<button type="button" onclick="dashOpenDepartEdit(\''+c.id+'\')" style="padding:5px 10px;border-radius:8px;border:1.5px solid var(--acc);background:none;color:var(--acc);font-size:.76rem;font-weight:700;cursor:pointer">✏️ Modifier</button>' : '')
     +'</div>';
 }
@@ -27387,7 +27455,27 @@ function dashDepSetUrgentBtn(active){
 }
 function dashDepToggleUrgent(){
   var b = document.getElementById('dash-dep-urgent');
-  dashDepSetUrgentBtn(!(b && b.getAttribute('data-active') === '1'));
+  var on = !(b && b.getAttribute('data-active') === '1');
+  dashDepSetUrgentBtn(on);
+  if(on) dashDepSetPaBtn(false);
+}
+function dashDepPaStyle(active){
+  return active
+    ? 'padding:9px 12px;border-radius:8px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap'
+    : 'padding:9px 12px;border-radius:8px;border:1.5px solid #2563eb;background:none;color:#2563eb;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap';
+}
+function dashDepSetPaBtn(active){
+  var b = document.getElementById('dash-dep-pa'); if(!b) return;
+  b.setAttribute('data-active', active ? '1' : '0');
+  b.setAttribute('style', dashDepPaStyle(active));
+  b.textContent = active ? '⏸️ Pas avant cette date' : '⏸️ Ne pas expédier avant';
+  var m = document.getElementById('dash-dep-pa-motif'); if(m) m.style.display = active ? '' : 'none';
+}
+function dashDepTogglePa(){
+  var b = document.getElementById('dash-dep-pa');
+  var on = !(b && b.getAttribute('data-active') === '1');
+  dashDepSetPaBtn(on);
+  if(on) dashDepSetUrgentBtn(false);
 }
 function dashOpenDepartEdit(id){
   if(!canDashEditDepart()){ toast('Réservé aux personnes ayant le Tableau de bord', 1); return; }
@@ -27398,6 +27486,8 @@ function dashOpenDepartEdit(id){
   document.getElementById('dash-dep-sub').textContent = dashCmdLabel(c)+(c.site?' · '+c.site:'');
   document.getElementById('dash-dep-input').value = /^\d{4}-\d{2}-\d{2}$/.test(c.dateDepart||'') ? c.dateDepart : '';
   dashDepSetUrgentBtn(!!c.urgent);
+  dashDepSetPaBtn(pasAvantSet(c));
+  var paM = document.getElementById('dash-dep-pa-motif'); if(paM) paM.value = pasAvantMotif(c);
   var note = document.getElementById('dash-dep-note');
   if(note){
     var done = c.status === 'done';
@@ -27415,11 +27505,15 @@ function dashDepSave(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(val)){ toast('⚠️ Merci de renseigner une date', 1); return; }
   var b = document.getElementById('dash-dep-urgent');
   var urgent = !!(b && b.getAttribute('data-active') === '1');
-  fbu('commandes/'+id, {dateDepart: val, urgent: urgent}).then(function(){
+  var paB = document.getElementById('dash-dep-pa'), pa = !!(paB && paB.getAttribute('data-active') === '1');
+  if(pa && val < pasAvantKey()){ toast('⚠️ La date « pas avant » est déjà passée', 1); return; }
+  var paM = document.getElementById('dash-dep-pa-motif'), motif = paM ? paM.value.trim().slice(0,80) : '';
+  if(pa) urgent = false;
+  fbu('commandes/'+id, {dateDepart: val, urgent: urgent, pasAvant: pa ? {motif: motif, by: getMyName(), at: Date.now()} : null}).then(function(){
     cm('m-dash-depart');
     var cmdNow = (dashCommandesArray()||[]).find(function(x){ return x.id === id; });
     var alreadyDone = !!(cmdNow && cmdNow.status === 'done');
-    toast(urgent ? (alreadyDone ? '🚨 Commande urgente — alerte en tête du Contrôle Qualité / Réimp.' : '🚨 Date mise à jour — commande urgente (alerte Production / Dépiautage)') : '✅ Date de départ mise à jour');
+    toast(pa ? '⏸️ Ne pas expédier avant le '+new Date(val+'T00:00:00').toLocaleDateString('fr-FR') : (urgent ? (alreadyDone ? '🚨 Commande urgente — alerte en tête du Contrôle Qualité / Réimp.' : '🚨 Date mise à jour — commande urgente (alerte Production / Dépiautage)') : '✅ Date de départ mise à jour'));
     dashDepRefresh(id);
   });
 }
@@ -28491,6 +28585,7 @@ function dashRunSearch(){
     var elapsed = c.status==='done' ? '—' : dashFormatElapsed(Date.now()-(c.createdAt||Date.now()));
     var overdue = dashIsOverdue(c);
     var depart = c.dateDepart ? new Date(c.dateDepart+'T00:00:00').toLocaleDateString('fr-FR') : '—';
+    if(pasAvantSet(c)) depart = (pasAvantWait(c) ? '⏸️ pas avant le ' : '✅ ')+depart;
     var situationU = dashStatutAffiche(c, situation);
     var situationHtml = situationU.liv ? dashLivCellHtml(c) : situationU.emport ? '<span title="'+(situationU.solid ? 'Récupéré le '+esc(new Date(c.emportDispo.recup.at).toLocaleDateString('fr-FR')) : 'Mise à disposition le '+esc(new Date(c.emportDispo.at).toLocaleDateString('fr-FR')))+'" style="display:inline-block;font-size:.74rem;font-family:Open Sans,sans-serif;font-weight:800;padding:3px 9px;border-radius:99px;background:'+situationU.bg+';color:'+(situationU.solid ? '#fff' : situationU.color)+';border:1px solid '+situationU.color+';white-space:nowrap">'+situationU.label+'</span>' :
       '<span style="display:inline-block;font-size:0.78rem;font-family:Open Sans,sans-serif;font-weight:800;padding:3px 9px;border-radius:99px;background:'+situation.bg+';color:'+situation.color+';border:1px solid '+situation.color+';white-space:nowrap">'+situation.label+'</span>'+
