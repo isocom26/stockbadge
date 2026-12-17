@@ -528,6 +528,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 #backup-reminder-banner button{border:none;border-radius:8px;padding:6px 14px;font-family:'Open Sans',sans-serif;font-weight:800;font-size:.82rem;cursor:pointer}
 #backup-reminder-banner .brb-export{background:#fff;color:var(--blu)}
 #backup-reminder-banner .brb-dismiss{background:rgba(255,255,255,.2);color:#fff;padding:6px 10px}
+
+/* Responsable de pôle : pas de suppression des listes communes, pas de création côté badges / plateaux */
+body.pa-mode button[onclick*="delSupplier"], body.pa-mode button[onclick*="delPrestataire"], body.pa-mode #admin-mach-block button[onclick*="openCreateMach('badges')"], body.pa-mode #admin-mach-block button[onclick*="openCreatePlateauFormat"]{display:none !important}
 </style>
 </head>
 <body>
@@ -2175,7 +2178,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.17-2115';
+var APP_VERSION = '2026.12.17-2200';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3155,6 +3158,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:171, d:'17/12/2026', tag:'admin', t:'Responsable de pôle numérique', x:'Admin › Droits : une case « Responsable du pôle numérique » donne un accès dédié dans Admin › Réglages (commandes, références et familles de stock, machines du pôle), limité aux éléments du pôle numérique.'},
   {n:170, d:'17/12/2026', tag:'admin', t:'Réglages › Outils & base : « Corriger une commande »', x:'Un seul module pour corriger une commande : tu la cherches une fois, puis tu choisis changer le format, corriger la quantité, forcer le statut ou clôturer en l\'état. Les anciens outils restent en dessous le temps de tester.'},
   {n:169, d:'17/12/2026', tag:'sav', t:'SAV à refaire en production', x:'Dans la déclaration d\'un SAV, « À refaire en production » crée une commande liée « N° SAV » (quantité à refaire par format, date de départ, pièces récupérées non déduites du stock). Elle suit le cycle normal : dépiautage, production, contrôle, expédition avec son propre suivi. Ses pièces ne comptent pas dans les stats de défectueux.'},
   {n:168, d:'17/12/2026', tag:'admin', t:'Nouveau droit : peut retirer du stock', x:'Dans Admin › Droits, sous « Peut ajouter des cartons », une case « Peut retirer du stock » masque le bouton − et bloque le retrait quand elle est décochée. Les comptes existants gardent le droit tant que la case n\'a pas été décochée.'},
@@ -5810,8 +5814,8 @@ function openAddCatModal(fromAdmin){
   document.getElementById('cat-d').value='';
   document.getElementById('cat-o').value='';
   // Depuis Admin › Réglages : toutes les familles (badges ET numérique), quelle que soit la vue du pôle
-  document.getElementById('cat-fam').innerHTML = fromAdmin === true ? STOCK_FAMS.map(function(f){ return '<option value="'+esc(f[0])+'">'+esc(f[1])+'</option>'; }).join('') : famOptionsHtml(zoneFamille[curTab]);
-  document.getElementById('cat-fam').value = fromAdmin === true ? (STOCK_FAMS[0] ? STOCK_FAMS[0][0] : 'badge_magnet') : (zoneFamille[curTab] || 'badge_magnet');
+  document.getElementById('cat-fam').innerHTML = fromAdmin === true ? STOCK_FAMS.filter(paFamOk).map(function(f){ return '<option value="'+esc(f[0])+'">'+esc(f[1])+'</option>'; }).join('') : famOptionsHtml(zoneFamille[curTab]);
+  document.getElementById('cat-fam').value = fromAdmin === true ? (STOCK_FAMS.filter(paFamOk)[0] ? STOCK_FAMS.filter(paFamOk)[0][0] : 'badge_magnet') : (zoneFamille[curTab] || 'badge_magnet');
   document.getElementById('cat-ph-prev').innerHTML='📷 Ajouter une photo';
   document.getElementById('m-cat-title').textContent = fromAdmin === true ? '➕ Nouvelle référence / produit' : (famPole(zoneFamille[curTab]) === 'numerique' ? '➕ Nouveau produit' : '➕ Nouvelle référence');
   om('m-cat');
@@ -6382,7 +6386,7 @@ function openEditCat(cid, fromAdmin){
   document.getElementById('ecat-n').value=cat.name;
   document.getElementById('ecat-d').value=cat.desc||'';
   document.getElementById('ecat-o').value=cat.order||'';
-  document.getElementById('ecat-fam').innerHTML = fromAdmin === true ? STOCK_FAMS.map(function(f){ return '<option value="'+esc(f[0])+'">'+esc(f[1])+'</option>'; }).join('') : famOptionsHtml(catFamille(cat));
+  document.getElementById('ecat-fam').innerHTML = fromAdmin === true ? STOCK_FAMS.filter(paFamOk).map(function(f){ return '<option value="'+esc(f[0])+'">'+esc(f[1])+'</option>'; }).join('') : famOptionsHtml(catFamille(cat));
   if(fromAdmin !== true && !famsInView().some(function(f){ return f[0]===catFamille(cat); })) document.getElementById('ecat-fam').insertAdjacentHTML('afterbegin','<option value="'+catFamille(cat)+'" selected>'+famLabel(catFamille(cat))+'</option>');
   document.getElementById('ecat-fam').value=catFamille(cat);
   document.getElementById('ecat-ph-prev').innerHTML=cat.photo?'<img src="'+cat.photo+'" style="max-height:80px;border-radius:8px">':'📷 Changer la photo';
@@ -6901,7 +6905,7 @@ function famSave(arr){ return fbs('settings/familles', arr).catch(function(){ to
 function famCurrentList(){ return STOCK_FAMS.map(function(f){ return {k:f[0], label:f[1], pole:f[2], unit:f[3]||''}; }); }
 function famAdminRender(){
   var block = document.getElementById('admin-familles-block'); if(!block) return;
-  block.style.display = iAm ? '' : 'none'; if(!iAm) return;
+  block.style.display = admOrPA() ? '' : 'none'; if(!admOrPA()) return;
   var el = document.getElementById('admin-familles-list'); if(!el || el.contains(document.activeElement)) return;
   var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.8rem;padding:6px 8px;outline:none';
   var pl = {badges:'Pôle badges', numerique:'Pôle numérique'}, un = {carton:'carton', sachet:'sachet', piece:'pièce'};
@@ -6913,10 +6917,10 @@ function famAdminRender(){
   '<select id="fam-new-unit" style="'+inp+'"><option value="carton">Carton</option><option value="sachet">Sachet</option><option value="piece">Pièce</option></select>'+
   '<button type="button" onclick="famAdd()" style="padding:7px 14px;border-radius:8px;border:none;background:var(--acc);color:#000;font-weight:700;font-size:.8rem;cursor:pointer">➕ Ajouter</button></div>';
 }
-function famRename(i, val){ if(!iAm) return; val = String(val||'').trim(); var l = famCurrentList(); if(!l[i] || !val) return; l[i].label = val; famSave(l).then(function(){ toast('✅ Enregistré'); }); }
+function famRename(i, val){ if(!admOrPA()) return; if(iPA() && !paFamOk(famCurrentList()[i] && [0,0,famCurrentList()[i].pole])) return; val = String(val||'').trim(); var l = famCurrentList(); if(!l[i] || !val) return; l[i].label = val; famSave(l).then(function(){ toast('✅ Enregistré'); }); }
 function famAdd(){
-  if(!iAm) return;
-  var lab = String((document.getElementById('fam-new-label')||{}).value||'').trim(), pole = (document.getElementById('fam-new-pole')||{}).value || 'badges', unit = (document.getElementById('fam-new-unit')||{}).value || 'carton';
+  if(!admOrPA()) return;
+  var lab = String((document.getElementById('fam-new-label')||{}).value||'').trim(), pole = iPA() ? 'numerique' : ((document.getElementById('fam-new-pole')||{}).value || 'badges'), unit = (document.getElementById('fam-new-unit')||{}).value || 'carton';
   if(!lab){ toast('Donne un nom à la famille', 1); return; }
   var l = famCurrentList(); if(l.some(function(x){ return x.label.toLowerCase() === lab.toLowerCase(); })){ toast('Cette famille existe déjà', 1); return; }
   l.push({k:'f_'+gid().slice(-8), label:lab, pole:pole, unit:unit});
@@ -12437,6 +12441,8 @@ function rightsTreeHtml(u, perms){
       return '<button type="button" class="btn bsec" style="padding:6px 10px;font-size:.78rem" title="'+esc(t.desc)+'" onclick="rightsApplyTemplate(\''+k+'\')">'+t.label+'</button>';
     }).join('')+'</div>'+
     '<div style="font-size:.72rem;color:var(--mut);margin-bottom:8px">Un modèle pré-remplit les cases ci-dessous (rôle compris) : vérifie, ajuste si besoin, puis enregistre.</div>'+
+    (u.role !== 'admin' ? '<label style="display:flex;align-items:flex-start;gap:10px;margin:12px 0 4px;padding:10px;border:1.5px solid var(--brd);border-radius:10px;cursor:pointer"><input type="checkbox" id="perm-poleAdmin" '+((perms && perms.poleAdmin === 'numerique') ? 'checked' : '')+' style="width:18px;height:18px;accent-color:var(--grn);flex-shrink:0;margin-top:2px">'+
+      '<span style="font-size:.82rem"><b>🧭 Responsable du pôle numérique</b><br><span style="color:var(--mut);font-size:.74rem">Lui donne un accès dédié dans Admin › Réglages : correction des commandes, références et familles de stock, machines du pôle numérique.</span></span></label>' : '')+
     '<div style="font-weight:700;font-size:.78rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px;padding-top:10px;border-top:2px solid var(--brd)">Accès et droits</div>';
   RIGHTS_TREE.forEach(function(top){
     var tOn = rtTopOn(perms, dir, top);
@@ -12607,6 +12613,9 @@ function openPermsPanel(uid){
       // Filet de sécurité : un compte Admin garde toujours Admin > Droits ; un admin rétrogradé perd l'accès Admin
       if(roleVal === 'admin'){ treePerms.tabs_admin = true; treePerms.sub_admin_droits = true; }
       else if(u.role === 'admin'){ treePerms.tabs_admin = false; treePerms.sub_admin_droits = false; treePerms.sub_admin_interventions = false; treePerms.sub_admin_reglages = false; }
+      var paEl = document.getElementById('perm-poleAdmin'), paVal = !!(paEl && paEl.checked) && roleVal !== 'admin';
+      if(roleVal !== 'admin'){ treePerms.poleAdmin = paVal ? 'numerique' : null; }
+      var _newPA = paVal && !(perms && perms.poleAdmin === 'numerique');
       var _updU = Object.assign({perms:treePerms,jobTitle:jobTitle||null,role:roleVal,isProducer:isProducerVal,pole:(poleVal==='numerique'||poleVal==='tous')?poleVal:null,numHelp:(document.getElementById('perm-numhelp')&&document.getElementById('perm-numhelp').checked)?true:null,inPlanning:(document.getElementById('perm-in-planning')&&!document.getElementById('perm-in-planning').checked)?false:null}, nmUpd);
       var doSave = function(){
         fbu('users/'+permsUserId,_updU).then(function(){ try{ renderAdmin(); }catch(e){} });
@@ -12634,6 +12643,10 @@ function openPermsPanel(uid){
       }
       if(_newAdm){
         adminLockAsk('Donner l\'accès Admin à "'+(u.name||u.email||'ce compte')+'"', doSave);
+        return;
+      }
+      if(_newPA){
+        adminLockAsk('Nommer "'+(u.name||u.email||'ce compte')+'" responsable du pôle numérique', doSave);
         return;
       }
       doSave();
@@ -17116,6 +17129,7 @@ function getMach(mid){ return S_mach.find(function(m){ return m.id===mid; })||nu
 
 // ── Créer machine (bouton FAB) ──
 function openCreateMach(forPole){
+  if(iPA() && forPole !== 'numerique'){ toast('Réservé au pôle numérique', 1); return; }
   var numNew = forPole ? (forPole === 'numerique') : (maintPole() === 'numerique');
   document.getElementById('cf-title').textContent = numNew ? '🔧 Nouvelle machine (numérique)' : '🔧 Nouvelle machine';
   document.getElementById('cf-msg').innerHTML =
@@ -17894,6 +17908,7 @@ function openEditCombo(formatId, empId){
 
 // ── Créer un nouveau format ──
 function openCreatePlateauFormat(fromAdmin){
+  if(iPA()){ toast('Réservé à l\'administrateur', 1); return; }
   document.getElementById('cf-title').textContent = '🔩 Nouveau format';
   document.getElementById('cf-msg').innerHTML =
     '<div style="text-align:left"><div class="ff"><label>Nom du format *</label>'+
@@ -18096,6 +18111,7 @@ function addPrestataire(){
 }
 
 function delPrestataire(id){
+  if(iPA()) return;
   fbd('prestataires/'+id).then(function(){ renderPrestataires(); toast('🗑 Prestataire supprimé'); });
 }
 
@@ -18131,6 +18147,7 @@ function addSupplier(){
 }
 
 function delSupplier(id){
+  if(iPA()) return;
   fbd('suppliers/'+id).then(function(){ renderSuppliers(); toast('🗑 Fournisseur supprimé'); });
 }
 
@@ -18411,6 +18428,29 @@ function openMaintTab(){
   maintApplyPole();
   switchMaintSub(curMaintSub, document.getElementById('msub-'+curMaintSub));
 }
+// ── Responsable de pôle (ex. pôle numérique) : accès dédié à une partie de Admin › Réglages, limité à son pôle ──
+// Champ additif users/{uid}/perms/poleAdmin = 'numerique'. Contrôle côté application seulement (comme les autres droits).
+function iPA(){ return !iAm && permsLoaded && !!me_perms && me_perms.poleAdmin === 'numerique'; }
+function admOrPA(){ return !!iAm || iPA(); }
+function paFamOk(f){ return !iPA() || (f && f[2] === 'numerique'); }                 // famille de stock du pôle ?
+function paCmdOk(c){ return !iPA() || !!(c && fmtChgList(c).some(function(x){ return (x.f.pole||'badges') === 'numerique'; })); }   // commande avec des produits du pôle ?
+var REG_PA_CARDS = [/Corriger une commande/, /Références de stock/, /Familles de stock/, /Machines/, /Fournisseurs/, /Prestataires/];
+function regApplyPA(){
+  var pa = iPA(), host = document.getElementById('reg-cards'); if(!host) return;
+  try{ document.body.classList.toggle('pa-mode', pa); }catch(e){}
+  Array.prototype.forEach.call(host.querySelectorAll('.reg-card'), function(c){
+    var t = c.getAttribute('data-title') || '';
+    var ok = !pa || REG_PA_CARDS.some(function(r){ return r.test(t); });
+    c.style.display = ok ? '' : 'none';
+    c.setAttribute('data-pa-hide', ok ? '' : '1');
+  });
+  var chips = document.querySelectorAll('#reg-nav .reg-chip');
+  Array.prototype.forEach.call(chips, function(b){
+    var sec = b.getAttribute('data-sec');
+    var any = !pa || Array.prototype.some.call(host.querySelectorAll('.reg-card[data-sec="'+sec+'"]'), function(c){ return c.getAttribute('data-pa-hide') !== '1'; });
+    b.style.display = any ? '' : 'none';
+  });
+}
 function canRemoveStock(){
   // Droit non enregistré = autorisé (comportement historique) ; seul un « décoché » enregistré le retire
   return !(permsLoaded && me_perms && me_perms.removeStock === false);
@@ -18548,7 +18588,7 @@ function regBuild(){
     var body = document.createElement('div'); body.className = 'reg-body';
     while(head.nextSibling) body.appendChild(head.nextSibling);
     c.appendChild(body);
-    c.classList.add('reg-card'); c.setAttribute('data-sec', it.sec);
+    c.classList.add('reg-card'); c.setAttribute('data-sec', it.sec); c.setAttribute('data-title', it.t);
     c.setAttribute('data-keys', (it.t+' '+(body.textContent||'').replace(/\s+/g, ' ').slice(0, 220)).toLowerCase());
     head.classList.add('reg-head');
     head.insertAdjacentHTML('afterbegin', '<span class="reg-chev">▸</span>');
@@ -18559,6 +18599,7 @@ function regBuild(){
   _regBuilt = true;
   var nav = document.getElementById('reg-nav');
   if(nav) nav.innerHTML = REG_SECS.map(function(s){ return '<button type="button" class="reg-chip" data-sec="'+s[0]+'" onclick="regGo(\''+s[0]+'\')">'+s[1]+'</button>'; }).join('');
+  try{ regApplyPA(); }catch(e){}
   var st = null; try{ st = JSON.parse(localStorage.getItem('isoprod_reg_v1') || 'null'); }catch(e){}
   regGo(_regPending || (st && st.sec) || 'stock', st && !_regPending ? st.open : '');
   _regPending = '';
@@ -18623,14 +18664,14 @@ function regRefresh(){
 // ── Références de stock : liste dans Admin › Réglages (créer / modifier / supprimer) ──
 function stockrefAdminRender(){
   var block = document.getElementById('admin-stockref-block'); if(!block) return;
-  block.style.display = iAm ? '' : 'none'; if(!iAm) return;
+  block.style.display = admOrPA() ? '' : 'none'; if(!admOrPA()) return;
   var el = document.getElementById('admin-stockref-list'); if(!el) return;
   if(el.contains(document.activeElement)) return;
   var qEl = document.getElementById('admin-stockref-q'), q = qEl ? qEl.value.trim().toLowerCase() : '';
   var all = (S.allCats && S.allCats.length) ? S.allCats : (S.cats || []);
   var btn = 'padding:4px 9px;border-radius:6px;border:1.5px solid var(--brd);background:none;color:var(--txt);font-size:.74rem;cursor:pointer';
   var h = '', shown = 0;
-  STOCK_FAMS.forEach(function(f){
+  STOCK_FAMS.filter(paFamOk).forEach(function(f){
     var list = all.filter(function(c){ return catFamille(c) === f[0] && (!q || String(c.name||'').toLowerCase().indexOf(q) >= 0); })
       .sort(function(a, b){ return String(a.name||'').localeCompare(String(b.name||''), 'fr', {numeric:true}); });
     if(!list.length) return;
@@ -18654,7 +18695,7 @@ function machAdminF(f){ _machAdminF = f; machAdminRender(); }
 function machAdminRender(){
   try{ stockrefAdminRender(); }catch(e){}
   var block = document.getElementById('admin-mach-block'); if(!block) return;
-  var ok = !!(iAm); block.style.display = ok ? '' : 'none'; if(!ok) return;
+  var ok = admOrPA(); block.style.display = ok ? '' : 'none'; if(!ok) return;
   var el = document.getElementById('admin-mach-list'); if(!el) return;
   // formats de plateau : chargés une fois si pas encore en mémoire
   if(!S_plateaux.length && !_machPltTried){
@@ -18681,6 +18722,7 @@ function machAdminRender(){
     return '<button type="button" onclick="machAdminF(\''+c[0]+'\')" style="padding:5px 11px;border-radius:99px;border:1.5px solid '+(on?'var(--acc)':'var(--brd)')+';background:'+(on?'var(--acc)':'none')+';color:'+(on?'#000':'var(--mut)')+';font-family:Open Sans,sans-serif;font-weight:700;font-size:.74rem;cursor:pointer;white-space:nowrap">'+c[1]+' '+cnt[c[0]]+'</button>';
   }).join('');
   var q = _machAdminQ;
+  if(iPA()) rows = rows.filter(function(r){ return r.k === 'numerique'; });   // Responsable de pôle : machines de son pôle seulement
   var list = rows.filter(function(r){ return (_machAdminF === 'all' || r.k === _machAdminF) && (!q || (r.n+' '+r.cat+' '+r.det).toLowerCase().indexOf(q) >= 0); });
   var ord = {badges:0, numerique:1, plateaux:2};
   list.sort(function(a, b){ return (ord[a.k]-ord[b.k]) || cmp(a, b); });
@@ -18701,9 +18743,10 @@ function machAdminRender(){
   el.innerHTML = h+'</tbody></table>';
 }
 function machAdminEditPlt(id){ openEditPlateauFormat(id); }
-function machAdminDelPlt(id){ askDelPlateauFormat(id, true); }
-function machAdminEdit(id){ curMachId = id; openEditMach(); }
-function machAdminDel(id){ curMachId = id; askDelMach(true); }
+function machAdminDelPlt(id){ if(iPA()) return; askDelPlateauFormat(id, true); }
+function machAdminPaOk(id){ if(!iPA()) return true; var m = (S_mach||[]).filter(function(x){ return x.id === id; })[0]; return !!m && machPole(m) === 'numerique'; }
+function machAdminEdit(id){ if(!machAdminPaOk(id)) return; curMachId = id; openEditMach(); }
+function machAdminDel(id){ if(!machAdminPaOk(id)) return; curMachId = id; askDelMach(true); }
 // ── Contrôle du compte administrateur (Admin > Réglages) ──
 function adminSelfRender(){
   var block = document.getElementById('admin-self-block'); if(!block) return;
@@ -19598,15 +19641,17 @@ function redirectIfProductionHidden(){
 function applyTabPermsGroups(){
   RIGHTS_TREE.forEach(function(top){
     var gb = document.getElementById('grp-'+top.key);
-    var topOn = (iAm && top.key === 'admin') || rtTopOn(me_perms, iAm, top);
+    var topOn = (iAm && top.key === 'admin') || (iPA() && top.key === 'admin') || rtTopOn(me_perms, iAm, top);
     if(gb) gb.style.display = topOn ? '' : 'none';
     (top.subs||[]).forEach(function(sub){
       if(sub.btn.indexOf('dash-tab-') === 0) return; // géré par dashApplyRights (pôle numérique)
       var sb = document.getElementById(sub.btn);
-      if(sb) sb.style.display = (sub.id !== 'admin_interventions' && ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, iAm, sub))) ? '' : 'none';   // « Interventions » est devenu « Outils & base » dans Réglages : le bouton reste masqué
+      if(sb) sb.style.display = (iPA() && top.key === 'admin') ? (sub.id === 'admin_reglages' ? '' : 'none')
+        : (sub.id !== 'admin_interventions' && ((iAm && sub.id === 'admin_droits') || rtSubOn(me_perms, iAm, sub))) ? '' : 'none';   // « Interventions » est devenu « Outils & base » dans Réglages : le bouton reste masqué
     });
   });
   try { dashApplyRights(); } catch(e){}
+  try { regApplyPA(); } catch(e){}
 }
 // « Capacité » est fusionnée dans « Aujourd'hui » : un seul bouton, visible si l'un des deux droits est accordé
 function dashTabOk(k){
@@ -20662,7 +20707,7 @@ function corrSearch(){
   var q = String((document.getElementById('corr-q')||{}).value||'').trim().toUpperCase(), box = document.getElementById('corr-res'); if(!box) return;
   if(q.length < 2){ box.innerHTML = ''; return; }
   var by = (S_cmdIndex && S_cmdIndex.byId) || {};
-  var list = Object.keys(by).map(function(k){ return Object.assign({id:k}, by[k]); }).filter(function(c){ return (String(c.cmd||'')+' '+String(c.nom||'')+' '+String(c.site||'')).toUpperCase().indexOf(q) >= 0; })
+  var list = Object.keys(by).map(function(k){ return Object.assign({id:k}, by[k]); }).filter(function(c){ return paCmdOk(c) && (String(c.cmd||'')+' '+String(c.nom||'')+' '+String(c.site||'')).toUpperCase().indexOf(q) >= 0; })
     .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); }).slice(0,10);
   box.innerHTML = list.map(function(c){
     return '<div onclick="corrOpen(\''+c.id+'\')" style="padding:8px 4px;border-bottom:1px solid var(--brd);font-size:.82rem;cursor:pointer"><b>'+esc(c.site||'')+' '+esc(c.cmd||'')+'</b> · '+esc(c.nom||'')+
@@ -20671,18 +20716,19 @@ function corrSearch(){
   }).join('') || '<div style="font-size:.8rem;color:var(--mut);padding:6px 0">Aucune commande trouvée.</div>';
 }
 function corrOpen(id){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   var c = S_cmdIndex.byId[id]; if(!c){ toast('Commande introuvable', 1); return; }
+  if(!paCmdOk(c)){ toast('Cette commande n\'a pas de produit de ton pôle', 1); return; }
   var btn = 'width:100%;margin-top:8px;padding:11px;border-radius:10px;border:1.5px solid var(--brd);background:var(--sur);color:var(--txt);font-weight:700;font-size:.85rem;cursor:pointer;text-align:left';
   function b(label, sub, fn){ return '<button type="button" onclick="'+fn+'" style="'+btn+'">'+label+'<br><span style="font-weight:400;font-size:.72rem;color:var(--mut)">'+sub+'</span></button>'; }
   esupOpenModal('🧰 '+(c.site||'')+' '+(c.cmd||'')+' · '+(c.nom||''),
     '<div style="font-size:.8rem;margin-bottom:6px">Statut : <b>'+esc(forceStLbl(c.status)||c.status||'?')+'</b>'+(c.cloture&&c.cloture.at?' · 🔒 clôturée en l\'état':'')+(c.savOf?' · 🛠 commande SAV':'')+'</div>'+
     '<div style="font-size:.78rem;color:var(--mut);margin-bottom:4px">'+fmtChgList(c).map(function(x){ return esc(x.f.format)+' × '+esc(x.f.qty); }).join(' · ')+'</div>'+
     b('🔁 Changer le format','Remplacer un format par un autre (refusé si de la production existe déjà)',"fmtChgOpen('"+id+"')")+
-    b('✏️ Corriger la quantité commandée','Erreur de quantité sur un format',"admQtyCorrPrepareById('"+id+"')")+
+    (iPA() ? '' : b('✏️ Corriger la quantité commandée','Erreur de quantité sur un format',"admQtyCorrPrepareById('"+id+"')"))+
     b('✅ Forcer Terminée','Modifie directement le statut, en cas de blocage',"adminForceStatusById('"+id+"','done')")+
     b('⏳ Remettre en attente','Repasse la commande en attente',"adminForceStatusById('"+id+"','waiting')")+
-    b('🔒 Clôturer en l\'état','Commande qui ne sera jamais produite en entier',"admCloturePrepareById('"+id+"')"));
+    (iPA() ? '' : b('🔒 Clôturer en l\'état','Commande qui ne sera jamais produite en entier',"admCloturePrepareById('"+id+"')")));
 }
 // ── Changer le format d'une commande (admin, Admin › Interventions) ──
 // Refusé dès qu'une ligne de production ou un défectueux existe sur l'ancien format (ils sont rattachés au format par son nom).
@@ -20702,21 +20748,23 @@ function fmtChgKnown(){
   return Object.keys(a).sort();
 }
 function fmtChgOpen(id){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   var c = S_cmdIndex.byId[id]; if(!c){ toast('Commande introuvable', 1); return; }
+  if(!paCmdOk(c)){ toast('Cette commande n\'a pas de produit de ton pôle', 1); return; }
   var inp = 'flex:1;min-width:0;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px 10px;font-size:.88rem';
   esupOpenModal('🔁 '+(c.site||'')+' '+(c.cmd||'')+' · '+(c.nom||''),
     '<datalist id="fmtchg-dl">'+fmtChgKnown().map(function(x){ return '<option value="'+esc(x)+'">'; }).join('')+'</datalist>'+
-    fmtChgList(c).map(function(x){
+    fmtChgList(c).filter(function(x){ return !iPA() || (x.f.pole||'badges') === 'numerique'; }).map(function(x){
       return '<div style="padding:8px 0;border-bottom:1px solid var(--brd)"><div style="font-size:.85rem"><b>'+esc(x.f.format)+'</b> × '+esc(x.f.qty)+(x.f.formatInitial ? ' <span style="color:var(--mut);font-size:.72rem">(initialement '+esc(x.f.formatInitial)+')</span>' : '')+'</div>'+
         '<div style="display:flex;gap:6px;margin-top:6px"><input id="fmtchg-n-'+x.key+'" list="fmtchg-dl" placeholder="Nouveau format" autocomplete="off" style="'+inp+'">'+
         '<button onclick="fmtChgAsk(\''+id+'\',\''+x.key+'\')" style="padding:8px 12px;border-radius:8px;border:none;background:var(--acc);color:#000;font-weight:800;font-size:.8rem;cursor:pointer">Changer</button></div></div>'; }).join('')+
     '<div id="fmtchg-err" style="color:var(--red);font-size:.8rem;min-height:1em;margin-top:8px"></div>');
 }
 function fmtChgAsk(id, key){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   var c = S_cmdIndex.byId[id], err = document.getElementById('fmtchg-err'); if(!c) return;
   var f = (c.formats||{})[key]; if(!f) return;
+  if(iPA() && (f.pole||'badges') !== 'numerique') return;
   var old = String(f.format).trim(), nw = String((document.getElementById('fmtchg-n-'+key)||{}).value||'').trim().toUpperCase();
   function bad(m){ if(err) err.textContent = m; }
   if(!nw){ bad('Indique le nouveau format.'); return; }
@@ -20740,12 +20788,14 @@ function fmtChgAsk(id, key){
   }).catch(function(){ bad('Vérification impossible, réessaie.'); });
 }
 function fmtChgApply(id, key, nw){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   var c = S_cmdIndex.byId[id]; if(!c) return;
   var f = (c.formats||{})[key]; if(!f) return;
+  if(iPA() && (f.pole||'badges') !== 'numerique') return;
   var old = String(f.format).trim(), up = nw.toUpperCase();
   var isDig = (typeof DIGITAL_FORMATS !== 'undefined') && DIGITAL_FORMATS.some(function(d){ return String(d).toUpperCase() === up; });
   var isPre = (typeof PRESENTOIR_FORMATS !== 'undefined') && PRESENTOIR_FORMATS.some(function(d){ return String(d).toUpperCase() === up; });
+  if(iPA() && !isDig){ toast('Un responsable de pôle ne peut choisir qu\'un format du pôle numérique', 1); return; }
   var upd = {format:nw, pole:(isDig ? 'numerique' : isPre ? 'presentoir' : 'badges'), formatInitial:(f.formatInitial || old), formatChangedAt:Date.now(), formatChangedBy:getMyName()};
   fbu('commandes/'+id+'/formats/'+key, upd).then(function(){
     var nc = Object.assign({}, c, {formats:Object.assign({}, c.formats, (function(){ var o = {}; o[key] = Object.assign({}, f, upd); return o; })())});
