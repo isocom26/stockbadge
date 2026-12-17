@@ -2167,7 +2167,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.17-1730';
+var APP_VERSION = '2026.12.17-1900';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3147,6 +3147,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:169, d:'17/12/2026', tag:'sav', t:'SAV à refaire en production', x:'Dans la déclaration d\'un SAV, « À refaire en production » crée une commande liée « N° SAV » (quantité à refaire par format, date de départ, pièces récupérées non déduites du stock). Elle suit le cycle normal : dépiautage, production, contrôle, expédition avec son propre suivi. Ses pièces ne comptent pas dans les stats de défectueux.'},
   {n:168, d:'17/12/2026', tag:'admin', t:'Nouveau droit : peut retirer du stock', x:'Dans Admin › Droits, sous « Peut ajouter des cartons », une case « Peut retirer du stock » masque le bouton − et bloque le retrait quand elle est décochée. Les comptes existants gardent le droit tant que la case n\'a pas été décochée.'},
   {n:167, d:'17/12/2026', tag:'stock', t:'Réception : BAT 1 ou BAT 2 ligne par ligne', x:'À la réception d\'une commande, chaque ligne (quantité × pièces par carton) a son choix BAT 1 / BAT 2, pour qu\'une partie d\'une fourniture aille dans un bâtiment et le reste dans l\'autre. Les boutons BAT 1 / BAT 2 du haut appliquent leur choix à toutes les lignes, que l\'on peut ensuite ajuster une par une. Le récapitulatif montre le stock avant/après pour chaque bâtiment.'},
   {n:166, d:'17/12/2026', tag:'admin', t:'Admin › Interventions : changer le format d\'une commande', x:'Nouvel outil pour remplacer un format qu\'on ne fait plus (ex. MIR 88 par MIR 75) sur une commande : recherche par n° ou nom, choix du nouveau format, confirmation. Refusé si une ligne de production ou un défectueux existe déjà sur l\'ancien format. L\'ancien format est conservé dans la fiche (formatInitial).'},
@@ -22914,6 +22915,13 @@ function dedDefectsOf(cmd, fk){
   return Object.keys(d).map(function(k){ return d[k]; }).filter(function(x){ return x && qtyFmtKey(x.fk || x.label) === fk; });
 }
 // Nouvelle entrée du registre pour une commande. states = [{formats:[{key,label,finished,ordered}]}]
+// Composants récupérés d'un SAV « à refaire » : champ additif commandes/{id}/formats/{k}/recup = [réf, …] ; ils ne sont ni déduits ni réservés
+function dedRecupSet(cmd, fk){
+  var set = {}, fm = (cmd && cmd.formats) || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(k){ return fm[k]; });
+  fm.forEach(function(f){ if(f && f.format && Array.isArray(f.recup) && qtyFmtKey(f.format) === fk) f.recup.forEach(function(r){ set[dedRk(r)] = 1; }); });
+  return set;
+}
+function dedNoRecup(rec, set){ return (rec||[]).filter(function(r){ return !set[dedRk(r.ref)]; }); }
 function dedBuildEntry(cmd, states, comp, existing, since){
   var old = (existing && existing.fmts) || {}, fm = {}, any = false;
   var isOld = !existing && cmd && cmd.createdAt && since && cmd.createdAt < since;
@@ -22922,12 +22930,15 @@ function dedBuildEntry(cmd, states, comp, existing, since){
     (st.formats||[]).forEach(function(f){
       var o = old[f.key] || {}, base = o.base != null ? o.base : 0, ord = f.ordered || 0;
       var rec = o.rec && o.rec.length ? o.rec : dedRecipe(comp, f.label);
+      var rcp = dedRecupSet(cmd, f.key), hasRcp = Object.keys(rcp).length > 0;
+      if(rec && hasRcp) rec = dedNoRecup(rec, rcp);
       var good = Math.max(0, (f.finished||0) - base);
       // Pièces passées par la table depuis le démarrage : recette « passage en table » ; les autres : recette de base (prémagnétisé)
       var tdone = f.tableDone || 0;
       var baseT = o.baseT != null ? o.baseT : (o.base ? Math.min(tdone, base) : 0);
       var goodT = Math.min(good, Math.max(0, tdone - baseT)), goodN = good - goodT;
       var recT = o.recT && o.recT.length ? o.recT : (dedRecipeT(comp, f.label) || []);
+      if(hasRcp) recT = dedNoRecup(recT, rcp);
       var defects = dedDefectsOf(cmd, f.key);
       if(!rec){ fm[f.key] = {label:f.label, base:base, baseT:baseT, good:good, goodT:goodT, ord:ord, miss:true, defects:defects.length}; if(good || defects.length) any = true; return; }
       var cons = dedMerge(dedCons(goodN, rec, defects), dedCons(goodT, recT.length ? recT : rec, null)), res = dedReserve(ord, base, good, rec);
@@ -22968,9 +22979,11 @@ function dedShortage(fmts, comp, avail){
     var k = qtyFmtKey(f.label); if(!k) return;
     if(!byKey[k]){ byKey[k] = {label:f.label, qty:0}; order.push(byKey[k]); }
     byKey[k].qty += f.qty || 0;
+    if(Array.isArray(f.recup) && f.recup.length) byKey[k].recup = (byKey[k].recup||[]).concat(f.recup);
   });
   order.forEach(function(f){
     var rec = dedRecipe(comp, f.label); if(!rec || !(f.qty > 0)) return;
+    if(f.recup){ var rs = {}; f.recup.forEach(function(r){ rs[dedRk(r)] = 1; }); rec = dedNoRecup(rec, rs); }
     var miss = [];
     rec.forEach(function(r){
       var rk = dedRk(r.ref); if(!avail || avail[rk] == null) return;
@@ -23641,7 +23654,7 @@ function dedCheckStock(id, data){
     dedAllItems('res').forEach(function(x){ if(!x.item.refIso) return; var k = dedRk(x.item.refIso); stock2[k] = (stock2[k] || 0) + (itemTotalPieces(x.item) || 0); });
     var avail = {}; Object.keys(stock).forEach(function(k){ avail[k] = dedRound(stock[k] + (tot[k] ? tot[k].dispo : 0)); });
     var fm = (Array.isArray(data.formats) ? data.formats : Object.keys(data.formats).map(function(k){ return data.formats[k]; }))
-      .filter(function(f){ return f && f.format; }).map(function(f){ return {label:String(f.format).trim(), qty:qtyParse(f.qty)}; });
+      .filter(function(f){ return f && f.format; }).map(function(f){ return {label:String(f.format).trim(), qty:qtyParse(f.qty), recup:(Array.isArray(f.recup) ? f.recup : null)}; });
     var res = dedShortageZones(fm, S_comp, avail, stock2), bad = res.filter(function(x){ return x.miss.length; });
     if(!bad.length) return;
     var al = {at:Date.now(), by:getMyName(), fmts:bad.map(function(x){ return {label:x.label, qty:x.qty, miss:x.miss}; })};
@@ -24797,7 +24810,7 @@ function statsDefLost(d, rec){
 function statsDefCompute(cmds, ledger, comp){
   var orders = [];
   Object.keys(cmds||{}).forEach(function(cid){
-    var c = cmds[cid]; if(!c) return;
+    var c = cmds[cid]; if(!c || c.savOf) return;   // commande SAV : hors taux de défectueux
     var led = (ledger||{})[cid], fm = (led && led.fmts) || {}, defs = c.defauts || {}, byFmt = {};
     Object.keys(fm).forEach(function(fk){ byFmt[fk] = {label:fm[fk].label||fk, good:fm[fk].good||0, lost:0, defs:[]}; });
     Object.keys(defs).forEach(function(pid){
@@ -29181,7 +29194,7 @@ function dashCalcSav(commandes, opts){
   var start = opts.periodDays ? now - opts.periodDays*86400000 : 0;
   var producersFor = opts.producersFor || null;
   commandes = commandes || [];
-  var cmds = commandes.filter(function(c){ return (c.createdAt||0) >= start; });
+  var cmds = commandes.filter(function(c){ return (c.createdAt||0) >= start && !c.savOf; });
 
   var savCmdCount = 0, totalSav = 0, open = 0, resolved = 0;
   var byMotif = {}, bySite = {}, byFormat = {}, byProd = {};
@@ -29224,7 +29237,7 @@ function dashCalcSav(commandes, opts){
       label:d.toLocaleDateString('fr-FR',{month:'short',year:'2-digit'}), orders:0, savOrders:0});
   }
   commandes.forEach(function(c){
-    if(!c.createdAt) return;
+    if(!c.createdAt || c.savOf) return;
     var cd = new Date(c.createdAt);
     var key = cd.getFullYear()+'-'+String(cd.getMonth()+1).padStart(2,'0');
     for(var j=0;j<months.length;j++){
@@ -29266,6 +29279,7 @@ function dashSavBlockHtml(c){
   var can = canDeclareSav();
   var html = '<div style="margin-top:14px;border:1.5px solid var(--brd);border-radius:12px;padding:12px;background:var(--card);text-align:left">'+
     '<div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.92rem;margin-bottom:8px">🛠 SAV'+(list.length?' ('+list.length+')':'')+'</div>';
+  if(c.savOf){ var oc = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[c.savOf.cmdId]) || null; html += '<div style="font-size:.78rem;margin-bottom:8px;color:var(--acc);font-weight:700">↩ Commande SAV de '+esc(oc ? (oc.cmd||'') : (c.savOf.cmd||''))+(oc && oc.nom ? ' · '+esc(oc.nom) : '')+'</div>'; }
   if(!list.length) html += '<div style="font-size:.8rem;color:var(--mut);margin-bottom:8px">Aucun SAV déclaré pour cette commande.</div>';
   list.forEach(function(sv){
     var resolved = sv.status === 'resolu';
@@ -29277,6 +29291,7 @@ function dashSavBlockHtml(c){
         '<span style="font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid '+col+';color:'+col+'">'+(resolved?'✅ Résolu':'🔴 Ouvert')+'</span>'+
       '</div>'+
       '<div style="font-size:.72rem;color:var(--mut)">'+d+' · '+esc(sv.byName||'—')+(resolved&&sv.resolvedAt?' · résolu le '+new Date(sv.resolvedAt).toLocaleDateString('fr-FR'):'')+'</div>'+
+      (sv.refaire?'<div style="font-size:.76rem;margin-top:2px;font-weight:700;color:var(--acc)">🔁 Refait en « '+esc(sv.refaire.cmd||'')+' » : '+(sv.refaire.lines||[]).map(function(l){ return esc(l.format)+' × '+l.qty; }).join(', ')+'</div>':'')+
       (sv.formats&&sv.formats.length?'<div style="font-size:.74rem;margin-top:2px">Formats : '+sv.formats.map(esc).join(', ')+'</div>':'')+
       (sv.note?'<div style="font-size:.78rem;margin-top:3px;white-space:pre-wrap">'+esc(sv.note)+'</div>':'');
     if(can || iAm){
@@ -29299,8 +29314,25 @@ function dashSavBlockHtml(c){
       html += '<div style="font-size:.74rem;color:var(--mut);margin-bottom:4px">Formats concernés (vide = toute la commande)</div><div id="dash-sav-formats" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">'+
         fmts.map(function(f){ return '<label style="font-size:.8rem;display:flex;align-items:center;gap:4px"><input type="checkbox" value="'+esc(f)+'">'+esc(f)+'</label>'; }).join('')+'</div>';
     }
+    if(fmts.length){
+      var fl = Array.isArray(c.formats) ? c.formats : Object.keys(c.formats||{}).map(function(k){ return c.formats[k]; });
+      var ci = 'background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:7px;font-size:.85rem';
+      html += '<div style="margin-bottom:8px"><label style="display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:800"><input type="checkbox" id="dash-sav-refaire-cb" onchange="dashSavRefaireToggle()">🔁 À refaire en production (crée « '+esc(c.cmd||'')+' SAV »)</label>'+
+        '<div id="dash-sav-refaire" style="display:none;margin-top:6px;background:var(--sur);border-radius:8px;padding:10px">'+
+        '<div style="font-size:.76rem;color:var(--mut);margin-bottom:4px">Date de départ de la commande SAV (obligatoire)</div>'+
+        '<input type="date" id="dash-sav-depart" style="width:100%;box-sizing:border-box;margin-bottom:8px;color-scheme:light;'+ci+'">'+
+        fl.filter(function(f){ return f && f.format; }).map(function(f, i){
+          var rec = dedRecipe(S_comp, f.format) || [];
+          return '<div style="border-top:1px solid var(--brd);padding:8px 0" data-fmt="'+esc(f.format)+'" data-max="'+qtyParse(f.qty)+'" class="dash-sr-row">'+
+            '<div style="display:flex;align-items:center;gap:8px"><label style="flex:1;display:flex;align-items:center;gap:6px;font-size:.84rem;font-weight:700"><input type="checkbox" class="sr-c">'+esc(f.format)+' <span style="font-weight:400;color:var(--mut)">(commandé : '+qtyParse(f.qty)+')</span></label>'+
+            '<input type="text" inputmode="numeric" class="sr-q" value="'+qtyParse(f.qty)+'" style="width:84px;text-align:center;font-weight:800;'+ci+'"></div>'+
+            (rec.length ? '<div style="font-size:.72rem;color:var(--mut);margin:4px 0 2px">Pièces récupérées (non déduites du stock) :</div>'+
+              rec.map(function(r){ return '<label style="display:flex;align-items:center;gap:6px;font-size:.78rem;margin-left:6px"><input type="checkbox" class="sr-r" value="'+esc(r.ref)+'">'+esc(dedCompName(r.ref))+'</label>'; }).join('') : '')+
+          '</div>'; }).join('')+
+        '</div></div>';
+    }
     if(dedModeOn() && fmts.length){
-      html += '<div style="margin-bottom:8px"><a href="#" onclick="dedSavToggle();return false" style="font-size:.78rem;color:var(--mut);text-decoration:underline">🧩 Des pièces à refaire (stock) ?</a>'+
+      html += '<div id="ded-sav-link" style="margin-bottom:8px"><a href="#" onclick="dedSavToggle();return false" style="font-size:.78rem;color:var(--mut);text-decoration:underline">🧩 Des pièces à refaire (stock) ?</a>'+
         '<div id="ded-sav-box" style="display:none;margin-top:6px;background:var(--sur);border-radius:8px;padding:10px">'+
           '<select id="dedsav-fmt" onchange="dedSavFmtChange()" style="width:100%;margin-bottom:8px;background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px">'+fmts.map(function(f){ return '<option>'+esc(f)+'</option>'; }).join('')+'</select>'+
           '<div id="dedsav-box">'+dedDefBoxHtml('dedsav', fmts[0])+'</div></div></div>';
@@ -29316,6 +29348,36 @@ function dashSavOpenForm(){
   if(b) b.style.display = 'none';
 }
 
+function dashSavRefaireToggle(){
+  var on = !!(document.getElementById('dash-sav-refaire-cb') || {}).checked;
+  var b = document.getElementById('dash-sav-refaire'); if(b) b.style.display = on ? '' : 'none';
+  var l = document.getElementById('ded-sav-link'); if(l){ l.style.display = on ? 'none' : ''; var d = document.getElementById('ded-sav-box'); if(d && on) d.style.display = 'none'; }
+}
+// Lit le bloc « À refaire » : {err} | null (case non cochée) | {depart, lines:[{format, qty, recup?}]}
+function dashSavReadRefaire(c){
+  var cb = document.getElementById('dash-sav-refaire-cb'); if(!cb || !cb.checked) return null;
+  var depart = String((document.getElementById('dash-sav-depart')||{}).value||'').trim();
+  if(!depart) return {err:'Renseigne la date de départ de la commande SAV.'};
+  var lines = [], bad = '';
+  document.querySelectorAll('#dash-sav-refaire .dash-sr-row').forEach(function(row){
+    if(!row.querySelector('.sr-c').checked) return;
+    var fmt = row.getAttribute('data-fmt'), max = parseInt(row.getAttribute('data-max'),10) || 0;
+    var q = qtyParse(row.querySelector('.sr-q').value);
+    if(!q){ bad = 'Quantité à refaire invalide pour '+fmt+'.'; return; }
+    if(max && q > max){ bad = 'Pour '+fmt+' : '+q+' à refaire, mais seulement '+max+' commandées.'; return; }
+    var rc = []; row.querySelectorAll('.sr-r:checked').forEach(function(x){ rc.push(x.value); });
+    var ln = {format:fmt, qty:q}; if(rc.length) ln.recup = rc; lines.push(ln);
+  });
+  if(bad) return {err:bad};
+  if(!lines.length) return {err:'Coche au moins un format à refaire.'};
+  return {depart:depart, lines:lines};
+}
+function dashSavNewCmdName(c){
+  var by = (S_cmdIndex && S_cmdIndex.byId) || {}, base = String(c.cmd||'').trim()+' SAV', name = base, n = 1;
+  function used(nm){ return Object.keys(by).some(function(k){ return by[k] && by[k].site === c.site && String(by[k].cmd||'').trim() === nm; }); }
+  while(used(name)){ n++; name = base+' '+n; }
+  return name;
+}
 function dashSavSubmit(cmdId){
   if(!canDeclareSav()) return;
   var motifEl = document.getElementById('dash-sav-motif');
@@ -29325,8 +29387,11 @@ function dashSavSubmit(cmdId){
   var note = noteEl ? noteEl.value.trim() : '';
   var formats = [];
   document.querySelectorAll('#dash-sav-formats input:checked').forEach(function(i){ formats.push(i.value); });
+  var oc = (S_cmdIndex && S_cmdIndex.byId && S_cmdIndex.byId[cmdId]) || null;
+  var rf = oc ? dashSavReadRefaire(oc) : null;
+  if(rf && rf.err){ toast(rf.err, 1); return; }
   var dedD = null, dedBox = document.getElementById('ded-sav-box');
-  if(dedModeOn() && dedBox && dedBox.style.display !== 'none'){
+  if(!rf && dedModeOn() && dedBox && dedBox.style.display !== 'none'){
     var dsel = document.getElementById('dedsav-fmt');
     dedD = dedDefRead('dedsav', dsel ? dsel.value : '', 'sav');
     if(dedD && dedD.err){ toast(dedD.err, 1); return; }
@@ -29335,8 +29400,27 @@ function dashSavSubmit(cmdId){
   if(me && me.uid) entry.byUid = me.uid;
   if(note) entry.note = note;
   if(formats.length) entry.formats = formats;
-  fbs('commandes/'+cmdId+'/savs/'+gid(), entry)
-    .then(function(){ if(dedD){ try{ dedDefSave(cmdId, dedD); }catch(e){} } toast(iAm ? '✅ SAV enregistré' : '✅ SAV enregistré — le responsable est prévenu'); dashSavRefreshAll(cmdId); })
+  var newId = null, newData = null;
+  if(rf){
+    newId = gid();
+    var nm = dashSavNewCmdName(oc), d0 = new Date();
+    newData = {site:oc.site, cmd:nm, nom:oc.nom||null, date:('0'+d0.getDate()).slice(-2)+'/'+('0'+(d0.getMonth()+1)).slice(-2), dateDepart:rf.depart,
+      formats:rf.lines.map(function(l){
+        var up = l.format.toUpperCase();
+        var isDig = (typeof DIGITAL_FORMATS!=='undefined') && DIGITAL_FORMATS.some(function(d){ return String(d).toUpperCase()===up; });
+        var isPre = (typeof PRESENTOIR_FORMATS!=='undefined') && PRESENTOIR_FORMATS.some(function(d){ return String(d).toUpperCase()===up; });
+        var f = {format:l.format, qty:l.qty, pole:(isDig?'numerique':isPre?'presentoir':'badges')}; if(l.recup) f.recup = l.recup; return f;
+      }),
+      status:'waiting', createdAt:Date.now(), createdBy:getMyName(), savOf:{cmdId:cmdId, cmd:oc.cmd||''}};
+    entry.refaire = {cmdId:newId, cmd:nm, lines:rf.lines.map(function(l){ return {format:l.format, qty:l.qty}; })};
+    if(!entry.formats) entry.formats = rf.lines.map(function(l){ return l.format; });
+  }
+  var savId = gid();
+  if(newData) newData.savOf.savId = savId;
+  (newData ? fbs('commandes/'+newId, newData) : Promise.resolve())
+    .then(function(){ return fbs('commandes/'+cmdId+'/savs/'+savId, entry); })
+    .then(function(){ if(newData){ try{ dedSyncSoon(newId); dedCheckStock(newId, newData); }catch(e){} try{ if(curTab==='depiautage') renderDepCmdList(); }catch(e){} toast('✅ SAV enregistré, commande « '+newData.cmd+' » créée'); } })
+    .then(function(){ if(dedD){ try{ dedDefSave(cmdId, dedD); }catch(e){} } if(!newData) toast(iAm ? '✅ SAV enregistré' : '✅ SAV enregistré — le responsable est prévenu'); dashSavRefreshAll(cmdId); })
     .catch(function(){ toast('Erreur d\'enregistrement du SAV',1); });
   dashSavRefreshAll(cmdId);
 }
