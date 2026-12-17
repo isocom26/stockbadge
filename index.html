@@ -1209,6 +1209,14 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 </div>
 
 <div id="view-admin_interventions" class="view">
+  <!-- Corriger une commande (module unique) -->
+  <div style="background:var(--card);border:1.5px solid var(--acc);border-radius:14px;padding:14px;margin-bottom:16px">
+    <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🧰 Corriger une commande</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Cherche la commande une seule fois, puis choisis la correction : format, quantité, statut, clôture.</div>
+    <input id="corr-q" placeholder="N° ou nom de commande…" oninput="corrSearch()" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.88rem;padding:9px 12px;outline:none">
+    <div id="corr-res"></div>
+  </div>
+
   <!-- Changer le format d'une commande -->
   <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
     <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🔁 Changer le format d'une commande</div>
@@ -2167,7 +2175,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.17-2000';
+var APP_VERSION = '2026.12.17-2115';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3147,6 +3155,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:170, d:'17/12/2026', tag:'admin', t:'Réglages › Outils & base : « Corriger une commande »', x:'Un seul module pour corriger une commande : tu la cherches une fois, puis tu choisis changer le format, corriger la quantité, forcer le statut ou clôturer en l\'état. Les anciens outils restent en dessous le temps de tester.'},
   {n:169, d:'17/12/2026', tag:'sav', t:'SAV à refaire en production', x:'Dans la déclaration d\'un SAV, « À refaire en production » crée une commande liée « N° SAV » (quantité à refaire par format, date de départ, pièces récupérées non déduites du stock). Elle suit le cycle normal : dépiautage, production, contrôle, expédition avec son propre suivi. Ses pièces ne comptent pas dans les stats de défectueux.'},
   {n:168, d:'17/12/2026', tag:'admin', t:'Nouveau droit : peut retirer du stock', x:'Dans Admin › Droits, sous « Peut ajouter des cartons », une case « Peut retirer du stock » masque le bouton − et bloque le retrait quand elle est décochée. Les comptes existants gardent le droit tant que la case n\'a pas été décochée.'},
   {n:167, d:'17/12/2026', tag:'stock', t:'Réception : BAT 1 ou BAT 2 ligne par ligne', x:'À la réception d\'une commande, chaque ligne (quantité × pièces par carton) a son choix BAT 1 / BAT 2, pour qu\'une partie d\'une fourniture aille dans un bâtiment et le reste dans l\'autre. Les boutons BAT 1 / BAT 2 du haut appliquent leur choix à toutes les lignes, que l\'on peut ensuite ajuster une par une. Le récapitulatif montre le stock avant/après pour chaque bâtiment.'},
@@ -7057,9 +7066,15 @@ function buildCommandeCardHtml(g, cmdRef, extraFooterHtml){
   // Commande partagée vue depuis un seul pôle : suivi grisé des formats de l'autre pôle (avancement + état), pour savoir où en est chacun.
   // « Tout » : tout est déjà affiché, rien de grisé. L'affichage du pôle choisi ne change pas.
   var otherPoleHtml = '';
-  if(cmdRef && viewPole !== 'tout' && cmdIsMixed(cmdRef)){
+  // Le Tableau de bord passe une copie de la commande réduite aux produits du pôle affiché : on relit la commande complète.
+  var cmdFull = cmdRef;
+  if(cmdRef && cmdRef.id && typeof S_cmdIndex !== 'undefined' && S_cmdIndex.byId && S_cmdIndex.byId[cmdRef.id]){
+    var rawF = S_cmdIndex.byId[cmdRef.id].formats || [];
+    cmdFull = Object.assign({}, cmdRef, {formats: Array.isArray(rawF) ? rawF : Object.keys(rawF).map(function(i){ return rawF[i]; })});
+  }
+  if(cmdFull && viewPole !== 'tout' && cmdIsMixed(cmdFull)){
     var oth = viewPole === 'numerique' ? 'badges' : 'numerique', oq = {}, olab = {}, oKeys = [];
-    (cmdRef.formats||[]).forEach(function(rf){
+    (cmdFull.formats||[]).forEach(function(rf){
       if(!rf || !rf.format || rf.pole === 'presentoir' || (rf.pole||'badges') !== oth) return;
       var k = String(rf.format).trim().toLowerCase();
       if(!(k in oq)){ oq[k] = 0; olab[k] = String(rf.format).trim(); oKeys.push(k); }
@@ -18499,7 +18514,7 @@ var REG_MAP = [
   [/Machines/, 'maint', 1], [/Prestataires/, 'maint', 2],
   [/Transporteurs/, 'exp', 1], [/Retards de livraison/, 'exp', 2], [/Suivi transporteurs/, 'exp', 3],
   [/Tableau de bord/, 'dash', 1],
-  [/Mon compte administrateur/, 'outils', 1], [/Sauvegarde de la base/, 'outils', 2], [/cohérence des stocks/, 'outils', 3], [/Forcer le statut/, 'outils', 4], [/Lignes oubliées/, 'outils', 5], [/Clôturer une commande/, 'outils', 6], [/Corriger la quantité/, 'outils', 7],
+  [/Corriger une commande/, 'outils', 0], [/Changer le format/, 'outils', 8], [/Mon compte administrateur/, 'outils', 1], [/Sauvegarde de la base/, 'outils', 2], [/cohérence des stocks/, 'outils', 3], [/Forcer le statut/, 'outils', 4], [/Lignes oubliées/, 'outils', 5], [/Clôturer une commande/, 'outils', 6], [/Corriger la quantité/, 'outils', 7],
   [/Références ISOCOM des fournitures/, 'outils', 20, 'ponctuel'], [/Dupliquer les références/, 'outils', 21, 'ponctuel'], [/Articles Divers/, 'outils', 22, 'ponctuel'], [/Rattrapage des commandes/, 'outils', 23, 'ponctuel']
 ];
 function regPl(n, w){ return n+' '+w+(n > 1 ? 's' : ''); }
@@ -20641,6 +20656,34 @@ function depCreateCommande(r, btn){
   });
 }
 
+// ── Module « Corriger une commande » : une recherche, puis toutes les corrections d'une commande dans une seule fiche ──
+// Réutilise les outils existants (format, quantité, statut, clôture) sans les réécrire.
+function corrSearch(){
+  var q = String((document.getElementById('corr-q')||{}).value||'').trim().toUpperCase(), box = document.getElementById('corr-res'); if(!box) return;
+  if(q.length < 2){ box.innerHTML = ''; return; }
+  var by = (S_cmdIndex && S_cmdIndex.byId) || {};
+  var list = Object.keys(by).map(function(k){ return Object.assign({id:k}, by[k]); }).filter(function(c){ return (String(c.cmd||'')+' '+String(c.nom||'')+' '+String(c.site||'')).toUpperCase().indexOf(q) >= 0; })
+    .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); }).slice(0,10);
+  box.innerHTML = list.map(function(c){
+    return '<div onclick="corrOpen(\''+c.id+'\')" style="padding:8px 4px;border-bottom:1px solid var(--brd);font-size:.82rem;cursor:pointer"><b>'+esc(c.site||'')+' '+esc(c.cmd||'')+'</b> · '+esc(c.nom||'')+
+      ' <span style="color:var(--mut)">· '+esc(forceStLbl(c.status)||c.status||'')+'</span>'+
+      '<div style="color:var(--mut);font-size:.72rem">'+fmtChgList(c).map(function(x){ return esc(x.f.format)+' × '+esc(x.f.qty); }).join(' · ')+'</div></div>';
+  }).join('') || '<div style="font-size:.8rem;color:var(--mut);padding:6px 0">Aucune commande trouvée.</div>';
+}
+function corrOpen(id){
+  if(!iAm) return;
+  var c = S_cmdIndex.byId[id]; if(!c){ toast('Commande introuvable', 1); return; }
+  var btn = 'width:100%;margin-top:8px;padding:11px;border-radius:10px;border:1.5px solid var(--brd);background:var(--sur);color:var(--txt);font-weight:700;font-size:.85rem;cursor:pointer;text-align:left';
+  function b(label, sub, fn){ return '<button type="button" onclick="'+fn+'" style="'+btn+'">'+label+'<br><span style="font-weight:400;font-size:.72rem;color:var(--mut)">'+sub+'</span></button>'; }
+  esupOpenModal('🧰 '+(c.site||'')+' '+(c.cmd||'')+' · '+(c.nom||''),
+    '<div style="font-size:.8rem;margin-bottom:6px">Statut : <b>'+esc(forceStLbl(c.status)||c.status||'?')+'</b>'+(c.cloture&&c.cloture.at?' · 🔒 clôturée en l\'état':'')+(c.savOf?' · 🛠 commande SAV':'')+'</div>'+
+    '<div style="font-size:.78rem;color:var(--mut);margin-bottom:4px">'+fmtChgList(c).map(function(x){ return esc(x.f.format)+' × '+esc(x.f.qty); }).join(' · ')+'</div>'+
+    b('🔁 Changer le format','Remplacer un format par un autre (refusé si de la production existe déjà)',"fmtChgOpen('"+id+"')")+
+    b('✏️ Corriger la quantité commandée','Erreur de quantité sur un format',"admQtyCorrPrepareById('"+id+"')")+
+    b('✅ Forcer Terminée','Modifie directement le statut, en cas de blocage',"adminForceStatusById('"+id+"','done')")+
+    b('⏳ Remettre en attente','Repasse la commande en attente',"adminForceStatusById('"+id+"','waiting')")+
+    b('🔒 Clôturer en l\'état','Commande qui ne sera jamais produite en entier',"admCloturePrepareById('"+id+"')"));
+}
 // ── Changer le format d'une commande (admin, Admin › Interventions) ──
 // Refusé dès qu'une ligne de production ou un défectueux existe sur l'ancien format (ils sont rattachés au format par son nom).
 function fmtChgList(c){ var l = (c && c.formats) || []; var out = []; Object.keys(l).forEach(function(k){ if(l[k] && l[k].format) out.push({key:k, f:l[k]}); }); return out; }
@@ -26987,7 +27030,15 @@ function admCloturePrepare(){
       if(looseSiteKey(all[k].site) === looseSiteKey(site) && looseMatchKey(all[k].cmd) === looseMatchKey(cmd)) id = k;
     });
     if(!id){ toast('⚠️ Commande '+site+' '+cmd+' introuvable', 1); return; }
-    var c = Object.assign({id:id}, all[id]);
+    admCloturePrepareById(id);
+  });
+}
+// Clôture en l'état d'UNE commande précise (utilisée aussi par le module « Corriger une commande »)
+function admCloturePrepareById(id){
+  fbg('commandes/'+id).then(function(sn){
+    var cur = sn.val(); if(!cur){ toast('⚠️ Commande introuvable', 1); return; }
+    var site = cur.site || '', cmd = cur.cmd || '';
+    var c = Object.assign({id:id}, cur);
     if(c.cloture && c.cloture.at){ toast('Cette commande est déjà clôturée en l\'état', 1); return; }
     qtyLoadLines(c).then(function(lines){
       var st = qtyCommandeState(c, lines, {reprints:S_rp});
@@ -27005,7 +27056,7 @@ function admCloturePrepare(){
         fbu('commandes/'+id, upd).then(function(){
           cm('m-confirm');
           toast(upd.status ? '🔒 Commande clôturée en l\'état' : '🔒 Clôture enregistrée — statut inchangé (blocage ci-dessus)');
-          document.getElementById('admin-clo-cmd').value = '';
+          var cmdInp = document.getElementById('admin-clo-cmd'); if(cmdInp) cmdInp.value = '';
         });
       };
       om('m-confirm');
@@ -27025,7 +27076,15 @@ function admQtyCorrPrepare(){
       if(looseSiteKey(all[k].site) === looseSiteKey(site) && looseMatchKey(all[k].cmd) === looseMatchKey(cmd)) id = k;
     });
     if(!id){ toast('⚠️ Commande '+site+' '+cmd+' introuvable', 1); return; }
-    var c = Object.assign({id:id}, all[id]);
+    admQtyCorrPrepareById(id);
+  });
+}
+// Correction de quantité d'UNE commande précise (utilisée aussi par le module « Corriger une commande »)
+function admQtyCorrPrepareById(id){
+  fbg('commandes/'+id).then(function(sn){
+    var cur = sn.val(); if(!cur){ toast('⚠️ Commande introuvable', 1); return; }
+    var site = cur.site || '', cmd = cur.cmd || '';
+    var c = Object.assign({id:id}, cur);
     var fm = c.formats || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(i){ return fm[i]; });
     c.formats = fm;
     qtyLoadLines(c).then(function(lines){
@@ -27072,7 +27131,7 @@ function admQtyCorrSave(){
       if(reopen){ upd.status = 'in_progress'; if(cur.cloture) upd.cloture = null; }
       fbu('commandes/'+Q.id, upd).then(function(){
         cm('m-esup'); window._admQC = null;
-        document.getElementById('admin-qc-cmd').value = '';
+        var qcInp = document.getElementById('admin-qc-cmd'); if(qcInp) qcInp.value = '';
         toast(reopen ? '✏️ Quantité corrigée — commande repassée « En cours »' : '✏️ Quantité corrigée');
         if(typeof renderQualite === 'function' && curTab === 'qualite') renderQualite();
       });
