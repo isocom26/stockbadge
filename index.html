@@ -1007,6 +1007,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 </div>
 <div id="view-stats" class="view">
   <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:1.08rem;margin-bottom:12px">📊 Statistiques de production</div>
+  <div id="stats-sub-nav" style="display:none;gap:6px;margin-bottom:10px">
+    <button id="stats-sub-prod" onclick="statsSubSet('prod')" class="maint-sub-btn active" style="flex:1">📊 Production</button>
+    <button id="stats-sub-def" onclick="statsSubSet('def')" class="maint-sub-btn" style="flex:1">⚠️ Défectueux</button>
+  </div>
+  <div id="stats-prod-wrap">
 
   <!-- Mode de sélection -->
   <div style="display:flex;gap:6px;margin-bottom:10px">
@@ -1070,6 +1075,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
   <div id="stats-content"><div style="color:var(--mut);font-size:.85rem;text-align:center;padding:30px">Sélectionnez une période et cliquez sur Afficher</div></div>
   <div id="stats-num-block"></div>
   <div id="stats-delais-block"></div>
+  </div>
+  <div id="stats-def-wrap" style="display:none"></div>
 </div>
 
 <div id="view-dashboard" class="view">
@@ -1202,6 +1209,14 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
 </div>
 
 <div id="view-admin_interventions" class="view">
+  <!-- Changer le format d'une commande -->
+  <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
+    <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🔁 Changer le format d'une commande</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Pour remplacer un format qu'on ne fait plus (ex. MIR 88 par MIR 75). Possible tant que rien n'a été produit ni déclaré défectueux sur ce format.</div>
+    <input id="fmtchg-q" placeholder="N° ou nom de commande…" oninput="fmtChgSearch()" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:9px 10px;font-size:.9rem">
+    <div id="fmtchg-res"></div>
+  </div>
+
   <!-- Rapprochement des références EBP (outil ponctuel) -->
   <div style="background:var(--card);border:1.5px solid var(--acc);border-radius:14px;padding:14px;margin-bottom:16px">
     <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🏷️ Références ISOCOM des fournitures (fichier EBP)</div>
@@ -2152,7 +2167,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.17-1200';
+var APP_VERSION = '2026.12.17-1730';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3132,6 +3147,11 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:168, d:'17/12/2026', tag:'admin', t:'Nouveau droit : peut retirer du stock', x:'Dans Admin › Droits, sous « Peut ajouter des cartons », une case « Peut retirer du stock » masque le bouton − et bloque le retrait quand elle est décochée. Les comptes existants gardent le droit tant que la case n\'a pas été décochée.'},
+  {n:167, d:'17/12/2026', tag:'stock', t:'Réception : BAT 1 ou BAT 2 ligne par ligne', x:'À la réception d\'une commande, chaque ligne (quantité × pièces par carton) a son choix BAT 1 / BAT 2, pour qu\'une partie d\'une fourniture aille dans un bâtiment et le reste dans l\'autre. Les boutons BAT 1 / BAT 2 du haut appliquent leur choix à toutes les lignes, que l\'on peut ensuite ajuster une par une. Le récapitulatif montre le stock avant/après pour chaque bâtiment.'},
+  {n:166, d:'17/12/2026', tag:'admin', t:'Admin › Interventions : changer le format d\'une commande', x:'Nouvel outil pour remplacer un format qu\'on ne fait plus (ex. MIR 88 par MIR 75) sur une commande : recherche par n° ou nom, choix du nouveau format, confirmation. Refusé si une ligne de production ou un défectueux existe déjà sur l\'ancien format. L\'ancien format est conservé dans la fiche (formatInitial).'},
+  {n:165, d:'17/12/2026', tag:'admin', t:'Stats : sous-onglet Défectueux + fournitures inutilisables', x:'Dans Statistiques, un sous-onglet « Défectueux » (admin) : taux de défectueux de production par mois, par format et par composant jeté, avec une vue d\'ensemble par commande (sans n° de commande ni classement), avec une cause facultative à renseigner après coup. Dessous, « Fournitures inutilisables » : déclaration en pièces (fournisseur, n° de lot et remarque facultatifs) qui fait baisser le stock sans compter dans le taux de production. Aucun changement pour les collaborateurs.'},
+  {n:164, d:'17/12/2026', tag:'admin', t:'Droits : mot de passe pour donner un accès Admin', x:'Passer un compte en Admin, ou cocher l\'onglet Admin (ou un de ses sous-droits) pour un collaborateur, demande maintenant ton mot de passe de connexion, comme pour retirer le rôle Admin. Un poste laissé ouvert ne suffit plus pour se nommer admin. Le contrôle se fait dans l\'application (les règles Firebase ne sont pas durcies par rôle).'},
   {n:163, d:'17/12/2026', tag:'admin', t:'Réception : le colisage fournisseur se renseigne tout seul', x:'Dans le récapitulatif d\'une réception, si le colisage du fournisseur de la commande est vide, une case cochée propose de l\'enregistrer (par défaut le format de carton le plus reçu, modifiable). S\'il existe déjà et diffère (ex. un carton de 1 000 au milieu de cartons de 5 000), une case décochée propose de le remplacer. Aucun effet sur le stock.'},
   {n:162, d:'17/12/2026', tag:'admin', t:'Déduction : un seul bouton Activer / Désactiver', x:'Dans Admin › Stock › Déduction, plus que deux états : désactivée ou activée (mode réel).'},
   {n:161, d:'16/12/2026', tag:'admin', t:'Recettes : retirer un produit qu\'on ne fait plus', x:'Dans Admin › Stock › Produits & composants, chaque recette validée a un bouton « 🗑 Retirer ». Le produit passe dans « Ignorés » et n\'est plus déduit du stock ; « Réactiver » le remet (la recette est alors à refaire).'},
@@ -3597,7 +3617,7 @@ var RIGHTS_TREE = [
     {id:'dash_transport',  btn:'dash-tab-transport',  label:'🚚 Suivi transporteur', def:function(P,d){return d;}, actions:[]}
   ]},
   {key:'stock', label:'📦 Stock', def:function(){return true;}, subs:[
-    {id:'atelier',  btn:'sub-atelier',  label:'🏭 BAT 1',  actions:['addStock']},
+    {id:'atelier',  btn:'sub-atelier',  label:'🏭 BAT 1',  actions:['addStock','removeStock']},
     {id:'reserve',  btn:'sub-reserve',  label:'🏢 BAT 2',  actions:[]},
     {id:'alertes',  btn:'sub-alertes',  label:'⚠️ Alertes',  actions:[]},
     {id:'commandes', legacy:'commandes', btn:'sub-commandes', label:'🛒 Approvisionnement', def:function(P,d){return d||!!P.orders;}, actions:['orders']},
@@ -3650,15 +3670,15 @@ var RIGHTS_TEMPLATES = {
   operateur: {label:'👷 Opérateur', desc:'Production + Stock (consultation). Remplit Ma production.', role:'employee', isProducer:true,
     tops:['production','stock','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes'],
-    actions:['production','rpReadyAlert']},
+    actions:['production','removeStock','rpReadyAlert']},
   chef: {label:'🧑‍🔧 Chef d\'équipe', desc:'Production, Stock complet, Tableau de bord, Maintenance.', role:'employee', isProducer:true,
     tops:['production','stock','dashboard','maintenance','meeting','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','inventaire','dash_recherche','dash_synthese','dash_aujourdhui','dash_capacite','dash_sav'],
-    actions:['production','addStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','maintNotif','sav','suiviSaisie']},
+    actions:['production','addStock','removeStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','maintNotif','sav','suiviSaisie']},
   numerique: {label:'🖨️ Pôle numérique', desc:'Autonome au pôle numérique (machines, réimpressions, commandes).', role:'employee', pole:'numerique', isProducer:true,
     tops:['production','stock','dashboard','maintenance','planning'],
     subs:['report','depiautage','reprint','qualite','search','atelier','reserve','alertes','commandes','dash_recherche','dash_synthese','dash_sav'],
-    actions:['production','addStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','machCats','sav','suiviSaisie']},
+    actions:['production','addStock','removeStock','reprint','rpNewAlert','rpReadyAlert','orders','maintenance','machCats','sav','suiviSaisie']},
   lecture: {label:'👁️ Consultation', desc:'Lecture seule : recherche, stock, tableau de bord (Commandes, Synthèse).', role:'employee', isProducer:false,
     tops:['production','stock','dashboard','planning'],
     subs:['search','atelier','reserve','alertes','dash_recherche','dash_synthese'],
@@ -3981,10 +4001,10 @@ function logStockMovement(cid, iid, itemName, zone, delta, motif, pcs){
   db.ref('stockLog').push(e).catch(function(){});
 }
 // Réception fournisseur validée : une ligne « ajout » dans Mouvements de stock (cartons + pièces)
-function recLogMove(cid, iid, name, rows, o){
+function recLogMove(cid, iid, name, rows, o, zone){
   var q = 0, pcs = 0; (rows||[]).forEach(function(r){ q += r.qty||0; pcs += (r.qty||0)*(r.ppc||0); });
   if(!(q > 0)) return;
-  logStockMovement(cid, iid, name, recZone === 'atelier' ? 'atelier' : 'reserve', q, 'Réception'+(o && o.name ? ' · '+o.name : ''), pcs);
+  logStockMovement(cid, iid, name, (zone || recZone) === 'reserve' ? 'reserve' : 'atelier', q, 'Réception'+(o && o.name ? ' · '+o.name : ''), pcs);
 }
 function lastActivityLabel(item, cat){
   var a = item.lastActivity;
@@ -4186,7 +4206,7 @@ function catCard(cat, zone, q) {
     var item = r.real;
     var qc=isLowStock(item)?(isRes?' res':' low'):'';
     var ctrl = canE
-      ? '<div class="qctrl"><button class="bq bm" ontouchend="chg(event,\''+r.cat.id+'\',\''+item.id+'\',-1,\''+r.dbp+'\')" onclick="chg(event,\''+r.cat.id+'\',\''+item.id+'\',-1,\''+r.dbp+'\')">−</button>'+((iAm||canAddStock())?'<button class="bq bp" ontouchend="chg(event,\''+r.cat.id+'\',\''+item.id+'\',1,\''+r.dbp+'\')" onclick="chg(event,\''+r.cat.id+'\',\''+item.id+'\',1,\''+r.dbp+'\')">+</button>':'')+' </div>'
+      ? '<div class="qctrl">'+(canRemoveStock()?'<button class="bq bm" ontouchend="chg(event,\''+r.cat.id+'\',\''+item.id+'\',-1,\''+r.dbp+'\')" onclick="chg(event,\''+r.cat.id+'\',\''+item.id+'\',-1,\''+r.dbp+'\')">−</button>':'')+((iAm||canAddStock())?'<button class="bq bp" ontouchend="chg(event,\''+r.cat.id+'\',\''+item.id+'\',1,\''+r.dbp+'\')" onclick="chg(event,\''+r.cat.id+'\',\''+item.id+'\',1,\''+r.dbp+'\')">+</button>':'')+' </div>'
       : '<span class="lock">🔒</span>';
     var nameHtml = (q ? highlightMatch(item.name, q) : item.name) + (r.linked ? ' 🔗' : '');
     var ppcLabel;
@@ -4312,7 +4332,7 @@ function renderDetRow(item, cat, dbp, col, canE, extraTag, extraBtn){
       tb = '<button class="bedit" style="color:#1d4ed8;border-color:#1d4ed8;margin-left:4px" onclick="openTransferModal(\'' + cat.id + '\',\'' + item.id + '\',\'' + dbp + '\')">🔄</button>';
     }
     var ctrl=canE
-      ?'<button class="bq bm" ontouchend="chg(event,\''+cat.id+'\',\''+item.id+'\',-1,\''+dbp+'\')" onclick="chg(event,\''+cat.id+'\',\''+item.id+'\',-1,\''+dbp+'\')">−</button>'+
+      ?(canRemoveStock()?'<button class="bq bm" ontouchend="chg(event,\''+cat.id+'\',\''+item.id+'\',-1,\''+dbp+'\')" onclick="chg(event,\''+cat.id+'\',\''+item.id+'\',-1,\''+dbp+'\')">−</button>':'')+
         ((iAm||canAddStock())?'<button class="bq bp" ontouchend="chg(event,\''+cat.id+'\',\''+item.id+'\',1,\''+dbp+'\')" onclick="chg(event,\''+cat.id+'\',\''+item.id+'\',1,\''+dbp+'\')">+</button>':'')
       :'<span class="lock">🔒 Lecture seule</span>';
     return '<div class="irow">'+th+'<div class="iname"><strong>'+esc(item.name)+'</strong>'+refLineHtml(item)+pi+lw+actLine+extraTag+'</div>'+
@@ -4362,6 +4382,7 @@ function chg(e,cid,iid,d,dbp){
   if(dbp==='reserve_items'&&!stockAdmin(gc(cid))){toast('🔒 Stock BAT 2 : admin uniquement',1);return;}
   // Show qty selector before removing stock
   if(d<0){
+    if(!canRemoveStock()){ toast('🔒 Tu n\'as pas le droit de retirer du stock',1); return; }
     var cat=gc(cid); if(!cat) return;
     var items=dbp==='items'?(cat.items||[]):(cat.reserve_items||[]);
     var item=items.find(function(i){return i.id===iid;}); if(!item) return;
@@ -4412,7 +4433,7 @@ function renderHistory(){
       var items = o.items || [];
       var dateCmd  = o.createdAt  ? new Date(o.createdAt).toLocaleDateString('fr-FR')  : '—';
       var dateRec  = o.receivedAt ? new Date(o.receivedAt).toLocaleDateString('fr-FR') : '—';
-      var zone     = o.zone === 'reserve' ? '🏢 BAT 2' : '🏭 BAT 1';
+      var zone     = o.zone === 'mixte' ? '🏭 BAT 1 + 🏢 BAT 2' : (o.zone === 'reserve' ? '🏢 BAT 2' : '🏭 BAT 1');
       var irows = items.map(function(it){
         // Les commandes créées avec la saisie en pièces (qtyPieces) n'ont
         // jamais eu de champ it.qty (cartons) — on affichait alors
@@ -4428,8 +4449,8 @@ function renderHistory(){
         if(recRows && recRows.length){
           var totalCtn = recRows.reduce(function(s,r){ return s+(r.qty||0); }, 0);
           var totalPcs = recRows.reduce(function(s,r){ return s+((r.qty||0)*(r.ppc||0)); }, 0);
-          var detail = recRows.length>1
-            ? recRows.map(function(r){ return r.qty+'×'+(r.ppc||'?'); }).join(' + ')
+          var detail = (recRows.length>1 || o.zone === 'mixte')
+            ? recRows.map(function(r){ return r.qty+'×'+(r.ppc||'?')+(o.zone === 'mixte' ? ' '+(r.zone === 'reserve' ? 'BAT 2' : 'BAT 1') : ''); }).join(' + ')
             : (recRows[0].ppc ? recRows[0].ppc+' '+uPpc(uu) : '');
           label = esc(it.name) + (detail ? ' <span style="color:var(--mut);font-size:.75rem">('+detail+')</span>' : '');
           qtyTxt = uQty(uu,totalCtn)+(totalPcs?' <span style="color:var(--mut);font-size:.75rem">('+totalPcs.toLocaleString('fr-FR')+' pcs)</span>':'');
@@ -5420,7 +5441,7 @@ function openRecModal(oid){
     // les nouvelles commandes saisies en pièces (le conditionnement n'était
     // pas connu au moment de la commande).
     var legacy = !(typeof it.qtyPieces==='number' && it.qtyPieces>0);
-    recRowsState[it.id] = legacy ? [{qty:it.qty||'', ppc:it.ppc||''}] : [{qty:'', ppc:it.ppc||''}];
+    recRowsState[it.id] = legacy ? [{qty:it.qty||'', ppc:it.ppc||'', zone:recZone}] : [{qty:'', ppc:it.ppc||'', zone:recZone}];
     renderRecRows(it);
   });
   om('m-rec');
@@ -5430,14 +5451,21 @@ function renderRecRows(it){
   var rows = recRowsState[it.id] || [];
   var wrap = document.getElementById('recrows-'+it.id);
   if(!wrap) return;
+  function zb(idx, z, lbl, on){ return '<button type="button" onclick="recRowZone(\''+it.id+'\','+idx+',\''+z+'\')" style="padding:4px 8px;border-radius:6px;border:1.5px solid '+(on?'var(--acc)':'var(--brd)')+';background:'+(on?'var(--acc)':'none')+';color:'+(on?'#000':'var(--mut)')+';font-weight:800;font-size:.7rem;cursor:pointer">'+lbl+'</button>'; }
   wrap.innerHTML = rows.map(function(r, idx){
-    return '<div style="display:flex;align-items:center;gap:8px">'+
+    var z = r.zone === 'reserve' ? 'reserve' : 'atelier';
+    return '<div style="margin-bottom:6px"><div style="display:flex;align-items:center;gap:8px">'+
       '<input type="text" inputmode="numeric" class="recqinp" placeholder="'+uCap(catUnitOf(it.catId))+'s" value="'+(r.qty===''?'':r.qty)+'" oninput="updRecRow(\''+it.id+'\','+idx+',\'qty\',this.value)" style="flex:1;width:auto">'+
       '<input type="text" inputmode="numeric" class="recqinp" placeholder="Pcs/'+catUnitOf(it.catId)+'" value="'+(r.ppc===''?'':r.ppc)+'" oninput="updRecRow(\''+it.id+'\','+idx+',\'ppc\',this.value)" style="flex:1;width:auto">'+
-      (rows.length>1 ? '<button type="button" onclick="delRecRow(\''+it.id+'\','+idx+')" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--red);background:none;color:var(--red);cursor:pointer;flex-shrink:0">🗑</button>' : '<span style="width:30px;flex-shrink:0"></span>')+
-      '</div>';
+      (rows.length>1 ? '<button type="button" onclick="delRecRow(\''+it.id+'\','+idx+')" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--red);background:none;color:var(--red);cursor:pointer;flex-shrink:0">✕</button>' : '')+
+      '</div><div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span style="font-size:.7rem;color:var(--mut)">Entre au :</span>'+zb(idx,'atelier','🏭 BAT 1',z==='atelier')+zb(idx,'reserve','🏢 BAT 2',z==='reserve')+'</div></div>';
   }).join('');
   updRecTotal(it);
+}
+function recRowZone(itemId, idx, z){
+  var rows = recRowsState[itemId]; if(!rows || !rows[idx]) return;
+  rows[idx].zone = z === 'reserve' ? 'reserve' : 'atelier';
+  renderRecRows(findOrderItem(itemId));
 }
 
 function updRecRow(itemId, idx, field, val){
@@ -5449,7 +5477,7 @@ function updRecRow(itemId, idx, field, val){
 function addRecRow(itemId){
   var rows = recRowsState[itemId]; if(!rows) return;
   var lastPpc = rows.length ? rows[rows.length-1].ppc : '';
-  rows.push({qty:'', ppc:lastPpc||''});
+  rows.push({qty:'', ppc:lastPpc||'', zone:(rows.length ? rows[rows.length-1].zone : recZone) || recZone});
   renderRecRows(findOrderItem(itemId));
 }
 
@@ -5477,6 +5505,8 @@ function updRecTotal(it){
 
 function selZone(z){
   recZone=z;
+  // Le choix global s'applique à toutes les lignes ; on peut ensuite changer une ligne seule
+  try{ var o0 = S.orders.find(function(x){return x.id===recOrdId;}); if(o0 && recRowsState){ (o0.items||[]).forEach(function(it){ (recRowsState[it.id]||[]).forEach(function(r){ r.zone = z; }); renderRecRows(it); }); } }catch(e){}
   document.getElementById('zba').className='zbtn'+(z==='atelier'?' za':'');
   document.getElementById('zbr').className='zbtn'+(z==='reserve'?' zr':'');
 }
@@ -5582,90 +5612,101 @@ function recColisSave(){
   recColPlan = {};
   return Promise.all(ps);
 }
+function recZoneLbl(z){ return z === 'reserve' ? 'BAT 2' : 'BAT 1'; }
+// Lignes de réception d'un article, avec leur zone (BAT 1 par défaut)
+function recRowsOf(it){
+  return (recRowsState[it.id]||[]).map(function(r){ return {qty:parseInt(r.qty)||0, ppc:parseInt(r.ppc)||0, zone:(r.zone === 'reserve' ? 'reserve' : 'atelier')}; }).filter(function(r){ return r.qty>0; });
+}
+function recZonesUsed(rows){ var z = {}; rows.forEach(function(r){ z[r.zone] = 1; }); return ['atelier','reserve'].filter(function(k){ return z[k]; }); }
 function valRec(){
   var o=S.orders.find(function(x){return x.id===recOrdId;}); if(!o) return;
-  var dbp=recZone==='atelier'?'items':'reserve_items';
-  var html='', received=0, totalPcs=0; recColPlan = {};
+  var html='', received=0, totalPcs=0, zonesAll = {}; recColPlan = {};
   (o.items||[]).forEach(function(it){
-    var rows=(recRowsState[it.id]||[])
-      .map(function(r){ return {qty:parseInt(r.qty)||0, ppc:parseInt(r.ppc)||0}; })
-      .filter(function(r){ return r.qty>0; });
+    var rows=recRowsOf(it);
     if(!rows.length){
       html += '<div class="oirow" style="opacity:.6"><span>'+esc(it.name)+'</span><span style="font-size:.78rem">non reçu</span></div>';
       return;
     }
     var cat=S.cats.find(function(c){return c.id===it.catId;});
-    var arr=cat?(recZone==='atelier'?(cat.items||[]):(cat.reserve_items||[])):[];
-    var item=arr.find(function(i){return i.id===it.id;});
     var recPcs=rows.reduce(function(t,r){ return t+r.qty*r.ppc; }, 0);
     var ordered=orderItemPieces(it), diff=recPcs-ordered;
-    var before=recStockPcs(item);
     received++; totalPcs+=recPcs;
-    var detail=rows.map(function(r){ return r.qty+' × '+(r.ppc?r.ppc.toLocaleString('fr-FR'):'?'); }).join(' + ');
+    var zs = recZonesUsed(rows); zs.forEach(function(z){ zonesAll[z] = 1; });
+    var zoneHtml = zs.map(function(z){
+      var zr = rows.filter(function(r){ return r.zone === z; });
+      var arr = cat ? (z==='atelier' ? (cat.items||[]) : (cat.reserve_items||[])) : [];
+      var item = arr.find(function(i){return i.id===it.id;});
+      var zp = zr.reduce(function(t,r){ return t+r.qty*r.ppc; }, 0), before = recStockPcs(item);
+      var detail = zr.map(function(r){ return r.qty+' × '+(r.ppc?r.ppc.toLocaleString('fr-FR'):'?'); }).join(' + ');
+      return '<div style="margin-top:4px"><div style="font-size:.76rem;color:var(--mut)"><b>'+recZoneLbl(z)+'</b> : '+esc(detail)+' · + '+zp.toLocaleString('fr-FR')+' pcs</div>'+
+        '<div style="font-size:.78rem;margin-top:2px">Stock '+recZoneLbl(z)+' : '+before.toLocaleString('fr-FR')+' → <strong>'+(before+zp).toLocaleString('fr-FR')+' pcs</strong>'+(item?'':' <span style="color:var(--mut)">(nouvel article dans cette zone)</span>')+'</div></div>';
+    }).join('');
+    var srcItem = cat ? (cat.items||[]).find(function(i){return i.id===it.id;}) : null;
     html += '<div style="padding:8px 0;border-bottom:1px solid var(--brd)">'+
       '<div style="display:flex;justify-content:space-between;gap:10px"><strong>'+esc(it.name)+'</strong>'+
       '<span style="font-weight:800;color:var(--acc);white-space:nowrap">+ '+recPcs.toLocaleString('fr-FR')+' pcs</span></div>'+
-      '<div style="font-size:.76rem;color:var(--mut);margin-top:2px">'+esc(detail)+'</div>'+
-      '<div style="font-size:.78rem;margin-top:2px">Stock : '+before.toLocaleString('fr-FR')+' → <strong>'+(before+recPcs).toLocaleString('fr-FR')+' pcs</strong>'+(item?'':' <span style="color:var(--mut)">(nouvel article dans cette zone)</span>')+'</div>'+
+      zoneHtml+
       (ordered>0 ? '<div style="font-size:.76rem;margin-top:2px;color:'+(diff===0?'var(--grn)':'var(--acc)')+'">'+(diff===0?'✅ conforme à la commande':'⚠️ '+(diff>0?'+':'')+diff.toLocaleString('fr-FR')+' pcs vs commandé ('+ordered.toLocaleString('fr-FR')+')')+'</div>' : '')+
-    recColisBlock(it, item, rows, o.supplier)+
+    recColisBlock(it, srcItem, rows, o.supplier)+
     '</div>';
   });
   if(!received){ toast('Saisis au moins une quantité reçue',1); return; }
+  var zl = ['atelier','reserve'].filter(function(k){ return zonesAll[k]; }).map(recZoneLbl).join(' + ');
   document.getElementById('rec-recap-body').innerHTML =
     '<div class="ometa" style="margin-bottom:6px"><strong>'+esc(o.name||'')+'</strong>'+(o.supplier?' · '+esc(o.supplier):'')+'</div>'+
-    '<div class="ometa">Entrée au stock : <strong>'+(recZone==='atelier'?'BAT 1':'BAT 2')+'</strong></div>'+
+    '<div class="ometa">Entrée au stock : <strong>'+zl+'</strong></div>'+
     '<div class="oitems" style="margin-top:8px">'+html+'</div>'+
     '<div style="margin-top:10px;font-size:.85rem;font-weight:700;text-align:right">Total : '+totalPcs.toLocaleString('fr-FR')+' pcs — '+received+' article(s)</div>';
   var b=document.getElementById('rec-confirm-btn'); if(b) b.disabled=false;
   om('m-rec-recap');
 }
-// Étape 2 : écriture réelle au stock (inchangée), déclenchée depuis le récapitulatif
+// Étape 2 : écriture réelle au stock, déclenchée depuis le récapitulatif. Chaque ligne entre dans sa zone (BAT 1 ou BAT 2).
 function valRecConfirm(){
   var b=document.getElementById('rec-confirm-btn'); if(b){ if(b.disabled) return; b.disabled=true; }
   var o=S.orders.find(function(x){return x.id===recOrdId;}); if(!o) return;
-  var dbp=recZone==='atelier'?'items':'reserve_items';
-  var ps=[];
-  var receivedSummary={};
+  var ps=[], receivedSummary={}, zonesAll = {};
   (o.items||[]).forEach(function(it){
-    var rows = (recRowsState[it.id]||[])
-      .map(function(r){ return {qty:parseInt(r.qty)||0, ppc:parseInt(r.ppc)||0}; })
-      .filter(function(r){ return r.qty>0; });
-    if(!rows.length) return;
-    receivedSummary[it.id]=rows;
+    var allRows = recRowsOf(it);
+    if(!allRows.length) return;
+    receivedSummary[it.id]=allRows;
     var cat=S.cats.find(function(c){return c.id===it.catId;}); if(!cat) return;
-    var arr=recZone==='atelier'?(cat.items||[]):(cat.reserve_items||[]);
-    var item=arr.find(function(i){return i.id===it.id;});
-    if(item){
-      // Transaction : le calcul (qty += reçu / fusion des lots) est refait
-      // sur la valeur réelle côté serveur, pas sur l'état affiché — deux
-      // réceptions saisies en même temps sur le même article ne s'écrasent
-      // plus l'une l'autre.
-      ps.push(fbtx('categories/'+it.catId+'/'+dbp+'/'+it.id, function(cur){
-        if(!cur) return cur;
-        return Object.assign({}, cur, receptionUpdateForExistingItem(cur, rows));
-      }).then(function(res){
-        // Réception qui remonte l'article au-dessus du seuil : on retire sa demande d'inventaire (comme pour un ajout de stock)
-        try{ if(res && res.snapshot){ var fin = res.snapshot.val(); if(fin) checkInventoryFlag(it.catId, it.id, dbp, Object.assign({id:it.id}, fin)); } }catch(e){}
-        try{ if(res && res.committed) recLogMove(it.catId, it.id, item.name, rows, o); }catch(e){}
-        return res;
-      }));
-    } else {
-      var src=(cat.items||[]).find(function(i){return i.id===it.id;});
-      if(src){
-        var fields = receptionNewItemFields(rows, src.ppc);
-        var payload={name:src.name,qty:fields.qty,alertPcs:src.alertPcs||0,alert:src.alert||0,ppc:fields.ppc||src.ppc||null,photo:src.photo||null};
-        if(fields.batches) payload.batches=fields.batches;
-        ps.push(Promise.resolve(fbs('categories/'+it.catId+'/'+dbp+'/'+it.id,payload)).then(function(){ try{ recLogMove(it.catId, it.id, src.name, rows, o); }catch(e){} }));
+    recZonesUsed(allRows).forEach(function(z){
+      zonesAll[z] = 1;
+      var rows = allRows.filter(function(r){ return r.zone === z; }).map(function(r){ return {qty:r.qty, ppc:r.ppc}; });
+      var dbp = z==='atelier' ? 'items' : 'reserve_items';
+      var arr = z==='atelier' ? (cat.items||[]) : (cat.reserve_items||[]);
+      var item=arr.find(function(i){return i.id===it.id;});
+      if(item){
+        // Transaction : le calcul (qty += reçu / fusion des lots) est refait sur la valeur réelle côté serveur,
+        // pas sur l'état affiché — deux réceptions simultanées sur le même article ne s'écrasent pas.
+        ps.push(fbtx('categories/'+it.catId+'/'+dbp+'/'+it.id, function(cur){
+          if(!cur) return cur;
+          return Object.assign({}, cur, receptionUpdateForExistingItem(cur, rows));
+        }).then(function(res){
+          // Réception qui remonte l'article au-dessus du seuil : on retire sa demande d'inventaire (comme pour un ajout de stock)
+          try{ if(res && res.snapshot){ var fin = res.snapshot.val(); if(fin) checkInventoryFlag(it.catId, it.id, dbp, Object.assign({id:it.id}, fin)); } }catch(e){}
+          try{ if(res && res.committed) recLogMove(it.catId, it.id, item.name, rows, o, z); }catch(e){}
+          return res;
+        }));
+      } else {
+        var src=(cat.items||[]).find(function(i){return i.id===it.id;});
+        if(src){
+          var fields = receptionNewItemFields(rows, src.ppc);
+          var payload={name:src.name,qty:fields.qty,alertPcs:src.alertPcs||0,alert:src.alert||0,ppc:fields.ppc||src.ppc||null,photo:src.photo||null};
+          if(fields.batches) payload.batches=fields.batches;
+          ps.push(Promise.resolve(fbs('categories/'+it.catId+'/'+dbp+'/'+it.id,payload)).then(function(){ try{ recLogMove(it.catId, it.id, src.name, rows, o, z); }catch(e){} }));
+        }
       }
-    }
+    });
   });
   ps.push(recColisSave());
+  var zk = ['atelier','reserve'].filter(function(k){ return zonesAll[k]; }), zlab = zk.map(recZoneLbl).join(' et ');
   Promise.all(ps).then(function(){
-    fbu('orders/'+recOrdId,{status:'received',receivedAt:Date.now(),zone:recZone,received:receivedSummary});
+    // « zone » : la zone unique si tout entre au même endroit, sinon « mixte » ; le détail par ligne est dans received[].zone
+    fbu('orders/'+recOrdId,{status:'received',receivedAt:Date.now(),zone:(zk.length > 1 ? 'mixte' : (zk[0] || 'atelier')),received:receivedSummary});
     cm('m-rec-recap');
     cm('m-rec');
-    toast('✅ Stock ajouté au '+(recZone==='atelier'?'BAT 1':'BAT 2')+' !');
+    toast('✅ Stock ajouté au '+zlab+' !');
     recRowsState = {};
     if (curTab==='commandes') renderComs();
   });
@@ -12287,6 +12328,7 @@ function simpOrphAttachAll(arch){
 var permsUserId = null;
 var PERMS_LIST = [
   {key:'addStock',    label:'➕ Peut ajouter des cartons / sachets en stock'},
+  {key:'removeStock', label:'➖ Peut retirer du stock (bouton −)'},
   {key:'maintenance', label:'🔩 Peut gérer la maintenance'},
   {key:'machCats',    label:'🗂️ Peut gérer les catégories de machines (Maintenance) — admin et direction l\'ont toujours'},
   {key:'statsTeam',   label:'👥 Voit la production de tous les collaborateurs (sinon : seulement sa propre ligne + la moyenne de l\'équipe)'},
@@ -12317,6 +12359,7 @@ function rightsPermLabel(key){
 var _rightsAdminForm = false;   // fiche d'un compte Admin : une action non enregistrée est « accordée » (sauf les notifications qui ne lui étaient pas envoyées)
 function rightsActionOn(key, perms){
   if(typeof perms[key] === 'boolean') return perms[key];
+  if(key === 'removeStock') return true;   // jamais enregistré : retrait autorisé comme avant
   if(_rightsAdminForm) return !(key === 'rpNewAlert' || key === 'maintNotif');
   if(key === 'rpNewAlert') return !!perms.reprint;
   if(key === 'rpReadyAlert') return true;
@@ -12532,6 +12575,21 @@ function openPermsPanel(uid){
       if((u.role === 'admin') && roleVal !== 'admin'){
         var _tn = (u.name||u.email||'ce compte');
         adminOthersCount(permsUserId, function(n){ if(n < 1){ adminLastMsg(n); return; } adminLockAsk('Retirer le rôle Admin à "'+_tn+'"', doSave); });
+        return;
+      }
+      // Donner le rôle Admin à un compte : même contrôle (mot de passe de l'admin connecté), pour qu'un poste resté ouvert ne suffise pas
+      if(roleVal === 'admin' && u.role !== 'admin'){
+        adminLockAsk('Donner le rôle Admin à "'+(u.name||u.email||'ce compte')+'"', doSave);
+        return;
+      }
+      // Cocher l'onglet « Admin » (ou un de ses sous-droits) pour un collaborateur : même contrôle
+      var _admKeys = ['sub_admin_droits','sub_admin_interventions','sub_admin_reglages'], _newAdm = false;
+      if(roleVal !== 'admin' && treePerms.tabs_admin === true){
+        if(!(perms && perms.tabs_admin === true)) _newAdm = true;                       // onglet Admin nouvellement donné
+        else _admKeys.forEach(function(k){ if(treePerms[k] === true && perms[k] === false) _newAdm = true; });   // sous-droit Admin réactivé
+      }
+      if(_newAdm){
+        adminLockAsk('Donner l\'accès Admin à "'+(u.name||u.email||'ce compte')+'"', doSave);
         return;
       }
       doSave();
@@ -15449,6 +15507,11 @@ function jrnDedEntries(){
   var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, names = {};
   dedAllItems().forEach(function(x){ if(x.item.refIso) names[dedRk(x.item.refIso)] = x.item.name; });
   var out = [];
+  Object.keys(_dedTrAll||{}).forEach(function(id){
+    var t = _dedTrAll[id]; if(!t || t.kind !== 'perte' || !dedTrOk(t) || !(t.qty > 0) || (t.at||0) < (S_ded.since||0)) return;
+    out.push({ded:true, supply:true, key:'sd-'+id, at:t.at||0, who:t.by||'', site:'', cmd:'', nom:'', ref:t.from, name:names[dedRk(t.from)]||t.name||'',
+      fm:'Fournitures inutilisables'+(t.supplier ? ' · '+t.supplier : '')+(t.lot ? ' · lot '+t.lot : ''), qty:t.qty});
+  });
   Object.keys(_dedLedger).forEach(function(cid){
     var c = byId[cid], e = _dedLedger[cid]; if(!c || !e || !e.fmts || !(e.at >= (S_ded.since||0))) return;
     var cons = {};
@@ -15562,7 +15625,7 @@ function renderStockLog(){
           '<div class="jrn-ico ded">📦</div>'+
           '<div class="jrn-body">'+
             '<div class="jrn-item">'+esc(e.name || e.ref)+(e.name ? ' <span style="opacity:.6;font-weight:500;font-size:.74rem">'+esc(e.ref)+'</span>' : '')+'</div>'+
-            '<div class="jrn-meta">Cmd '+esc(e.cmd||'')+(e.nom ? ' ('+esc(e.nom)+')' : '')+' · '+esc(e.fm||'')+' · BAT 1'+(e.who ? ' · '+esc(e.who) : '')+'</div>'+
+            '<div class="jrn-meta">'+(e.supply ? esc(e.fm||'')+' · BAT 1' : 'Cmd '+esc(e.cmd||'')+(e.nom ? ' ('+esc(e.nom)+')' : '')+' · '+esc(e.fm||'')+' · BAT 1'+(e.who ? ' · '+esc(e.who) : ''))+'</div>'+
           '</div>'+
           '<div class="jrn-right"><div class="jrn-delta rem">−'+e.qty.toLocaleString('fr-FR')+' pcs</div><div class="jrn-time">'+hh+'</div></div>'+
         '</div>';
@@ -18304,6 +18367,10 @@ function openMaintTab(){
   maintApplyPole();
   switchMaintSub(curMaintSub, document.getElementById('msub-'+curMaintSub));
 }
+function canRemoveStock(){
+  // Droit non enregistré = autorisé (comportement historique) ; seul un « décoché » enregistré le retire
+  return !(permsLoaded && me_perms && me_perms.removeStock === false);
+}
 function canAddStock(){
   return iAm ? adminHas('addStock') : (iAm || (permsLoaded && me_perms && me_perms.addStock === true));
 }
@@ -20545,6 +20612,77 @@ function depCreateCommande(r, btn){
   });
 }
 
+// ── Changer le format d'une commande (admin, Admin › Interventions) ──
+// Refusé dès qu'une ligne de production ou un défectueux existe sur l'ancien format (ils sont rattachés au format par son nom).
+function fmtChgList(c){ var l = (c && c.formats) || []; var out = []; Object.keys(l).forEach(function(k){ if(l[k] && l[k].format) out.push({key:k, f:l[k]}); }); return out; }
+function fmtChgSearch(){
+  var q = String((document.getElementById('fmtchg-q')||{}).value||'').trim().toUpperCase(), box = document.getElementById('fmtchg-res'); if(!box) return;
+  if(q.length < 2){ box.innerHTML = ''; return; }
+  var by = (S_cmdIndex && S_cmdIndex.byId) || {};
+  var list = Object.keys(by).map(function(k){ return Object.assign({id:k}, by[k]); }).filter(function(c){ return (String(c.cmd||'')+' '+String(c.nom||'')+' '+String(c.site||'')).toUpperCase().indexOf(q) >= 0; })
+    .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); }).slice(0,8);
+  box.innerHTML = list.map(function(c){ return '<div onclick="fmtChgOpen(\''+c.id+'\')" style="padding:8px 4px;border-bottom:1px solid var(--brd);font-size:.82rem;cursor:pointer"><b>'+esc(c.site||'')+' '+esc(c.cmd||'')+'</b> · '+esc(c.nom||'')+
+    '<div style="color:var(--mut);font-size:.72rem">'+fmtChgList(c).map(function(x){ return esc(x.f.format)+' × '+esc(x.f.qty); }).join(' · ')+'</div></div>'; }).join('') || '<div style="font-size:.8rem;color:var(--mut);padding:8px 0">Aucune commande trouvée.</div>';
+}
+function fmtChgKnown(){
+  var a = {}; [].concat(typeof PRODUCT_FORMATS !== 'undefined' ? PRODUCT_FORMATS : [], typeof DIGITAL_FORMATS !== 'undefined' ? DIGITAL_FORMATS : [], typeof PRESENTOIR_FORMATS !== 'undefined' ? PRESENTOIR_FORMATS : []).forEach(function(x){ a[String(x).trim().toUpperCase()] = 1; });
+  Object.keys(S_comp||{}).forEach(function(k){ if(S_comp[k] && S_comp[k].code) a[String(S_comp[k].code).trim().toUpperCase()] = 1; });
+  return Object.keys(a).sort();
+}
+function fmtChgOpen(id){
+  if(!iAm) return;
+  var c = S_cmdIndex.byId[id]; if(!c){ toast('Commande introuvable', 1); return; }
+  var inp = 'flex:1;min-width:0;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:8px 10px;font-size:.88rem';
+  esupOpenModal('🔁 '+(c.site||'')+' '+(c.cmd||'')+' · '+(c.nom||''),
+    '<datalist id="fmtchg-dl">'+fmtChgKnown().map(function(x){ return '<option value="'+esc(x)+'">'; }).join('')+'</datalist>'+
+    fmtChgList(c).map(function(x){
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--brd)"><div style="font-size:.85rem"><b>'+esc(x.f.format)+'</b> × '+esc(x.f.qty)+(x.f.formatInitial ? ' <span style="color:var(--mut);font-size:.72rem">(initialement '+esc(x.f.formatInitial)+')</span>' : '')+'</div>'+
+        '<div style="display:flex;gap:6px;margin-top:6px"><input id="fmtchg-n-'+x.key+'" list="fmtchg-dl" placeholder="Nouveau format" autocomplete="off" style="'+inp+'">'+
+        '<button onclick="fmtChgAsk(\''+id+'\',\''+x.key+'\')" style="padding:8px 12px;border-radius:8px;border:none;background:var(--acc);color:#000;font-weight:800;font-size:.8rem;cursor:pointer">Changer</button></div></div>'; }).join('')+
+    '<div id="fmtchg-err" style="color:var(--red);font-size:.8rem;min-height:1em;margin-top:8px"></div>');
+}
+function fmtChgAsk(id, key){
+  if(!iAm) return;
+  var c = S_cmdIndex.byId[id], err = document.getElementById('fmtchg-err'); if(!c) return;
+  var f = (c.formats||{})[key]; if(!f) return;
+  var old = String(f.format).trim(), nw = String((document.getElementById('fmtchg-n-'+key)||{}).value||'').trim().toUpperCase();
+  function bad(m){ if(err) err.textContent = m; }
+  if(!nw){ bad('Indique le nouveau format.'); return; }
+  if(qtyFmtKey(nw) === qtyFmtKey(old)){ bad('C\'est déjà ce format.'); return; }
+  if(err) err.textContent = '⏳ Vérification…';
+  var cc = Object.assign({id:id}, c);
+  qtyLoadLines(cc).then(function(all){
+    var ok = qtyFmtKey(old);
+    var used = (all||[]).filter(function(l){ return qtyLineMatches(cc, l) && qtyFmtKey(l.format) === ok; }).length;
+    var defs = dedDefectsOf(cc, ok).length;
+    if(used){ bad('Impossible : '+used+' ligne(s) de production existent déjà sur '+old+' pour cette commande.'); return; }
+    if(defs){ bad('Impossible : un défectueux est déjà déclaré sur '+old+' pour cette commande.'); return; }
+    if(err) err.textContent = '';
+    var known = fmtChgKnown().indexOf(nw) >= 0, hasRec = !!dedRecipe(S_comp, nw);
+    document.getElementById('cf-title').textContent = 'Changer '+old+' par '+nw+' ?';
+    document.getElementById('cf-msg').textContent = (c.site||'')+' '+(c.cmd||'')+' · '+(c.nom||'')+' · '+(f.qty||'')+' pièces.'+
+      (known ? '' : ' « '+nw+' » n\'est pas dans la liste des formats connus.')+(hasRec ? '' : ' Pas de recette validée pour '+nw+' : le stock ne sera pas déduit tant qu\'elle manque.');
+    var b = document.querySelector('#m-confirm .btn.bdan'); if(b){ b.textContent = 'Oui, changer'; b.style.background = 'var(--acc)'; b.style.color = '#000'; }
+    cfCb = function(){ cm('m-confirm'); if(b){ b.textContent = 'Oui, confirmer'; b.style.background = 'var(--red)'; b.style.color = '#fff'; } fmtChgApply(id, key, nw); };
+    om('m-confirm');
+  }).catch(function(){ bad('Vérification impossible, réessaie.'); });
+}
+function fmtChgApply(id, key, nw){
+  if(!iAm) return;
+  var c = S_cmdIndex.byId[id]; if(!c) return;
+  var f = (c.formats||{})[key]; if(!f) return;
+  var old = String(f.format).trim(), up = nw.toUpperCase();
+  var isDig = (typeof DIGITAL_FORMATS !== 'undefined') && DIGITAL_FORMATS.some(function(d){ return String(d).toUpperCase() === up; });
+  var isPre = (typeof PRESENTOIR_FORMATS !== 'undefined') && PRESENTOIR_FORMATS.some(function(d){ return String(d).toUpperCase() === up; });
+  var upd = {format:nw, pole:(isDig ? 'numerique' : isPre ? 'presentoir' : 'badges'), formatInitial:(f.formatInitial || old), formatChangedAt:Date.now(), formatChangedBy:getMyName()};
+  fbu('commandes/'+id+'/formats/'+key, upd).then(function(){
+    var nc = Object.assign({}, c, {formats:Object.assign({}, c.formats, (function(){ var o = {}; o[key] = Object.assign({}, f, upd); return o; })())});
+    try{ dedSyncSoon(id); dedCheckStock(id, nc); }catch(e){}
+    try{ updateCmdStatusIfDone(id); }catch(e){}
+    cm('m-esup'); toast('✅ '+old+' remplacé par '+nw);
+    var q = document.getElementById('fmtchg-q'); if(q) setTimeout(fmtChgSearch, 600);
+  }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
 function depSaveCommande(r, btn){
   // Sauvegarder directement (doublon déjà vérifié par depCreateCommande)
   var id = gid();
@@ -22816,7 +22954,7 @@ function dedTotals(ledger, transfers, alive, since){
   Object.keys(transfers||{}).forEach(function(id){
     var t = transfers[id]; if(!t || !(t.qty > 0) || t.statut !== 'valide') return;
     if(since && (t.vat || t.at) < since) return;
-    var a = row(t.from), b = row(t.to); a.tout = dedRound(a.tout + t.qty); b.tin = dedRound(b.tin + t.qty);
+    var a = row(t.from); a.tout = dedRound(a.tout + t.qty); if(t.to){ var b = row(t.to); b.tin = dedRound(b.tin + t.qty); }   // sans destinataire = perte (fournitures inutilisables)
   });
   Object.keys(tot).forEach(function(k){ var r = tot[k]; r.net = dedRound(r.tin - r.tout - r.ded); r.dispo = dedRound(r.net - r.res); });
   return tot;
@@ -24636,7 +24774,160 @@ function setStatsMode(mode){
   }
 }
 
+// ── Stats « Défectueux » (admin) : taux de défectueux de PRODUCTION par commande et par mois, + fournitures inutilisables (défaut fournisseur) ──
+var statsSub = 'prod', statsDefM = null, statsDefY = null, STATS_DEF_CAUSES = ['Coque rayée / abîmée','Impression / transfert','Magnet / pinback','Machine / réglage','Manipulation','Autre'];
+function statsSubSet(k, noLoad){
+  if(k === 'def' && !iAm) k = 'prod';
+  statsSub = k;
+  var a = document.getElementById('stats-prod-wrap'), b = document.getElementById('stats-def-wrap');
+  if(a) a.style.display = k === 'prod' ? '' : 'none';
+  if(b) b.style.display = k === 'def' ? '' : 'none';
+  ['prod','def'].forEach(function(x){ var e = document.getElementById('stats-sub-'+x); if(e) e.classList.toggle('active', x === k); });
+  if(k === 'def') statsDefLoad();
+}
+function statsDefPct(x){ return (x*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %'; }
+function statsDefMonthKey(ts){ var d = new Date(ts||0); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+// Pièces finies perdues pour une déclaration : le composant le plus jeté, rapporté à la recette (un badge qui perd coque ET magnet = 1 badge)
+function statsDefLost(d, rec){
+  var best = 0, q = {}; (rec||[]).forEach(function(r){ q[dedRk(r.ref)] = r.qty || 1; });
+  Object.keys(d.jete||{}).forEach(function(k){ var o = d.jete[k]||{}, n = (parseFloat(o.qty)||0) / (q[dedRk(o.ref||k)] || 1); if(n > best) best = n; });
+  return Math.round(best);
+}
+// Pure : cmds = commandes (par id), ledger = registre de déduction, comp = compositions. Retourne par commande et par mois.
+function statsDefCompute(cmds, ledger, comp){
+  var orders = [];
+  Object.keys(cmds||{}).forEach(function(cid){
+    var c = cmds[cid]; if(!c) return;
+    var led = (ledger||{})[cid], fm = (led && led.fmts) || {}, defs = c.defauts || {}, byFmt = {};
+    Object.keys(fm).forEach(function(fk){ byFmt[fk] = {label:fm[fk].label||fk, good:fm[fk].good||0, lost:0, defs:[]}; });
+    Object.keys(defs).forEach(function(pid){
+      var d = defs[pid]; if(!d) return;
+      var fk = qtyFmtKey(d.fk || d.label); if(!fk) return;
+      if(!byFmt[fk]) byFmt[fk] = {label:d.label||fk, good:0, lost:0, defs:[]};
+      var rec = dedRecipe(comp, byFmt[fk].label) || dedRecipeT(comp, byFmt[fk].label) || [];
+      var lost = statsDefLost(d, rec);
+      byFmt[fk].lost += lost; byFmt[fk].defs.push({pid:pid, d:d, lost:lost});
+    });
+    var good = 0, lost = 0; Object.keys(byFmt).forEach(function(k){ good += byFmt[k].good; lost += byFmt[k].lost; });
+    if(!(good > 0 || lost > 0)) return;
+    orders.push({cid:cid, cmd:c.cmd||'', nom:c.nom||'', site:c.site||'', at:(c.createdAt || (led && led.at) || 0), good:good, lost:lost, rate:(good+lost) > 0 ? lost/(good+lost) : 0, fmts:byFmt});
+  });
+  var months = {};
+  orders.forEach(function(o){ var k = statsDefMonthKey(o.at), m = months[k] || (months[k] = {good:0, lost:0, orders:0}); m.good += o.good; m.lost += o.lost; m.orders++; });
+  return {orders:orders, months:months};
+}
+function statsDefLoad(){
+  var box = document.getElementById('stats-def-wrap'); if(!box || !iAm) return;
+  box.innerHTML = '<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">⏳ Calcul…</div>';
+  var now = new Date(); if(statsDefM === null){ statsDefM = now.getMonth(); statsDefY = now.getFullYear(); }
+  Promise.all([fbg('commandes'), fbg(dedPath()), fbg('stockTransfers')]).then(function(r){
+    window._statsDef = {cmds:r[0].val()||{}, ledger:r[1].val()||{}, tr:r[2].val()||{}};
+    statsDefDraw();
+  }).catch(function(){ box.innerHTML = '<div style="color:var(--red);padding:20px">Chargement impossible, réessaie.</div>'; });
+}
+function statsDefDraw(){
+  var box = document.getElementById('stats-def-wrap'), D = window._statsDef; if(!box || !D) return;
+  var R = statsDefCompute(D.cmds, D.ledger, S_comp), mk = statsDefY+'-'+String(statsDefM+1).padStart(2,'0');
+  var MN = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  var card = 'background:var(--card);border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:12px', h3 = 'font-weight:800;font-size:.9rem;margin-bottom:8px';
+  var sel = 'background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 12px;outline:none';
+  var h = '<div style="display:flex;gap:8px;margin-bottom:12px"><select id="sdef-m" onchange="statsDefM=parseInt(this.value);statsDefDraw()" style="flex:2;'+sel+'">'+MN.map(function(n,i){ return '<option value="'+i+'"'+(i===statsDefM?' selected':'')+'>'+n+'</option>'; }).join('')+'</select>'+
+    '<select id="sdef-y" onchange="statsDefY=parseInt(this.value);statsDefDraw()" style="flex:1;'+sel+'">'+[2026,2027,2028].map(function(y){ return '<option'+(y===statsDefY?' selected':'')+'>'+y+'</option>'; }).join('')+'</select></div>';
+  if(S_ded.mode !== 'reel') h += '<div style="font-size:.76rem;color:var(--acc);margin-bottom:10px">Les défectueux de production ne sont comptés qu\'à partir de l\'activation de la déduction.</div>';
+  var cur = R.months[mk] || {good:0, lost:0, orders:0}, tot = cur.good + cur.lost;
+  // Résumé du mois
+  h += '<div style="'+card+'"><div style="'+h3+'">Production du mois</div>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:90px"><div style="font-size:1.5rem;font-weight:800;color:'+(cur.lost?'var(--red)':'var(--grn)')+'">'+(tot ? statsDefPct(cur.lost/tot) : '—')+'</div><div style="font-size:.72rem;color:var(--mut)">taux de défectueux</div></div>'+
+    '<div style="flex:1;min-width:90px"><div style="font-size:1.5rem;font-weight:800">'+cur.lost.toLocaleString('fr-FR')+'</div><div style="font-size:.72rem;color:var(--mut)">pièces perdues</div></div>'+
+    '<div style="flex:1;min-width:90px"><div style="font-size:1.5rem;font-weight:800">'+cur.good.toLocaleString('fr-FR')+'</div><div style="font-size:.72rem;color:var(--mut)">pièces bonnes</div></div></div>'+
+    '<div style="font-size:.7rem;color:var(--mut);margin-top:6px">Taux = pièces perdues ÷ (bonnes + perdues). Mois d\'une commande = sa date de création.</div></div>';
+  // Mois par mois
+  var mks = Object.keys(R.months).sort().reverse().slice(0, 12);
+  if(mks.length) h += '<div style="'+card+'"><div style="'+h3+'">Mois par mois</div>'+mks.map(function(k){ var m = R.months[k], t = m.good + m.lost, p = k.split('-');
+    return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+MN[parseInt(p[1])-1]+' '+p[0]+'</span><span><b>'+(t ? statsDefPct(m.lost/t) : '—')+'</b> <span style="color:var(--mut)">· '+m.lost.toLocaleString('fr-FR')+' / '+t.toLocaleString('fr-FR')+' · '+m.orders+' cmd</span></span></div>'; }).join('')+'</div>';
+  // Par commande, par format, par composant, par cause (mois choisi)
+  var ords = R.orders.filter(function(o){ return statsDefMonthKey(o.at) === mk; });
+  var byF = {}, byC = {}, byCause = {}, defRows = [];
+  ords.forEach(function(o){ Object.keys(o.fmts).forEach(function(fk){ var f = o.fmts[fk], b = byF[f.label] || (byF[f.label] = {good:0, lost:0}); b.good += f.good; b.lost += f.lost;
+    f.defs.forEach(function(x){ var cause = x.d.cause || 'Non renseignée'; byCause[cause] = (byCause[cause]||0) + x.lost; defRows.push({o:o, f:f, x:x});
+      Object.keys(x.d.jete||{}).forEach(function(rk){ var j = x.d.jete[rk]||{}, key = dedRk(j.ref||rk); byC[key] = byC[key] || {ref:j.ref||rk, qty:0}; byC[key].qty += parseFloat(j.qty)||0; }); }); }); });
+  var names = {}; dedAllItems().forEach(function(x){ if(x.item.refIso) names[dedRk(x.item.refIso)] = x.item.name; });
+  // Pas de classement ni de n° de commande (on remonterait vite à une personne) : seulement des chiffres d'ensemble
+  var nWith = ords.filter(function(o){ return o.lost > 0; }).length, avg = ords.length ? ords.reduce(function(t,o){ return t + o.rate; }, 0) / ords.length : 0;
+  h += '<div style="'+card+'"><div style="'+h3+'">Par commande (vue d\'ensemble)</div>'+(ords.length ?
+    '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>Commandes avec production</span><b>'+ords.length+'</b></div>'+
+    '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>dont avec au moins un défectueux</span><b>'+nWith+'</b></div>'+
+    '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0"><span>Taux moyen par commande</span><b>'+statsDefPct(avg)+'</b></div>' : '<div style="font-size:.8rem;color:var(--mut)">Aucune production ce mois-ci.</div>')+'</div>';
+  var fk2 = Object.keys(byF).filter(function(k){ return byF[k].lost; }).sort(function(a,b){ return byF[b].lost/(byF[b].good+byF[b].lost) - byF[a].lost/(byF[a].good+byF[a].lost); });
+  if(fk2.length) h += '<div style="'+card+'"><div style="'+h3+'">Par format</div>'+fk2.map(function(k){ var b = byF[k]; return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+esc(k)+'</span><span><b>'+statsDefPct(b.lost/(b.good+b.lost))+'</b> <span style="color:var(--mut)">· '+b.lost+' / '+(b.good+b.lost)+'</span></span></div>'; }).join('')+'</div>';
+  var ck = Object.keys(byC).sort(function(a,b){ return byC[b].qty - byC[a].qty; });
+  if(ck.length) h += '<div style="'+card+'"><div style="'+h3+'">Composants jetés</div>'+ck.map(function(k){ return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+esc(names[k]||byC[k].ref)+' <span style="color:var(--mut);font-size:.72rem">'+esc(byC[k].ref)+'</span></span><b>'+byC[k].qty.toLocaleString('fr-FR')+' pcs</b></div>'; }).join('')+'</div>';
+  if(defRows.length){
+    var cs = Object.keys(byCause).sort(function(a,b){ return byCause[b] - byCause[a]; });
+    h += '<div style="'+card+'"><div style="'+h3+'">Par cause <span style="font-weight:600;color:var(--mut);font-size:.72rem">(pièces perdues)</span></div>'+cs.map(function(k){ return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span style="'+(k==='Non renseignée'?'color:var(--mut)':'')+'">'+esc(k)+'</span><b>'+byCause[k]+'</b></div>'; }).join('')+
+      '<div style="font-weight:800;font-size:.82rem;margin:12px 0 6px">Renseigner la cause (facultatif)</div>'+defRows.sort(function(a,b){ return (b.x.d.at||0) - (a.x.d.at||0); }).map(function(r){
+        var d = r.x.d, opts = '<option value="">— cause —</option>'+STATS_DEF_CAUSES.map(function(c){ return '<option'+(d.cause===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('');
+        return '<div style="font-size:.76rem;padding:5px 0;border-bottom:1px solid var(--brd)"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+new Date(d.at||0).toLocaleDateString('fr-FR')+' · '+esc(r.f.label)+'</span><span>'+r.x.lost+' perdu'+(r.x.lost>1?'s':'')+'</span></div>'+
+          '<div style="color:var(--mut)">'+esc(dedDefTxt(d))+'</div><select onchange="statsDefSetCause(\''+r.o.cid+'\',\''+r.x.pid+'\',this.value)" style="margin-top:3px;width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);padding:5px 8px;font-size:.78rem">'+opts+'</select></div>'; }).join('')+'</div>';
+  }
+  // Fournitures inutilisables (défaut fournisseur) : hors taux de production
+  var sup = Object.keys(D.tr).map(function(id){ return Object.assign({id:id}, D.tr[id]); }).filter(function(t){ return t && t.kind === 'perte' && statsDefMonthKey(t.at) === mk; }).sort(function(a,b){ return (b.at||0) - (a.at||0); });
+  var bySup = {}, byItem2 = {}; sup.forEach(function(t){ var sn = t.supplier || 'Fournisseur non précisé'; bySup[sn] = (bySup[sn]||0) + t.qty; byItem2[t.name||t.from] = (byItem2[t.name||t.from]||0) + t.qty; });
+  h += '<div style="'+card+'"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-weight:800;font-size:.9rem">📦 Fournitures inutilisables <span style="font-weight:600;color:var(--mut);font-size:.72rem">(défaut fournisseur, hors taux)</span></div>'+
+    '<button onclick="supplyDefectOpen()" style="padding:7px 12px;border-radius:8px;border:none;background:var(--acc);color:#000;font-weight:800;font-size:.78rem;cursor:pointer">+ Déclarer</button></div>'+
+    (sup.length ? Object.keys(bySup).map(function(k){ return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:3px 0"><span>'+esc(k)+'</span><b>'+bySup[k].toLocaleString('fr-FR')+' pcs</b></div>'; }).join('')+
+      '<div style="font-size:.74rem;font-weight:800;margin:10px 0 4px">Détail</div>'+sup.map(function(t){
+        return '<div style="font-size:.76rem;padding:5px 0;border-bottom:1px solid var(--brd)"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+new Date(t.at||0).toLocaleDateString('fr-FR')+' · <b>'+esc(t.name||t.from)+'</b></span><b style="color:var(--red)">−'+t.qty.toLocaleString('fr-FR')+' pcs</b></div>'+
+          '<div style="color:var(--mut)">'+(t.supplier ? esc(t.supplier) : 'Fournisseur non précisé')+(t.lot ? ' · lot '+esc(t.lot) : '')+(t.note ? ' · '+esc(t.note) : '')+' <a href="#" onclick="supplyDefectDel(\''+t.id+'\');return false" style="color:var(--red);margin-left:6px">✕ annuler</a></div></div>'; }).join('')
+      : '<div style="font-size:.8rem;color:var(--mut)">Aucune déclaration ce mois-ci.</div>')+'</div>';
+  box.innerHTML = h;
+}
+function statsDefSetCause(cid, pid, v){
+  if(!iAm) return;
+  var cm0 = window._statsDef && window._statsDef.cmds[cid]; if(cm0 && cm0.defauts && cm0.defauts[pid]) cm0.defauts[pid].cause = v || null;
+  fbu('commandes/'+cid+'/defauts/'+pid, {cause: v || null}).then(function(){ toast('✅ Cause enregistrée'); statsDefDraw(); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+// Fournitures inutilisables : sortie de stock EN PIÈCES (mode déduction actif), enregistrée comme perte sans destinataire dans stockTransfers
+function supplyDefectOpen(){
+  if(!iAm) return;
+  if(S_ded.mode !== 'reel'){ toast('Disponible une fois la déduction activée (Admin › Stock › Déduction).', 1); return; }
+  var items = dedAllItems().filter(function(x){ return x.item.refIso; }).sort(function(a,b){ return (a.cat.name+a.item.name).localeCompare(b.cat.name+b.item.name,'fr'); });
+  var inp = 'width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:9px 10px;margin-bottom:8px;font-size:.9rem';
+  ensureDefaultSuppliers().then(function(data){
+    var sups = Object.keys(data).map(function(id){ return (data[id]||{}).nom; }).filter(Boolean).sort(function(a,b){ return a.localeCompare(b,'fr'); });
+    esupOpenModal('📦 Fournitures inutilisables',
+      '<div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Pièces reçues inutilisables (défaut fournisseur). Le stock baisse en pièces, ce n\'est pas compté dans les défectueux de production.</div>'+
+      '<select id="sd-item" style="'+inp+'"><option value="">— Composant —</option>'+items.map(function(x,i){ return '<option value="'+i+'">'+esc(x.item.name)+' · '+esc(x.cat.name)+' ('+esc(x.item.refIso)+')</option>'; }).join('')+'</select>'+
+      '<input id="sd-qty" type="text" inputmode="numeric" placeholder="Quantité en pièces" style="'+inp+'">'+
+      '<select id="sd-sup" style="'+inp+'"><option value="">Fournisseur (facultatif)</option>'+sups.map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('')+'</select>'+
+      '<input id="sd-lot" type="text" placeholder="N° de lot (facultatif)" style="'+inp+'">'+
+      '<input id="sd-note" type="text" placeholder="Remarque (facultatif)" style="'+inp+'">'+
+      '<div id="sd-err" style="color:var(--red);font-size:.8rem;min-height:1em;margin-bottom:6px"></div>'+
+      '<button onclick="supplyDefectSave()" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--grn);color:#000;font-weight:800;cursor:pointer">Enregistrer</button>');
+    window._sdItems = items;
+  });
+}
+function supplyDefectSave(){
+  if(!iAm || S_ded.mode !== 'reel') return;
+  var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }, err = document.getElementById('sd-err');
+  var ix = g('sd-item'), x = ix === '' ? null : (window._sdItems||[])[parseInt(ix)], q = parseInt(g('sd-qty').replace(/\s/g,''), 10);
+  if(!x){ if(err) err.textContent = 'Choisis un composant.'; return; }
+  if(!(q > 0)){ if(err) err.textContent = 'Indique une quantité en pièces.'; return; }
+  var now = Date.now(), t = {at:now, by:getMyName(), from:x.item.refIso, to:'', qty:q, motif:'Fournitures inutilisables', kind:'perte', statut:'valide', vby:getMyName(), vat:now, mode:dedLedgerMode(),
+    cid:x.cat.id, iid:x.item.id, name:x.item.name, supplier:g('sd-sup')||null, lot:g('sd-lot')||null, note:g('sd-note')||null};
+  fbs('stockTransfers/'+gid(), t).then(function(){ cm('m-esup'); toast('✅ '+q.toLocaleString('fr-FR')+' pcs retirées du stock'); statsDefLoad(); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+function supplyDefectDel(id){
+  if(!iAm) return;
+  document.getElementById('cf-title').textContent = 'Annuler cette déclaration ?';
+  document.getElementById('cf-msg').textContent = 'Les pièces sont remises dans le stock.';
+  cfCb = function(){ cm('m-confirm'); fbd('stockTransfers/'+id).then(function(){ toast('Déclaration annulée'); statsDefLoad(); }); };
+  om('m-confirm');
+}
 function openStatsTab(){
+  var nav = document.getElementById('stats-sub-nav'); if(nav) nav.style.display = iAm ? 'flex' : 'none';
+  if(!iAm) statsSub = 'prod';
+  statsSubSet(statsSub, true);
   var now = new Date();
   var monthEl = document.getElementById('stats-month');
   var yearEl = document.getElementById('stats-year');
