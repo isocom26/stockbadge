@@ -367,6 +367,7 @@ body.dash-commandes-wide main{max-width:1500px}
 .jrn-delta.xfer{color:var(--blu)}
 .jrn-delta.inv{color:var(--acc)}
 .jrn-ico.inv{background:rgba(217,119,6,.15);color:var(--acc)}
+.jrn-ico.ded{background:rgba(234,88,12,.15);color:#ea580c}
 
 /* ── INVENTAIRE PÉRIODIQUE ── */
 .tab-badge{display:inline-block;margin-left:6px;background:var(--red);color:#fff;font-family:Open Sans,sans-serif;font-weight:800;font-size:.66rem;line-height:1;padding:3px 6px;border-radius:99px;vertical-align:middle}
@@ -1497,7 +1498,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{background:rgba(255,
   <!-- Déduction du stock par commande -->
   <div style="background:var(--card);border:1.5px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:16px">
     <div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:0.95rem;margin-bottom:6px">🧮 Déduction du stock par commande</div>
-    <div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Mode test (avant l'inventaire) puis mode ombre (après) : le calcul de ce que chaque commande consomme (recettes × pièces produites + défectueux jetés) est enregistré à part. Le stock réel n'est jamais modifié. Audit des références, totaux par référence et mouvements entre références (ex. pinback 56 vers unpinback 56).</div>
+    <div style="font-size:.78rem;color:var(--mut);margin-bottom:8px">Mode test (avant l'inventaire), mode ombre (après : calcul à part, stock affiché inchangé), puis mode réel (le stock affiché de chaque composant devient le stock enregistré moins ce que les commandes ont déduit : recettes × pièces produites + défectueux jetés). Le stock enregistré n'est jamais modifié par la déduction. Audit des références, totaux par référence et mouvements entre références (ex. pinback 56 vers unpinback 56).</div>
     <div id="admin-ded-body"></div>
   </div>
 
@@ -2151,7 +2152,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.14-1500';
+var APP_VERSION = '2026.12.17-1200';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3131,6 +3132,10 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:163, d:'17/12/2026', tag:'admin', t:'Réception : le colisage fournisseur se renseigne tout seul', x:'Dans le récapitulatif d\'une réception, si le colisage du fournisseur de la commande est vide, une case cochée propose de l\'enregistrer (par défaut le format de carton le plus reçu, modifiable). S\'il existe déjà et diffère (ex. un carton de 1 000 au milieu de cartons de 5 000), une case décochée propose de le remplacer. Aucun effet sur le stock.'},
+  {n:162, d:'17/12/2026', tag:'admin', t:'Déduction : un seul bouton Activer / Désactiver', x:'Dans Admin › Stock › Déduction, plus que deux états : désactivée ou activée (mode réel).'},
+  {n:161, d:'16/12/2026', tag:'admin', t:'Recettes : retirer un produit qu\'on ne fait plus', x:'Dans Admin › Stock › Produits & composants, chaque recette validée a un bouton « 🗑 Retirer ». Le produit passe dans « Ignorés » et n\'est plus déduit du stock ; « Réactiver » le remet (la recette est alors à refaire).'},
+  {n:160, d:'16/12/2026', tag:'admin', t:'Stock : mode réel de la déduction + mouvements par commande', x:'Dans Admin › Stock › Déduction, un bouton « Passer en mode réel » (ou « Démarrer en réel » juste après l\'inventaire). Le stock de chaque composant s\'affiche alors en pièces, net de ce que les commandes ont déduit ; le stock enregistré n\'est jamais modifié, on peut repasser en ombre à tout moment. Dans « Mouvements de stock », une ligne par commande montre ce qui a été retiré (dépliable, recherche par composant) et les réceptions fournisseur apparaissent maintenant en ajouts.'},
   {n:159, d:'14/12/2026', tag:'all', t:'Retard livraison : statuts qui ne débordent plus', x:'Dans le tableau Retard livraison, les badges « En acheminement » et « Livraison manquée » ne recouvrent plus la colonne Départ : la colonne Statut est plus large.'},
   {n:158, d:'11/12/2026', tag:'stock', t:'Réception : récapitulatif avant validation', x:'Après avoir saisi les quantités reçues, un récapitulatif s\'affiche (articles, pièces, écart avec la commande, stock avant et après). Rien n\'entre au stock avant « Confirmer ». Une réception sans aucune quantité est maintenant refusée.'},
   {n:157, d:'11/12/2026', tag:'prod', t:'Sachets : composition et comptage par sachet', x:'Quand on ajoute l\'étape « Conditionnement (sachet) » à une commande, on décrit la composition par format (individuel, par 10, 50, 100 ou un mélange comme 5 × 10 + 2 × 25) avec un contrôle du total. En production, l\'opérateur indique combien de sachets de chaque type il a terminés ; les statistiques comptent maintenant des sachets (4 sachets au lieu de 55 pièces). Les étapes déjà ajoutées gardent l\'ancien fonctionnement.'},
@@ -3815,6 +3820,15 @@ function itemTotalPieces(item){
   }
   return (item.qty||0) * (item.ppc||0);
 }
+// Stock ACTUEL d'un composant BAT 1 : stock enregistré + calcul de déduction (mode RÉEL seulement, voir DED-NET).
+// Le stock enregistré n'est jamais réécrit par la déduction : arrêter ou repasser en ombre remet l'affichage sur le stock enregistré.
+// itemTotalPieces() reste le stock ENREGISTRÉ (utilisé pour écrire / comparer : inventaire, application, annulation).
+function itemStockPcs(item){ return itemTotalPieces(item) + dedItemAdj(item); }
+// Grand nombre de la ligne : pièces (mode réel, composant BAT 1 avec réf. ISOCOM) sinon cartons comme avant
+function stockQtyTxt(item, zone){
+  if(zone === 'atelier' && S_ded.mode === 'reel' && item && item.refIso && dedNetGet().ready) return itemStockPcs(item).toLocaleString('fr-FR');
+  return String((item && item.qty) || 0);
+}
 
 // Pièces par carton "actuelles" d'un article. Quand il ne reste qu'UN SEUL
 // format en stock (item.batches avec exactement une entrée), c'est ce lot
@@ -3860,7 +3874,7 @@ function itemBelowThreshold(item, overrideQty){
   if(!thresh) return false;
   var pieces = (typeof overrideQty === 'number')
     ? overrideQty * (item.ppc||1)
-    : itemTotalPieces(item);
+    : itemStockPcs(item);
   return pieces <= thresh;
 }
 
@@ -3870,7 +3884,7 @@ function itemPresqueBas(item){
   if(!item || item.muted) return false;
   var thresh = effectiveAlertPcs(item);
   if(!thresh) return false;
-  var pieces = itemTotalPieces(item);
+  var pieces = itemStockPcs(item);
   return pieces > thresh && pieces <= thresh * (1 + PRESQUE_BAS_PCT/100);
 }
 function loadPresqueBasPct(cb){
@@ -3917,11 +3931,12 @@ function saveInvCooldown(){
 // Vrai si l'article vient d'être compté et qu'il reste du stock : pas de nouvelle demande pour l'instant
 function invRecentlyCounted(item, now){
   if(!item || !item.invDoneAt || !(INV_COOLDOWN_DAYS > 0)) return false;
-  if(itemTotalPieces(item) <= 0) return false;
+  if(itemStockPcs(item) <= 0) return false;
   return (now || Date.now()) - item.invDoneAt < INV_COOLDOWN_DAYS * 864e5;
 }
 function checkInventoryFlag(cid, iid, dbp, item){
   if(!item || item.linked) return;
+  if(!item.id) item = Object.assign({id:iid}, item);   // instantané brut sans id : nécessaire au stock actuel (mode réel)
   if(item.muted === 'auto' && !itemBelowThreshold(item)){
     // Le stock est remonté au-dessus du seuil : le muet « jusqu'au réappro » se lève tout seul
     fbu('categories/'+cid+'/'+dbp+'/'+iid, {muted:null, mutedAt:null, mutedBy:null}).catch(function(){});
@@ -3951,9 +3966,8 @@ function makeLastActivity(action, qty, note){
 // lui-même (best-effort, jamais attendu ni bloquant). delta en cartons,
 // comme le reste de l'app. motif : "Ajout" | "Retrait" | "Transfert vers
 // Réserve" | "Transfert depuis Atelier" | etc.
-function logStockMovement(cid, iid, itemName, zone, delta, motif){
-  var cat = gc(cid);
-  db.ref('stockLog').push({
+function logStockMovement(cid, iid, itemName, zone, delta, motif, pcs){
+  var cat = gc(cid), e = {
     at: Date.now(),
     who: getMyName(),
     cid: cid, iid: iid,
@@ -3962,7 +3976,15 @@ function logStockMovement(cid, iid, itemName, zone, delta, motif){
     zone: zone,
     delta: delta,
     motif: motif
-  }).catch(function(){});
+  };
+  if(pcs > 0) e.pcs = pcs;     // pièces ajoutées (réception) : affichées à côté des cartons
+  db.ref('stockLog').push(e).catch(function(){});
+}
+// Réception fournisseur validée : une ligne « ajout » dans Mouvements de stock (cartons + pièces)
+function recLogMove(cid, iid, name, rows, o){
+  var q = 0, pcs = 0; (rows||[]).forEach(function(r){ q += r.qty||0; pcs += (r.qty||0)*(r.ppc||0); });
+  if(!(q > 0)) return;
+  logStockMovement(cid, iid, name, recZone === 'atelier' ? 'atelier' : 'reserve', q, 'Réception'+(o && o.name ? ' · '+o.name : ''), pcs);
 }
 function lastActivityLabel(item, cat){
   var a = item.lastActivity;
@@ -4246,26 +4268,30 @@ function renderDetRow(item, cat, dbp, col, canE, extraTag, extraBtn){
     var qc=isLowStock(item)?' low':'';
     var totColor = isLowStock(item)?'var(--red)':'var(--grn)';
     var pi;
+    // Mode réel : stock actuel = stock enregistré + déductions ; on montre le détail (enregistré, déduit) puis le total en pièces
+    var adjR = (dbp === 'items') ? dedItemAdj(item) : 0, tpTxt = ((dbp === 'items') ? itemStockPcs(item) : itemTotalPieces(item)).toLocaleString('fr-FR');
+    var lastT = (dbp === 'items') ? dedLastTxt(item) : '';
+    var adjH = lastT ? ' <span style="color:var(--mut)">· '+esc(lastT)+'</span>' : (adjR > 0 ? ' <span style="color:var(--grn)">+ '+adjR.toLocaleString('fr-FR')+' repris</span>' : '');
     if(item.batches && item.batches.length > 1){
       var mix = item.batches.map(function(b){ return b.qty+'×'+b.ppc; }).join(' + ');
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+mix+' '+uPpc(catUnit(cat))+' → <strong style="color:'+totColor+'">'+itemTotalPieces(item).toLocaleString('fr-FR')+' pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+mix+' '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
     } else if(item.batches && item.batches.length === 1){
       // Un seul lot réel en stock : affichage "qty × ppc pcs/ctn" en gris,
       // puis flèche vers le total en couleur (vert/rouge selon le seuil).
       var b0 = item.batches[0];
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+(b0.qty||0)+' × '+(b0.ppc||0).toLocaleString('fr-FR')+' '+uPpc(catUnit(cat))+' → <strong style="color:'+totColor+'">'+itemTotalPieces(item).toLocaleString('fr-FR')+' pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+(b0.qty||0)+' × '+(b0.ppc||0).toLocaleString('fr-FR')+' '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
     } else if(item.batches && item.batches.length === 0){
       // Tableau de lots présent mais vide : tous les cartons ont été retirés.
       // On n'affiche plus l'ancien format (périmé) : "0 pcs/ctn" en attendant
       // qu'un nouveau carton soit enregistré via le bouton "+".
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+' → <strong style="color:'+totColor+'">0 pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
     } else if((item.qty||0) <= 0){
       // Article jamais passé en gestion par lots (pas de item.batches), mais
       // retombé à 0 carton : même chose que ci-dessus, on n'affiche plus
       // l'ancien format périmé tant qu'un nouveau carton n'est pas enregistré.
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+' → <strong style="color:'+totColor+'">0 pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
     } else {
-      pi = item.ppc?'<br><span style="font-size:.72rem;color:var(--mut)">'+item.ppc+' '+uPpc(catUnit(cat))+' → <strong style="color:'+totColor+'">'+itemTotalPieces(item).toLocaleString('fr-FR')+' pcs</strong></span>':'';
+      pi = item.ppc?'<br><span style="font-size:.72rem;color:var(--mut)">'+item.ppc+' '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>':'';
     }
     var lw=isLowStock(item)?'<br><span style="font-size:.7rem;color:var(--red)">⚠ Stock bas (seuil: '+effectiveAlertPcs(item).toLocaleString('fr-FR')+' pcs)</span>'+(iAm && !item.linked ? ' <a style="font-size:.7rem;color:var(--mut);text-decoration:underline;cursor:pointer" onclick="muteOpen(\''+item.id+'\')">🔕 Mettre en muet</a>' : ''):'';
     if(item.muted && !item.linked){
@@ -4290,7 +4316,7 @@ function renderDetRow(item, cat, dbp, col, canE, extraTag, extraBtn){
         ((iAm||canAddStock())?'<button class="bq bp" ontouchend="chg(event,\''+cat.id+'\',\''+item.id+'\',1,\''+dbp+'\')" onclick="chg(event,\''+cat.id+'\',\''+item.id+'\',1,\''+dbp+'\')">+</button>':'')
       :'<span class="lock">🔒 Lecture seule</span>';
     return '<div class="irow">'+th+'<div class="iname"><strong>'+esc(item.name)+'</strong>'+refLineHtml(item)+pi+lw+actLine+extraTag+'</div>'+
-      '<div class="iqty'+qc+'" style="color:'+col+'" id="q-'+fromZone+'-'+item.id+'">'+(item.qty||0)+'</div>'+
+      '<div class="iqty'+qc+'" style="color:'+col+(stockQtyTxt(item, fromZone).length > 4 ? ';font-size:.9rem;min-width:52px' : '')+'" id="q-'+fromZone+'-'+item.id+'">'+stockQtyTxt(item, fromZone)+'</div>'+
       '<div class="qctrl">'+ctrl+eb+tb+'</div></div>';
 }
 
@@ -4314,9 +4340,9 @@ function renderRecipes(cat) {
         return {item:raw, linked:false};
       }).filter(Boolean);
       var hasLinked = comps.some(function(c){return c.linked;});
-      var feasible=comps.length?Math.min.apply(null,comps.map(function(c){var i=c.item; return (i.ppc||(i.batches&&i.batches.length))?itemTotalPieces(i):(i.qty||0);})):0;
+      var feasible=comps.length?Math.min.apply(null,comps.map(function(c){var i=c.item; return (i.ppc||(i.batches&&i.batches.length))?itemStockPcs(i):(i.qty||0);})):0;
       var cls=feasible>0?'ok':comps.length?'zero':'';
-      var cnames=comps.map(function(c){var i=c.item; return esc(i.name)+(c.linked?' 🔗':'')+' ('+((i.ppc||(i.batches&&i.batches.length))?itemTotalPieces(i)+' pcs':uQty(catUnit(cat),(i.qty||0)))+')';}).join(' + ');
+      var cnames=comps.map(function(c){var i=c.item; return esc(i.name)+(c.linked?' 🔗':'')+' ('+((i.ppc||(i.batches&&i.batches.length))?itemStockPcs(i)+' pcs':uQty(catUnit(cat),(i.qty||0)))+')';}).join(' + ');
       var linkWarn = hasLinked ? '<br><span style="font-size:.68rem;color:var(--acc)">⚠️ Composant(s) partagé(s) avec d\'autres catégories — le stock réellement disponible peut être inférieur si utilisé ailleurs en même temps.</span>' : '';
       var ea=iAm?'<div class="racts"><button class="bico" onclick="openEditRec(\''+r.id+'\')">✏️</button><button class="bico" onclick="askDelRec(\''+r.id+'\',\''+esc(r.name.replace(/'/g,''))+'\')">🗑</button></div>':'';
       html+='<div class="rcard '+cls+'"><div class="rqty '+cls+'">'+feasible.toLocaleString('fr-FR')+'</div>'+
@@ -4746,12 +4772,12 @@ function buildOB(){
         if(isLowStock(item)){
           var badge = document.createElement('span');
           badge.style.cssText = 'font-size:.65rem;font-weight:700;color:var(--red);background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);border-radius:6px;padding:2px 7px;display:inline-block';
-          badge.textContent = '⚠ Stock bas — ' + itemTotalPieces(item).toLocaleString('fr-FR') + ' pcs restant(s) · seuil ' + effectiveAlertPcs(item).toLocaleString('fr-FR') + ' pcs';
+          badge.textContent = '⚠ Stock bas — ' + itemStockPcs(item).toLocaleString('fr-FR') + ' pcs restant(s) · seuil ' + effectiveAlertPcs(item).toLocaleString('fr-FR') + ' pcs';
           txt.appendChild(badge);
         } else if(itemPresqueBas(item)){
           var badge2 = document.createElement('span');
           badge2.style.cssText = 'font-size:.65rem;font-weight:700;color:#c2410c;background:rgba(234,88,12,.12);border:1px solid rgba(234,88,12,.4);border-radius:6px;padding:2px 7px;display:inline-block';
-          badge2.textContent = '🟠 Presque bas — ' + itemTotalPieces(item).toLocaleString('fr-FR') + ' pcs restant(s) · seuil ' + effectiveAlertPcs(item).toLocaleString('fr-FR') + ' pcs';
+          badge2.textContent = '🟠 Presque bas — ' + itemStockPcs(item).toLocaleString('fr-FR') + ' pcs restant(s) · seuil ' + effectiveAlertPcs(item).toLocaleString('fr-FR') + ' pcs';
           txt.appendChild(badge2);
         }
         if(inOrd){
@@ -5216,8 +5242,9 @@ function confirmTransfer(){
 // Met à jour uniquement l'affichage du compteur de cartons après une
 // opération déjà écrite en base par confirmAdd/confirmRemove (lots).
 function doChgLocalOnly(item, zone, iid){
+  item = Object.assign({id:iid}, item);
   var el=document.getElementById('q-'+zone+'-'+iid);
-  if(el){el.textContent=item.qty;el.className='iqty'+(isLowStock(item)?(zone==='reserve'?' res':' low'):'');}
+  if(el){el.textContent=stockQtyTxt(item, zone);el.className='iqty'+(isLowStock(item)?(zone==='reserve'?' res':' low'):'');}
 }
 
 function doChg(cid,iid,d,dbp){
@@ -5236,10 +5263,10 @@ function doChg(cid,iid,d,dbp){
     return Object.assign({}, cur, {qty: nq, lastActivity: activity});
   }).then(function(res){
     if(!res.committed) return;
-    var newItem = res.snapshot.val();
+    var newItem = Object.assign({id:iid}, res.snapshot.val());
     var nq = newItem.qty;
     var el=document.getElementById('q-'+zone+'-'+iid);
-    if(el){el.textContent=nq;el.className='iqty'+(isLowStock(newItem)?(zone==='reserve'?' res':' low'):'');}
+    if(el){el.textContent=stockQtyTxt(newItem, zone);el.className='iqty'+(isLowStock(newItem)?(zone==='reserve'?' res':' low'):'');}
     logStockMovement(cid, iid, newItem.name, zone, d, d<0?'Retrait':'Ajout');
     checkInventoryFlag(cid, iid, dbp, newItem);
     if(d<0){
@@ -5515,10 +5542,50 @@ function recStockPcs(item){
   return (item.qty||0)*(item.ppc||0);
 }
 // Étape 1 : récapitulatif de ce qui va entrer au stock ; rien n'est écrit avant « Confirmer »
+// ── Colisage appris à la réception ──
+// Proposition de colisage pour un composant reçu : le format de carton le plus présent (en nombre de cartons, à égalité en pièces)
+function recColisProposal(rows){
+  var by = {}; rows.forEach(function(r){ if(r.ppc > 0) by[r.ppc] = (by[r.ppc]||0) + r.qty; });
+  var best = 0, bq = -1; Object.keys(by).forEach(function(k){ var q = by[k], kk = parseInt(k,10); if(q > bq || (q === bq && kk > best)){ best = kk; bq = q; } });
+  return best;
+}
+var recColPlan = {};
+// Bloc affiché dans le récapitulatif de réception (vide s'il n'y a rien à proposer)
+function recColisBlock(it, item, rows, supName){
+  if(!supName || !item) return '';
+  var cat = S.cats.find(function(c){ return c.id === it.catId; });
+  var src = cat ? (cat.items||[]).find(function(i){ return i.id === it.id; }) : null; if(!src) return '';
+  var prop = recColisProposal(rows); if(!(prop > 0)) return '';
+  var ex = itemColisage(src, supName), exv = ex ? ex.pcs : 0;
+  if(exv === prop) return '';
+  recColPlan[it.id] = {cid:it.catId, sup:supName, exists:exv};
+  var inp = '<input type="number" min="1" id="rcolv-'+esc(it.id)+'" value="'+prop+'" style="width:84px;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);padding:3px 6px;font-size:.8rem"> pcs / carton';
+  return '<label style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.76rem;margin-top:6px;padding:6px 8px;background:var(--sur);border-radius:8px">'+
+    '<input type="checkbox" id="rcol-'+esc(it.id)+'"'+(exv ? '' : ' checked')+'>'+
+    '<span>📦 '+(exv ? 'Remplacer le colisage '+exv.toLocaleString('fr-FR')+' de '+esc(supName)+' par' : 'Enregistrer le colisage de '+esc(supName)+' :')+'</span> '+inp+'</label>';
+}
+// Écrit les colisages cochés (par fournisseur) sur la fiche du composant ; ne touche à rien d'autre
+function recColisSave(){
+  var ps = [];
+  Object.keys(recColPlan).forEach(function(iid){
+    var pl = recColPlan[iid], cb = document.getElementById('rcol-'+iid), vi = document.getElementById('rcolv-'+iid);
+    if(!cb || !cb.checked || !vi) return;
+    var v = parseInt(vi.value,10); if(!(v > 0)) return;
+    ps.push(fbtx('categories/'+pl.cid+'/items/'+iid, function(cur){
+      if(!cur) return cur;
+      var list = itemFourns(cur).map(function(f){ var o = {nom:f.nom, ref:f.ref}; if(f.colis) o.colis = f.colis; if(f.colisNote) o.colisNote = f.colisNote; return o; });
+      var key = refNorm(pl.sup), f = list.filter(function(x){ return refNorm(x.nom) === key; })[0];
+      if(f) f.colis = v; else list.push({nom:pl.sup, ref:'', colis:v});
+      return Object.assign({}, cur, {fournisseurs:list});
+    }).catch(function(){}));
+  });
+  recColPlan = {};
+  return Promise.all(ps);
+}
 function valRec(){
   var o=S.orders.find(function(x){return x.id===recOrdId;}); if(!o) return;
   var dbp=recZone==='atelier'?'items':'reserve_items';
-  var html='', received=0, totalPcs=0;
+  var html='', received=0, totalPcs=0; recColPlan = {};
   (o.items||[]).forEach(function(it){
     var rows=(recRowsState[it.id]||[])
       .map(function(r){ return {qty:parseInt(r.qty)||0, ppc:parseInt(r.ppc)||0}; })
@@ -5541,6 +5608,7 @@ function valRec(){
       '<div style="font-size:.76rem;color:var(--mut);margin-top:2px">'+esc(detail)+'</div>'+
       '<div style="font-size:.78rem;margin-top:2px">Stock : '+before.toLocaleString('fr-FR')+' → <strong>'+(before+recPcs).toLocaleString('fr-FR')+' pcs</strong>'+(item?'':' <span style="color:var(--mut)">(nouvel article dans cette zone)</span>')+'</div>'+
       (ordered>0 ? '<div style="font-size:.76rem;margin-top:2px;color:'+(diff===0?'var(--grn)':'var(--acc)')+'">'+(diff===0?'✅ conforme à la commande':'⚠️ '+(diff>0?'+':'')+diff.toLocaleString('fr-FR')+' pcs vs commandé ('+ordered.toLocaleString('fr-FR')+')')+'</div>' : '')+
+    recColisBlock(it, item, rows, o.supplier)+
     '</div>';
   });
   if(!received){ toast('Saisis au moins une quantité reçue',1); return; }
@@ -5579,6 +5647,7 @@ function valRecConfirm(){
       }).then(function(res){
         // Réception qui remonte l'article au-dessus du seuil : on retire sa demande d'inventaire (comme pour un ajout de stock)
         try{ if(res && res.snapshot){ var fin = res.snapshot.val(); if(fin) checkInventoryFlag(it.catId, it.id, dbp, Object.assign({id:it.id}, fin)); } }catch(e){}
+        try{ if(res && res.committed) recLogMove(it.catId, it.id, item.name, rows, o); }catch(e){}
         return res;
       }));
     } else {
@@ -5587,10 +5656,11 @@ function valRecConfirm(){
         var fields = receptionNewItemFields(rows, src.ppc);
         var payload={name:src.name,qty:fields.qty,alertPcs:src.alertPcs||0,alert:src.alert||0,ppc:fields.ppc||src.ppc||null,photo:src.photo||null};
         if(fields.batches) payload.batches=fields.batches;
-        ps.push(fbs('categories/'+it.catId+'/'+dbp+'/'+it.id,payload));
+        ps.push(Promise.resolve(fbs('categories/'+it.catId+'/'+dbp+'/'+it.id,payload)).then(function(){ try{ recLogMove(it.catId, it.id, src.name, rows, o); }catch(e){} }));
       }
     }
   });
+  ps.push(recColisSave());
   Promise.all(ps).then(function(){
     fbu('orders/'+recOrdId,{status:'received',receivedAt:Date.now(),zone:recZone,received:receivedSummary});
     cm('m-rec-recap');
@@ -7449,7 +7519,7 @@ function renderAlertes(){
     mutedHtml = '<details style="margin-top:14px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:var(--mut)">🔕 En muet ('+mutedRows.length+')</summary><div style="margin-top:8px">'+
       mutedRows.map(function(x){
         return '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--brd);border-radius:10px;margin-bottom:6px;background:var(--card);font-size:.8rem;opacity:.85">'+
-          '<div style="flex:1;min-width:0">🔕 <strong>'+esc(x.item.name)+'</strong> — '+esc(x.cat.name)+' ['+x.z+'] — '+itemTotalPieces(x.item).toLocaleString('fr-FR')+' pcs'+
+          '<div style="flex:1;min-width:0">🔕 <strong>'+esc(x.item.name)+'</strong> — '+esc(x.cat.name)+' ['+x.z+'] — '+itemStockPcs(x.item).toLocaleString('fr-FR')+' pcs'+
           '<div style="font-size:.7rem;color:var(--mut)">'+(x.item.muted==='manual'?'Jusqu\'à réactivation manuelle':'Jusqu\'au prochain réapprovisionnement')+(x.item.mutedAt?' · depuis le '+new Date(x.item.mutedAt).toLocaleDateString('fr-FR'):'')+'</div></div>'+
           (iAm ? '<button class="bedit" onclick="unmuteItem(\''+x.item.id+'\')">🔔 Réactiver</button>' : '')+'</div>';
       }).join('')+'</div></details>';
@@ -7483,7 +7553,7 @@ function renderAlertes(){
         if(sub==='ordered' && x.order){
           dateInfo = '<br><span style="font-size:.72rem;color:var(--grn)">📅 '+(x.order.dateEstimee ? 'Réception prévue le '+new Date(x.order.dateEstimee).toLocaleDateString('fr-FR') : 'Date non renseignée')+(x.order.supplier?' — '+x.order.supplier:'')+'</span>';
         }
-        return '<div class="'+cls+'" onclick="openDet(\''+x.cat.id+'\',\''+x.dz+'\');switchTab(\''+x.dz+'\')">'+icon+' <strong>'+esc(x.item.name)+'</strong> — '+esc(x.cat.name)+' ['+x.z+'] — '+itemTotalPieces(x.item).toLocaleString('fr-FR')+' pcs (seuil: '+effectiveAlertPcs(x.item).toLocaleString('fr-FR')+' pcs)'+dateInfo+(iAm && sub!=='ordered' ? '<button class="bedit" style="margin-left:auto" onclick="event.stopPropagation();muteOpen(\''+x.item.id+'\')">🔕 Muet</button>' : '<span style="margin-left:auto"></span>')+'<span>›</span></div>';
+        return '<div class="'+cls+'" onclick="openDet(\''+x.cat.id+'\',\''+x.dz+'\');switchTab(\''+x.dz+'\')">'+icon+' <strong>'+esc(x.item.name)+'</strong> — '+esc(x.cat.name)+' ['+x.z+'] — '+itemStockPcs(x.item).toLocaleString('fr-FR')+' pcs (seuil: '+effectiveAlertPcs(x.item).toLocaleString('fr-FR')+' pcs)'+dateInfo+(iAm && sub!=='ordered' ? '<button class="bedit" style="margin-left:auto" onclick="event.stopPropagation();muteOpen(\''+x.item.id+'\')">🔕 Muet</button>' : '<span style="margin-left:auto"></span>')+'<span>›</span></div>';
       }).join('');
   }
 
@@ -7510,7 +7580,7 @@ function invInitLines(item){
 }
 
 function invTheoLabel(item, u){
-  var pcs = itemTotalPieces(item).toLocaleString('fr-FR')+' pcs';
+  var pcs = itemStockPcs(item).toLocaleString('fr-FR')+' pcs';
   if(item.batches && item.batches.length){
     return item.batches.map(function(b){ return b.qty+' × '+b.ppc; }).join(' + ')+' ('+pcs+')';
   }
@@ -7525,7 +7595,7 @@ function invComputeEcart(item, lines){
     // 0 carton compté est une réponse valide (stock vide) : pas besoin de pcs/ctn dans ce cas
     if(!isNaN(q) && q>=0 && (q===0 || (!isNaN(p) && p>0))){ counted += q*(p>0?p:0); hasInput = true; }
   });
-  var theo = itemTotalPieces(item);
+  var theo = itemStockPcs(item);
   return {ecart: counted - theo, hasInput: hasInput, counted: counted, theo: theo};
 }
 
@@ -7638,10 +7708,13 @@ function validateInventoryItem(cid, iid, dbp, zone){
   var stockLines = cleanLines.filter(function(l){ return l.qty > 0 && l.ppc > 0; });   // les lignes à 0 carton ne créent pas de lot
   var path = 'categories/'+cid+'/'+dbp+'/'+iid;
   var theoreticalPieces=0, countedPieces=0, ecartPieces=0, itemNameCap='';
+  // Comptage physique = stock réel : ce que la déduction avait déjà retiré est DANS le comptage, on le « absorbe » (sinon il serait déduit deux fois)
+  var dOff = dedOffFor(iid);
+  if(dOff === undefined){ toast('Calcul de la déduction en cours, réessaie dans un instant', 1); return; }
   fbtx(path, function(cur){
     if(!cur) return cur;
     itemNameCap = cur.name;
-    theoreticalPieces = itemTotalPieces(cur);
+    theoreticalPieces = itemTotalPieces(cur) + dedItemAdj(Object.assign({id:iid}, cur));
     countedPieces = stockLines.reduce(function(s,l){ return s+l.qty*l.ppc; }, 0);
     ecartPieces = countedPieces - theoreticalPieces;
     var totalQty = stockLines.reduce(function(s,l){ return s+l.qty; }, 0);
@@ -7652,6 +7725,7 @@ function validateInventoryItem(cid, iid, dbp, zone){
       needsInventoryCheck: null,
       inventoryFlagAt: null,
       pendingCount: null,
+      dedOff: dOff,
       invDoneAt: Date.now()
     });
   }).then(function(res){
@@ -7721,10 +7795,10 @@ function buildInventaireExportData(zone, famOpt){
         out.push({name: item.name+' — '+u+' de '+b.ppc.toLocaleString('fr-FR')+' pcs', ppc:b.ppc, qty:b.qty, pcs:b.qty*b.ppc, isTotal:false});
         out.push({name: item.name+' — '+u+' de '+b.ppc.toLocaleString('fr-FR')+' pcs OUVERT (pièces en vrac)', ppc:'—', qty:'—', pcs:'—', isOpen:true});
       });
-      out.push({name: item.name+' — TOTAL (toutes tailles, '+u+'s pleins + vrac)', ppc:'—', qty:item.qty||0, pcs:itemTotalPieces(item), isTotal:true});
+      out.push({name: item.name+' — TOTAL (toutes tailles, '+u+'s pleins + vrac)', ppc:'—', qty:item.qty||0, pcs:itemStockPcs(item), isTotal:true});
       return out;
     }
-    out.push({name:item.name, ppc:currentPpc(item)||'—', qty:item.qty||0, pcs:itemTotalPieces(item), isTotal:false});
+    out.push({name:item.name, ppc:currentPpc(item)||'—', qty:item.qty||0, pcs:itemStockPcs(item), isTotal:false});
     out.push({name:item.name+' — '+u+' OUVERT (pièces en vrac)', ppc:'—', qty:'—', pcs:'—', isOpen:true});
     return out;
   }
@@ -8818,7 +8892,7 @@ function compRender(){
   var ek = function(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); };
   var list = shown.slice(0, 400).map(function(r){
     var st = compStatus(r), sug = st === 'sugg' ? compSuggest(r.code) : null, right = '', sub = '';
-    if(st === 'ok'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--grn)">✅ '+esc(compCompText(r.comp.comps))+'</div>'+(Array.isArray(r.comp.tableComps) && r.comp.tableComps.length ? '<div style="font-size:.76rem;margin-top:2px;color:var(--grn)">🧲 si table : '+esc(compCompText(r.comp.tableComps))+'</div>' : ''); right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Modifier</button>'; }
+    if(st === 'ok'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--grn)">✅ '+esc(compCompText(r.comp.comps))+'</div>'+(Array.isArray(r.comp.tableComps) && r.comp.tableComps.length ? '<div style="font-size:.76rem;margin-top:2px;color:var(--grn)">🧲 si table : '+esc(compCompText(r.comp.tableComps))+'</div>' : ''); right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Modifier</button><button class="btn bsec" style="font-size:.74rem;padding:6px 10px;color:var(--red)" onclick="compRemoveAsk(\''+ek(r.code)+'\')">🗑 Retirer</button>'; }
     else if(st === 'self'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--mut)">✓ Déjà compté tel quel dans l\'app (rien à faire)</div>'; right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Ajouter un composant</button>'; }
     else if(st === 'ign'){ sub = '<div style="font-size:.76rem;margin-top:4px;color:var(--mut)">Ignoré (pas un produit fini de nos composants)</div>'; right = '<button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compUnignore(\''+ek(r.code)+'\')">Réactiver</button>'; }
     else if(st === 'sugg'){ sub = '<div style="font-size:.76rem;margin-top:4px">💡 Suggestion : '+esc(compCompText(sug))+'</div>'; right = '<button class="btn bsuc" style="font-size:.74rem;padding:6px 10px" onclick="compAcceptSugg(\''+ek(r.code)+'\')">✓ Valider</button><button class="btn bsec" style="font-size:.74rem;padding:6px 10px" onclick="compEditOpen(\''+ek(r.code)+'\')">Modifier</button>'; }
@@ -8876,6 +8950,13 @@ function compAcceptAll(){
   db.ref('compositions').update(upd).then(function(){ toast('✅ '+n+' compositions validées'); }).catch(function(e){ toast('⚠️ Échec : '+(e&&e.message||e), 1); });
 }
 function compIgnore(code){ if(!iAm) return; compPut(code, {ignore:true}); }
+function compRemoveAsk(code){
+  if(!iAm) return;
+  document.getElementById('cf-title').textContent = 'Retirer "'+code+'" ?';
+  document.getElementById('cf-msg').textContent = 'La recette est effacée et le produit n\'est plus déduit du stock. Il passe dans « Ignorés » (bouton Réactiver pour le remettre, la recette sera à refaire).';
+  cfCb = function(){ cm('m-confirm'); compIgnore(code); toast('🗑 Recette retirée'); };
+  om('m-confirm');
+}
 function compUnignore(code){ if(!iAm) return; fbd('compositions/'+fmtKey(invcNormCode(code))); }
 function compEditOpen(code){
   if(!iAm) return;
@@ -15328,6 +15409,7 @@ var jrnPeriodFilter = 'all'; // all | today | week | month
 var jrnShowCount = 50;
 
 function jrnKind(entry){
+  if(entry.ded) return 'ded';
   if(/^Transfert/.test(entry.motif||'')) return 'xfer';
   if(/^Ajustement inventaire/.test(entry.motif||'')) return 'inv';
   return (entry.delta<0) ? 'rem' : 'add';
@@ -15359,6 +15441,32 @@ function openStockLogTab(){
   });
 }
 
+// Mode réel : ce que chaque commande a retiré du stock (une ligne par commande, dépliable ; la date = dernière mise à jour du calcul de la commande)
+var _jrnOpen = {};
+function jrnToggle(k){ _jrnOpen[k] = !_jrnOpen[k]; renderStockLog(); }
+function jrnDedEntries(){
+  if(S_ded.mode !== 'reel' || !_dedLedger) return [];
+  var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, names = {};
+  dedAllItems().forEach(function(x){ if(x.item.refIso) names[dedRk(x.item.refIso)] = x.item.name; });
+  var out = [];
+  Object.keys(_dedLedger).forEach(function(cid){
+    var c = byId[cid], e = _dedLedger[cid]; if(!c || !e || !e.fmts || !(e.at >= (S_ded.since||0))) return;
+    var cons = {};
+    Object.keys(e.fmts).forEach(function(fk){
+      var f = e.fmts[fk] || {}, cs = f.cons || {};
+      Object.keys(cs).forEach(function(rk){ if(!(cs[rk].qty > 0)) return;
+        if(!cons[rk]) cons[rk] = {ref:cs[rk].ref, qty:0, fm:[]};
+        cons[rk].qty = dedRound(cons[rk].qty + cs[rk].qty);
+        var lb = f.label || fk; if(cons[rk].fm.indexOf(lb) < 0) cons[rk].fm.push(lb); });
+    });
+    // une ligne par composant retiré : composant, n° commande, format, bâtiment, personne, quantité
+    Object.keys(cons).forEach(function(rk){
+      out.push({ded:true, key:'ded-'+cid+'-'+rk, at:e.at||0, who:e.by||'', site:c.site||'', cmd:c.cmd||'', nom:c.nom||'',
+        ref:cons[rk].ref, name:names[rk]||'', fm:cons[rk].fm.join(' + '), qty:cons[rk].qty});
+    });
+  });
+  return out;
+}
 function jrnSetType(t){ jrnTypeFilter = t; jrnShowCount = 50; renderStockLog(); }
 function jrnSetPeriod(p){ jrnPeriodFilter = p; jrnShowCount = 50; renderStockLog(); }
 function jrnShowMore(){ jrnShowCount += 50; renderStockLog(); }
@@ -15382,6 +15490,14 @@ function renderStockLog(){
   var now = Date.now();
   var periodMs = {today:86400000, week:7*86400000, month:30*86400000}[jrnPeriodFilter];
 
+  var jdeds = jrnDedEntries().filter(function(e){
+    if(jrnTypeFilter !== 'all' && jrnTypeFilter !== 'ded') return false;
+    if(periodMs && (now - (e.at||0)) > periodMs) return false;
+    if(q){
+      if((e.site+' '+e.cmd+' '+e.nom+' '+e.who+' '+e.fm+' '+e.name+' '+e.ref).toLowerCase().indexOf(q) < 0) return false;
+    }
+    return true;
+  });
   var filtered = S_stockLog.filter(function(e){
     if(e && e.cid){ var lc = gc(e.cid); if(lc && !catInView(lc)) return false; }
     if(jrnTypeFilter!=='all' && jrnKind(e)!==jrnTypeFilter) return false;
@@ -15392,10 +15508,11 @@ function renderStockLog(){
     }
     return true;
   });
+  if(jdeds.length) filtered = filtered.concat(jdeds).sort(function(a,b){ return (b.at||0)-(a.at||0); });
 
   var typeChipEl = document.getElementById('jrn-type-filters');
   if(typeChipEl){
-    var types = [['all','Tout'],['add','➕ Ajouts'],['rem','➖ Retraits'],['xfer','🔁 Transferts'],['inv','🧮 Inventaire']];
+    var types = [['all','Tout'],['add','➕ Ajouts'],['rem','➖ Retraits']].concat(S_ded.mode === 'reel' ? [['ded','📦 Commandes']] : []).concat([['xfer','🔁 Transferts'],['inv','🧮 Inventaire']]);
     typeChipEl.innerHTML = types.map(function(t){
       return '<button class="jrn-chip'+(jrnTypeFilter===t[0]?' active':'')+'" onclick="jrnSetType(\''+t[0]+'\')">'+t[1]+'</button>';
     }).join('');
@@ -15432,7 +15549,7 @@ function renderStockLog(){
     byDay[dk].push(e);
   });
 
-  var icoMap = {add:'➕', rem:'➖', xfer:'🔁', inv:'🧮'};
+  var icoMap = {add:'➕', rem:'➖', xfer:'🔁', inv:'🧮', ded:'📦'};
   listEl.innerHTML = days.map(function(dk){
     var rows = byDay[dk];
     var lbl = jrnDayLabel(rows[0].at||0);
@@ -15440,8 +15557,19 @@ function renderStockLog(){
       var k = jrnKind(e);
       var d = new Date(e.at||0);
       var hh = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+      if(e.ded){
+        return '<div class="jrn-row">'+
+          '<div class="jrn-ico ded">📦</div>'+
+          '<div class="jrn-body">'+
+            '<div class="jrn-item">'+esc(e.name || e.ref)+(e.name ? ' <span style="opacity:.6;font-weight:500;font-size:.74rem">'+esc(e.ref)+'</span>' : '')+'</div>'+
+            '<div class="jrn-meta">Cmd '+esc(e.cmd||'')+(e.nom ? ' ('+esc(e.nom)+')' : '')+' · '+esc(e.fm||'')+' · BAT 1'+(e.who ? ' · '+esc(e.who) : '')+'</div>'+
+          '</div>'+
+          '<div class="jrn-right"><div class="jrn-delta rem">−'+e.qty.toLocaleString('fr-FR')+' pcs</div><div class="jrn-time">'+hh+'</div></div>'+
+        '</div>';
+      }
       var signe = (k==='xfer') ? '' : (e.delta<0?'':'+');
       var unite = (k==='inv') ? ' pcs' : (catUnitOf(e.cid)==='sachet' ? ' sach.' : ' cart.');
+      var pcsTxt = (e.pcs > 0) ? ' <span style="font-size:.7rem;opacity:.8">· +'+e.pcs.toLocaleString('fr-FR')+' pcs</span>' : '';
       return '<div class="jrn-row">'+
         '<div class="jrn-ico '+k+'">'+icoMap[k]+'</div>'+
         '<div class="jrn-body">'+
@@ -15449,7 +15577,7 @@ function renderStockLog(){
           '<div class="jrn-meta">'+(e.catName||'—')+' · '+(e.zone==='reserve'?'BAT 2':'BAT 1')+' · '+(e.motif||'')+' · '+(e.who||'—')+'</div>'+
         '</div>'+
         '<div class="jrn-right">'+
-          '<div class="jrn-delta '+k+'">'+signe+(e.delta||0)+unite+'</div>'+
+          '<div class="jrn-delta '+k+'">'+signe+(e.delta||0)+unite+pcsTxt+'</div>'+
           '<div class="jrn-time">'+hh+'</div>'+
         '</div>'+
       '</div>';
@@ -15939,7 +16067,7 @@ function mtgNotOrderedAlertsHtml(pole){
     if(!rows.length) return;
     html += '<div style="font-size:.72rem;font-weight:700;color:var(--txt);margin:10px 0 4px">'+f[1]+' ('+rows.length+')</div>';
     html += rows.map(function(x){
-      return '<div style="background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:.78rem">⚠️ <strong>'+esc(x.item.name)+'</strong> — '+esc(x.cat.name)+' ['+x.z+'] — '+itemTotalPieces(x.item).toLocaleString('fr-FR')+' pcs (seuil : '+effectiveAlertPcs(x.item).toLocaleString('fr-FR')+' pcs)</div>';
+      return '<div style="background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:.78rem">⚠️ <strong>'+esc(x.item.name)+'</strong> — '+esc(x.cat.name)+' ['+x.z+'] — '+itemStockPcs(x.item).toLocaleString('fr-FR')+' pcs (seuil : '+effectiveAlertPcs(x.item).toLocaleString('fr-FR')+' pcs)</div>';
     }).join('');
   });
   return html;
@@ -15968,7 +16096,7 @@ function mtgNotOrderedAlertsText(pole){
     if(!rows.length) return;
     lines.push((MTG_FAM_PLAIN[f[0]]||f[0])+' :');
     rows.forEach(function(x){
-      lines.push('  - '+x.item.name+' — '+x.cat.name+' ['+x.z+'] — '+mtgPdfNum(itemTotalPieces(x.item))+' pcs (seuil : '+mtgPdfNum(effectiveAlertPcs(x.item))+' pcs)');
+      lines.push('  - '+x.item.name+' — '+x.cat.name+' ['+x.z+'] — '+mtgPdfNum(itemStockPcs(x.item))+' pcs (seuil : '+mtgPdfNum(effectiveAlertPcs(x.item))+' pcs)');
     });
   });
   return lines.join('\n');
@@ -22733,13 +22861,109 @@ function dedShortageZones(fmts, comp, a1, a2){
 //DED-CORE-END
 
 //DED-UI-START
+
+//DED-NET-START
+// ══ Mode RÉEL : le stock affiché d'un composant BAT 1 = stock enregistré + (mouvements entre réf. − déductions) du registre ══
+// Principe : le stock enregistré (cartons / lots) n'est JAMAIS réécrit par la déduction. Tout est recalculé à l'affichage depuis le registre
+// (deduction/{cmd}, lui-même recalculé sans delta : aucune double déduction possible). Arrêter ou repasser en ombre = retour au stock enregistré.
+// Quand le stock d'un composant est RÉÉCRIT en absolu (comptage, application d'inventaire), ce que la déduction avait déjà retiré est dans le comptage :
+// on le mémorise dans item.dedOff = {v, s} (s = since du registre) et le stock actuel = enregistré + net − dedOff. Un registre redémarré (since différent) ignore dedOff.
+// Plusieurs articles partageant la même Réf. ISOCOM : la déduction va à un seul (le premier par catégorie/id, ordre stable).
+var _dedLedger = null, _dedTrAll = null, _dedLedRef = null, _dedTrRef = null, _dedLedCb = null, _dedTrCb = null, _dedVer = 0, _dedUiT = null, _dedUiSig = '';
+var _dedNet = {t:0, cats:null, idx:null, ver:-1, key:'', ready:false, byRk:{}, byItem:{}, orphan:{}};
+function dedNetOn(){ return S_ded.mode === 'reel' || S_ded.mode === 'ombre'; }
+function dedNetAttach(){
+  if(dedNetOn() && !_dedLedRef){
+    _dedLedRef = db.ref('deduction'); _dedTrRef = db.ref('stockTransfers');
+    _dedLedCb = function(sn){ _dedLedger = sn.val() || {}; dedNetDirty(); };
+    _dedTrCb = function(sn){ _dedTrAll = sn.val() || {}; dedNetDirty(); };
+    _dedLedRef.on('value', _dedLedCb, function(){}); _dedTrRef.on('value', _dedTrCb, function(){});
+  } else if(!dedNetOn() && _dedLedRef){
+    _dedLedRef.off('value', _dedLedCb); _dedTrRef.off('value', _dedTrCb);
+    _dedLedRef = _dedTrRef = null; _dedLedger = _dedTrAll = null;
+  }
+}
+function dedNetDirty(){ _dedVer++; clearTimeout(_dedUiT); _dedUiT = setTimeout(dedNetUi, 350); }
+function dedNetCompute(){
+  var N = _dedNet;
+  N.t = Date.now(); N.cats = S.allCats; N.idx = S_cmdIndex; N.ver = _dedVer; N.key = S_ded.mode+'|'+S_ded.since;
+  N.byRk = {}; N.byItem = {}; N.orphan = {};
+  N.ready = dedNetOn() && _dedLedger !== null && _dedTrAll !== null && !!(S_cmdIndex && S_cmdIndex.idBySiteCmd);
+  if(!N.ready) return;
+  var alive = {}; Object.keys(S_cmdIndex.byId || {}).forEach(function(k){ alive[k] = 1; });
+  var trs = {}; Object.keys(_dedTrAll).forEach(function(k){ if(dedTrOk(_dedTrAll[k])) trs[k] = _dedTrAll[k]; });
+  var tot = dedTotals(_dedLedger, trs, alive, S_ded.since); N.byRk = tot;
+  var prim = {};
+  dedAllItems().forEach(function(x){
+    if(!x.item.refIso) return;
+    var rk = dedRk(x.item.refIso), key = x.cat.id+'/'+x.item.id;
+    if(!prim[rk] || key < prim[rk].key) prim[rk] = {key:key, id:x.item.id};
+  });
+  Object.keys(tot).forEach(function(rk){ if(prim[rk]) N.byItem[prim[rk].id] = tot[rk].net; else N.orphan[rk] = tot[rk]; });
+  // dernier mouvement par composant (commande la plus récente qui l'a déduit)
+  var last = {};
+  Object.keys(_dedLedger).forEach(function(cid){
+    var e = _dedLedger[cid], c = S_cmdIndex.byId[cid]; if(!e || !c || !e.fmts || !(e.at >= (S_ded.since||0))) return;
+    var q = {}; Object.keys(e.fmts).forEach(function(fk){ var cs = e.fmts[fk].cons || {}; Object.keys(cs).forEach(function(rk){ if(cs[rk].qty > 0) q[rk] = dedRound((q[rk]||0) + cs[rk].qty); }); });
+    Object.keys(q).forEach(function(rk){ if(!last[rk] || e.at > last[rk].at) last[rk] = {at:e.at, cmd:c.cmd||'', qty:q[rk]}; });
+  });
+  N.lastItem = {}; Object.keys(last).forEach(function(rk){ if(prim[rk]) N.lastItem[prim[rk].id] = last[rk]; });
+}
+function dedLastTxt(item){
+  if(!item || !item.id || S_ded.mode !== 'reel') return '';
+  var N = dedNetGet(); var l = N.ready && N.lastItem && N.lastItem[item.id]; if(!l) return '';
+  var d = new Date(l.at), now = new Date(), same = d.toDateString() === now.toDateString();
+  var t = same ? String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0') : String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+  return 'dernier : −'+l.qty.toLocaleString('fr-FR')+' · cmd '+l.cmd+' · '+t;
+}
+function dedNetGet(){
+  var N = _dedNet;
+  if(N.cats !== S.allCats || N.idx !== S_cmdIndex || N.ver !== _dedVer || N.key !== S_ded.mode+'|'+S_ded.since || Date.now() - N.t > 5000) dedNetCompute();
+  return _dedNet;
+}
+// Déduction nette (≤ 0 en général) à ajouter au stock enregistré de cet article ; 0 si pas en mode réel, pas de réf., ou calcul pas prêt
+function dedItemAdj(item){
+  if(!item || !item.id || S_ded.mode !== 'reel') return 0;
+  var N = dedNetGet(); if(!N.ready) return 0;
+  var a = N.byItem[item.id]; if(a == null) return 0;
+  return dedRound(a - dedOffV(item));
+}
+function dedOffV(item){ return (item && item.dedOff && item.dedOff.s === S_ded.since) ? (item.dedOff.v || 0) : 0; }
+// Stock enregistré moins ce qu'un comptage a déjà absorbé : base à laquelle s'ajoute le calcul du registre (alerte stock insuffisant, tableau admin)
+function dedBasePcs(item){ return itemTotalPieces(item) - dedOffV(item); }
+// Valeur à écrire dans item.dedOff quand on RÉÉCRIT le stock d'un article en absolu. undefined = calcul pas prêt (ne rien écrire) ; null = rien à mémoriser
+function dedOffFor(iid){
+  if(!dedNetOn()) return null;
+  var N = dedNetGet(); if(!N.ready) return undefined;
+  var a = N.byItem[iid]; if(a == null) return null;
+  return {v:dedRound(a), s:S_ded.since};
+}
+// Rafraîchit les écrans stock quand le calcul change (production d'un collègue) : seulement si les chiffres ont réellement bougé
+function dedNetUi(){
+  var N = dedNetGet(), sig = S_ded.mode+'|'+S_ded.since+'|'+(N.ready ? JSON.stringify(N.byItem) : '-');
+  if(sig === _dedUiSig) return;
+  _dedUiSig = sig;
+  try{
+    try{ updateAlertesBadge(); }catch(e){}
+    if(curTab === 'atelier' || curTab === 'reserve') renderZone(curTab);
+    if(curTab === 'alertes') renderAlertes();
+    var vd = document.getElementById('view-detail');
+    if(vd && vd.classList.contains('active') && catId){ var cat = gc(catId); if(cat){ renderDet(cat); renderDetItems(cat); renderRecipes(cat); } }
+    if(curTab === 'journal' && typeof renderStockLog === 'function') renderStockLog();
+  }catch(e){}
+}
+//DED-NET-END
 // ── Couche Firebase : écriture du registre (test ou ombre). Jamais de modification du stock réel. ──
-function dedModeOn(){ return S_ded.mode === 'test' || S_ded.mode === 'ombre'; }
+function dedModeOn(){ return S_ded.mode === 'test' || S_ded.mode === 'ombre' || S_ded.mode === 'reel'; }
+// Le mode RÉEL et l'OMBRE partagent le même registre (deduction/) : passer de l'un à l'autre ne perd rien.
+function dedLedgerMode(){ return S_ded.mode === 'test' ? 'test' : 'ombre'; }
+function dedTrOk(t){ if(!t || t.statut !== 'valide') return false; var m = t.mode === 'reel' ? 'ombre' : t.mode; return m === dedLedgerMode(); }
 function dedPath(){ return S_ded.mode === 'test' ? 'deductionTest' : 'deduction'; }
 function startDedListener(){
   db.ref('settings/deduction').on('value', function(snap){
     var v = snap.val() || {};
-    S_ded = {mode:(v.mode==='test'||v.mode==='ombre') ? v.mode : 'off', since:v.since||0, by:v.by||'', at:v.at||0};
+    S_ded = {mode:(v.mode==='test'||v.mode==='ombre'||v.mode==='reel') ? v.mode : 'off', since:v.since||0, by:v.by||'', at:v.at||0};
+    try{ dedNetAttach(); dedNetDirty(); }catch(e){}
     var tb = document.getElementById('ded-tr-btn'); if(tb) tb.style.display = dedModeOn() ? '' : 'none';
     try{ dedStockBannerUpdate(); }catch(e){}
     if(typeof dedAdminRender === 'function') dedAdminRender();
@@ -22798,9 +23022,12 @@ function dedSync(cmdId){
 // Démarrage (ou redémarrage) : photo de ce qui est déjà produit sur les commandes récentes = base de départ
 function dedStart(mode){
   if(!iAm) return;
-  var label = mode === 'test' ? 'TEST (avant inventaire)' : 'OMBRE (après inventaire)';
-  document.getElementById('cf-title').textContent = '🧮 Démarrer le mode '+(mode==='test'?'test':'ombre');
-  document.getElementById('cf-msg').textContent = 'Démarrer le mode '+label+' ? Le registre de ce mode est remis à zéro et part de la production déjà faite aujourd\'hui. Le stock réel n\'est jamais modifié.';
+  if(S_ded.mode === 'reel'){ toast('Le mode réel est en cours : redémarrer remettrait les déductions à zéro et le stock affiché remonterait. Repasse d\'abord en ombre ou arrête.', 1); return; }
+  var label = mode === 'test' ? 'TEST (avant inventaire)' : mode === 'reel' ? 'RÉEL (après inventaire)' : 'OMBRE (après inventaire)';
+  document.getElementById('cf-title').textContent = '🧮 Démarrer le mode '+(mode==='test'?'test':mode==='reel'?'réel':'ombre');
+  document.getElementById('cf-msg').textContent = mode === 'reel'
+    ? 'Démarrer le mode RÉEL ? Le registre est remis à zéro et part de la production déjà faite aujourd\'hui. Le stock affiché de chaque composant devient : stock enregistré (l\'inventaire appliqué) moins ce que les commandes déduisent à partir de maintenant. Le stock enregistré n\'est jamais modifié, tu peux repasser en ombre à tout moment. Vérifie que l\'inventaire est bien appliqué avant.'
+    : 'Démarrer le mode '+label+' ? Le registre de ce mode est remis à zéro et part de la production déjà faite aujourd\'hui. Le stock réel n\'est jamais modifié.';
   var b = document.querySelector('#m-confirm .btn.bdan'); if(b){ b.textContent = 'Oui, démarrer'; b.style.background = 'var(--grn)'; b.style.color = '#000'; }
   cfCb = function(){
     cm('m-confirm'); if(b){ b.textContent = 'Oui, confirmer'; b.style.background = 'var(--red)'; b.style.color = '#fff'; }
@@ -22823,14 +23050,36 @@ function dedStart(mode){
         return fbs(path, Object.keys(upd).length ? upd : null).then(function(){ return Object.keys(upd).length; });
       });
     }).then(function(n){
-      return fbs('settings/deduction', {mode:mode, since:since, at:since, by:getMyName()}).then(function(){ toast('✅ Mode '+mode+' démarré ('+n+' commandes en base)'); dedAdminRender(true); });
+      return fbs('settings/deduction', {mode:mode, since:since, at:since, by:getMyName()}).then(function(){ toast('✅ Mode '+(mode==='reel'?'réel':mode)+' démarré ('+n+' commandes en base)'); dedAdminRender(true); });
     }).catch(function(e){ toast('⚠️ Échec : '+(e&&e.message||e), 1); });
   };
   om('m-confirm');
 }
 function dedStop(){
   if(!iAm) return;
-  fbu('settings/deduction', {mode:'off', at:Date.now(), by:getMyName()}).then(function(){ toast('⏸️ Déduction arrêtée (les données sont conservées)'); });
+  var go = function(){ fbu('settings/deduction', {mode:'off', at:Date.now(), by:getMyName()}).then(function(){ toast('⏸️ Déduction arrêtée (les données sont conservées)'); }); };
+  if(S_ded.mode !== 'reel'){ go(); return; }
+  document.getElementById('cf-title').textContent = '⏸ Arrêter le mode réel ?';
+  document.getElementById('cf-msg').textContent = 'Le stock affiché revient au stock enregistré (sans les déductions des commandes). Les déductions restent dans le registre mais ne sont plus appliquées. Les alertes de stock bas se recalculent aussi.';
+  var b = document.querySelector('#m-confirm .btn.bdan'); if(b){ b.textContent = 'Oui, arrêter'; }
+  cfCb = function(){ cm('m-confirm'); if(b){ b.textContent = 'Oui, confirmer'; } go(); };
+  om('m-confirm');
+}
+// Ombre <-> réel SANS toucher au registre (rien n'est perdu dans les deux sens)
+function dedSetMode(mode){
+  if(!iAm) return;
+  if(mode === 'reel' && S_ded.mode !== 'ombre'){ toast('Le mode ombre doit être en cours (ou utilise « Démarrer en réel »)', 1); return; }
+  if(mode === 'ombre' && S_ded.mode !== 'reel') return;
+  document.getElementById('cf-title').textContent = mode === 'reel' ? '✅ Passer en mode réel ?' : '↩︎ Repasser en ombre ?';
+  document.getElementById('cf-msg').textContent = mode === 'reel'
+    ? 'Le stock affiché de chaque composant devient : stock enregistré moins tout ce que les commandes ont déduit depuis le démarrage de l\'ombre. Le stock enregistré n\'est jamais modifié, tu peux repasser en ombre à tout moment.'
+    : 'Le stock affiché revient au stock enregistré. Le registre des déductions est conservé tel quel : tu pourras repasser en réel sans rien perdre.';
+  var b = document.querySelector('#m-confirm .btn.bdan'); if(b){ b.textContent = 'Oui, continuer'; b.style.background = 'var(--grn)'; b.style.color = '#000'; }
+  cfCb = function(){
+    cm('m-confirm'); if(b){ b.textContent = 'Oui, confirmer'; b.style.background = 'var(--red)'; b.style.color = '#fff'; }
+    fbu('settings/deduction', {mode:mode, at:Date.now(), by:getMyName()}).then(function(){ toast(mode === 'reel' ? '✅ Mode réel activé' : '↩︎ Retour en mode ombre'); dedAdminRender(true); }).catch(function(e){ toast('⚠️ Échec : '+(e&&e.message||e), 1); });
+  };
+  om('m-confirm');
 }
 function dedResyncAll(){
   if(!iAm || !dedModeOn()) return;
@@ -22951,7 +23200,7 @@ function dedTransferSave(){
   if(!refs[from] || !refs[to]){ err('Référence inconnue : '+(!refs[from] ? from : to)+' (elle doit exister dans le stock avec sa Réf. ISOCOM).'); return; }
   var auto = dedCanValidate() && dedModeOn(), now = Date.now();
   var t = {at:now, by:getMyName(), from:from, to:to, qty:q, motif:v('ded-t-motif'), statut:auto ? 'valide' : 'attente'};
-  if(auto){ t.vby = getMyName(); t.vat = now; t.mode = S_ded.mode; }
+  if(auto){ t.vby = getMyName(); t.vat = now; t.mode = dedLedgerMode(); }
   fbs('stockTransfers/'+gid(), t).then(function(){
     cm('m-esup'); toast(auto ? '✅ '+q+' pcs : '+from+' → '+to : '📨 Mouvement envoyé pour validation'); dedAdminRender(true);
   }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
@@ -22959,7 +23208,7 @@ function dedTransferSave(){
 function dedTransferDecide(id, ok){
   if(!dedCanValidate()){ toast('Réservé à la direction', 1); return; }
   if(ok && !dedModeOn()){ toast('Démarre d\'abord le mode test ou ombre pour valider', 1); return; }
-  var now = Date.now(), u = ok ? {statut:'valide', vby:getMyName(), vat:now, mode:S_ded.mode} : {statut:'refuse', vby:getMyName(), vat:now};
+  var now = Date.now(), u = ok ? {statut:'valide', vby:getMyName(), vat:now, mode:dedLedgerMode()} : {statut:'refuse', vby:getMyName(), vat:now};
   fbu('stockTransfers/'+id, u).then(function(){ toast(ok ? '✅ Mouvement validé' : 'Mouvement refusé'); dedAdminRender(true); });
 }
 
@@ -23014,12 +23263,14 @@ function dedAdminDraw(){
   var el = document.getElementById('admin-ded-body'); if(!el) return;
   var d = _dedAdminData || {ledger:{}, tr:{}, cmds:{}}, on = dedModeOn();
   var btn = 'padding:8px 12px;border-radius:8px;border:none;font-weight:700;font-size:.8rem;cursor:pointer;margin:0 6px 6px 0';
-  var h = '<div style="margin-bottom:10px;font-size:.85rem"><b>État :</b> '+(S_ded.mode==='test' ? '<span style="color:var(--acc)">● TEST (avant inventaire)</span>' : S_ded.mode==='ombre' ? '<span style="color:var(--grn)">● OMBRE (après inventaire)</span>' : '<span style="color:var(--mut)">○ Arrêtée</span>')+
+  var h = '<div style="margin-bottom:10px;font-size:.85rem"><b>État :</b> '+(S_ded.mode==='test' ? '<span style="color:var(--acc)">● TEST (avant inventaire)</span>' : S_ded.mode==='reel' ? '<span style="color:#ea580c">● RÉEL (stock affiché = stock enregistré moins les déductions)</span>' : S_ded.mode==='ombre' ? '<span style="color:var(--grn)">● OMBRE (après inventaire)</span>' : '<span style="color:var(--mut)">○ Arrêtée</span>')+
     (S_ded.since ? ' <span style="color:var(--mut);font-size:.74rem">depuis le '+new Date(S_ded.since).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span>' : '')+'</div>';
   if(iAm){
-    h += '<button style="'+btn+'background:var(--acc);color:#000" onclick="dedStart(\'test\')">'+(S_ded.mode==='test'?'↺ Redémarrer le test':'▶ Démarrer le test')+'</button>'+
-      '<button style="'+btn+'background:var(--grn);color:#000" onclick="dedStart(\'ombre\')">'+(S_ded.mode==='ombre'?'↺ Redémarrer l\'ombre':'▶ Démarrer l\'ombre (après inventaire)')+'</button>'+
-      (on ? '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedResyncAll()">🔄 Recalculer</button><button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedStop()">⏸ Arrêter</button>' : '');
+    var isReel = S_ded.mode === 'reel';
+    // Deux états seulement : désactivée / activée (= mode réel). Test et ombre restent dans le code mais ne sont plus proposés.
+    h += (isReel
+      ? '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedResyncAll()">🔄 Recalculer</button><button style="'+btn+'background:var(--red);color:#fff" onclick="dedStop()">⏸ Désactiver</button>'
+      : '<button style="'+btn+'background:#ea580c;color:#fff" onclick="dedStart(\'reel\')">▶ Activer la déduction (après l\'inventaire)</button>'+(on ? '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedStop()">⏸ Désactiver</button>' : ''));
   }
   h += '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedOpenTransfer()">🔁 Mouvement entre références</button>'+
     '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedRecipesPrint()">📄 Fiche des recettes (PDF)</button>'+
@@ -23050,11 +23301,11 @@ function dedAdminDraw(){
   if(ignU.length) h += '<div style="font-size:.74rem;margin-top:8px;color:var(--mut)"><b>Ignorés dans Produits &amp; composants mais commandés récemment (rien déduit) :</b> '+esc(ignU.map(function(r){ return r.label; }).join(', '))+'</div>';
   // Totaux
   var alive = {}; Object.keys(d.cmds).forEach(function(k){ alive[k] = 1; });
-  var trs = {}; Object.keys(d.tr).forEach(function(k){ var t = d.tr[k]; if(t && t.statut === 'valide' && t.mode === S_ded.mode) trs[k] = t; });
+  var trs = {}; Object.keys(d.tr).forEach(function(k){ var t = d.tr[k]; if(dedTrOk(t)) trs[k] = t; });
   var tot = dedTotals(d.ledger, trs, alive, S_ded.since), keys = Object.keys(tot).sort();
-  var stock = {}; dedAllItems().forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock[k] = (stock[k]||0) + itemTotalPieces(r.item); });
+  var stock = {}; dedAllItems().forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock[k] = (stock[k]||0) + dedBasePcs(r.item); });
   var stock2 = {}; dedAllItems('res').forEach(function(r){ var k = dedRk(r.item.refIso); if(r.item.refIso) stock2[k] = (stock2[k]||0) + itemTotalPieces(r.item); });
-  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Déduction '+(S_ded.mode==='test'?'de test':'ombre')+' '+(_dedView==='cmd' ? 'par commande' : 'par référence')+' (pièces)</div>';
+  h += '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">Déduction '+(S_ded.mode==='test'?'de test':S_ded.mode==='reel'?'réelle':'ombre')+' '+(_dedView==='cmd' ? 'par commande' : 'par référence')+' (pièces)</div>';
   var _tg = 'padding:6px 12px;border-radius:99px;border:1.5px solid var(--brd);font-weight:700;font-size:.76rem;cursor:pointer;margin:0 6px 8px 0;';
   h += '<div><button style="'+_tg+(_dedView!=='cmd' ? 'background:var(--acc);color:#000;border-color:var(--acc)' : 'background:var(--sur);color:var(--txt)')+'" onclick="dedSetView(\'ref\')">Par référence</button>'+
     '<button style="'+_tg+(_dedView==='cmd' ? 'background:var(--acc);color:#000;border-color:var(--acc)' : 'background:var(--sur);color:var(--txt)')+'" onclick="dedSetView(\'cmd\')">Par commande</button></div>';
@@ -23064,7 +23315,7 @@ function dedAdminDraw(){
     h += '<div style="overflow:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:.74rem"><tr style="color:var(--mut);text-align:right"><th style="text-align:left">Réf.</th><th>Déduit</th><th>Réservé</th><th>Mvts</th><th>Stock BAT 1</th><th>Dispo BAT 1</th><th>BAT 2</th></tr>'+
       keys.map(function(k){ var r = tot[k], st = stock[k], mv = dedRound(r.tin - r.tout), dis = st==null ? null : dedRound(st + r.dispo);
         return '<tr style="border-top:1px solid var(--brd);text-align:right"><td style="text-align:left"><a href="#" data-ref="'+esc(r.ref)+'" onclick="dedRefPick(this.dataset.ref);return false" style="color:inherit;text-decoration:underline dotted">'+esc(r.ref)+'</a></td><td>'+(r.ded?'−'+r.ded.toLocaleString('fr-FR'):'0')+'</td><td>'+(r.res?r.res.toLocaleString('fr-FR'):'0')+'</td><td>'+(mv>0?'+':'')+mv.toLocaleString('fr-FR')+'</td><td>'+(st==null?'n/a':st.toLocaleString('fr-FR'))+'</td><td style="font-weight:800;color:'+((dis!=null && dis<0)?'var(--red)':'var(--txt)')+'">'+(dis==null?'n/a':dis.toLocaleString('fr-FR'))+'</td><td>'+(stock2[k]||0).toLocaleString('fr-FR')+'</td></tr>'; }).join('')+'</table></div>'+
-      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo BAT 1 = stock BAT 1 − déduit − réservé ± mouvements ; BAT 2 = stock de la réserve (réassort possible). Réservé = ce qu\'il reste à produire sur les commandes ajoutées. Clique sur une référence pour voir les commandes qui l\'ont déduite.</div>';
+      '<div style="font-size:.7rem;color:var(--mut);margin-top:4px">Dispo BAT 1 = stock BAT 1 − déduit − réservé ± mouvements (en mode réel, le stock affiché dans Stock = stock BAT 1 − déduit ± mouvements, sans le réservé) ; BAT 2 = stock de la réserve (réassort possible). Réservé = ce qu\'il reste à produire sur les commandes ajoutées. Clique sur une référence pour voir les commandes qui l\'ont déduite.</div>';
   }
   var miss = [];
   Object.keys(d.ledger).forEach(function(cid){ if(!alive[cid]) return; var fm = (d.ledger[cid].fmts||{}); Object.keys(fm).forEach(function(fk){ if(fm[fk].miss && (fm[fk].good>0 || fm[fk].defects || fm[fk].ord>0)) miss.push((d.cmds[cid].cmd||cid)+' : '+fm[fk].label); }); });
@@ -23226,7 +23477,7 @@ function dedAuditCopy(){
 // La commande est toujours ajoutée. En mode OMBRE : pop-up pour la personne qui dépiaute + bandeau pour l'admin et la direction.
 // En mode TEST : pop-up et bandeau réservés à l'admin (le temps de vérifier que les chiffres sont justes).
 // commandes/{id}/stockAlert = {at, by, fmts:[{label, qty, miss:[{ref,besoin,dispo,manque}]}], ok:[labels], vu:{by,at}}
-function dedStockCanSee(){ return S_ded.mode === 'ombre' ? !!(iAm) : S_ded.mode === 'test' ? !!iAm : false; }
+function dedStockCanSee(){ return (S_ded.mode === 'ombre' || S_ded.mode === 'reel' || S_ded.mode === 'test') ? !!iAm : false; }
 function dedStockHtml(al, intro){
   var h = intro ? '<div style="font-size:.86rem;margin-bottom:10px">'+intro+'</div>' : '';
   (al.fmts||[]).forEach(function(f){
@@ -23246,9 +23497,9 @@ function dedCheckStock(id, data){
   Promise.all([fbg(dedPath()), fbg('stockTransfers')]).then(function(r){
     var ledger = r[0].val() || {}, tr = r[1].val() || {}; delete ledger[id];
     var alive = {}; Object.keys((S_cmdIndex && S_cmdIndex.byId) || {}).forEach(function(k){ if(k !== id) alive[k] = 1; });
-    var trs = {}; Object.keys(tr).forEach(function(k){ var t = tr[k]; if(t && t.statut === 'valide' && t.mode === S_ded.mode) trs[k] = t; });
+    var trs = {}; Object.keys(tr).forEach(function(k){ var t = tr[k]; if(dedTrOk(t)) trs[k] = t; });
     var tot = dedTotals(ledger, trs, alive, S_ded.since), stock = {}, stock2 = {};
-    dedAllItems().forEach(function(x){ if(!x.item.refIso) return; var k = dedRk(x.item.refIso); stock[k] = (stock[k] || 0) + (itemTotalPieces(x.item) || 0); });
+    dedAllItems().forEach(function(x){ if(!x.item.refIso) return; var k = dedRk(x.item.refIso); stock[k] = (stock[k] || 0) + (dedBasePcs(x.item) || 0); });
     dedAllItems('res').forEach(function(x){ if(!x.item.refIso) return; var k = dedRk(x.item.refIso); stock2[k] = (stock2[k] || 0) + (itemTotalPieces(x.item) || 0); });
     var avail = {}; Object.keys(stock).forEach(function(k){ avail[k] = dedRound(stock[k] + (tot[k] ? tot[k].dispo : 0)); });
     var fm = (Array.isArray(data.formats) ? data.formats : Object.keys(data.formats).map(function(k){ return data.formats[k]; }))
@@ -23258,7 +23509,7 @@ function dedCheckStock(id, data){
     var al = {at:Date.now(), by:getMyName(), fmts:bad.map(function(x){ return {label:x.label, qty:x.qty, miss:x.miss}; })};
     var okl = res.filter(function(x){ return !x.miss.length; }).map(function(x){ return x.label; }); if(okl.length) al.ok = okl;
     fbs('commandes/'+id+'/stockAlert', al);
-    if(S_ded.mode === 'ombre' || iAm){
+    if(S_ded.mode === 'ombre' || S_ded.mode === 'reel' || iAm){
       var multi = res.length > 1, nom = data.nom || data.cmd || '', needCmd = al.fmts.some(function(f){ return f.miss.some(function(m){ return m.niveau === 'commander'; }); });
       esupOpenModal('⚠️ Stock insuffisant', dedStockHtml(al, 'La commande <b>'+esc(data.site||'')+' '+esc(data.cmd||'')+(nom && nom !== data.cmd ? ' ('+esc(nom)+')' : '')+'</b> est bien ajoutée, mais le stock de BAT 1 est insuffisant pour la produire'+(multi ? ' (commande à plusieurs formats : voir le détail par format)' : '')+'. <b>À signaler au responsable de production</b>'+(needCmd ? ' pour commander les composants (certains manquent aussi en BAT 2).' : ' : un réassort depuis BAT 2 suffit.'))+
         '<div class="macts" style="margin-top:10px"><button class="btn bsuc" onclick="cm(\'m-esup\')">OK, compris</button></div>');
@@ -23328,8 +23579,8 @@ function invcApplyPlan(lignes, fige, items){
     var ap = invcApplyBatches(l, it.unitPiece);
     if(ap.pcs !== (l.totalPcs || 0)){ plan.err.push({name:it.name, why:'total reconstruit ('+ap.pcs+') différent du total compté ('+(l.totalPcs||0)+')'}); return; }
     var before = itemTotalPieces(it.cur);
-    if(before === ap.pcs){ plan.same++; return; }
-    plan.ok.push({iid:it.iid, cid:it.cid, name:it.name, cat:it.cat, ap:ap, before:before, after:ap.pcs, cur:it.cur});
+    if(before === ap.pcs && !dedItemAdj(it.cur)){ plan.same++; return; }          // identique ET rien de déduit à absorber
+    plan.ok.push({iid:it.iid, cid:it.cid, name:it.name, cat:it.cat, ap:ap, before:itemStockPcs(it.cur), after:ap.pcs, cur:it.cur});
   });
   return plan;
 }
@@ -23367,14 +23618,18 @@ function invcApplyDo(){
   if(!v || String(v.value||'').trim().toUpperCase() !== 'APPLIQUER'){ toast('Tape APPLIQUER pour confirmer', 1); return; }
   var plan = invcApplyPlan(S_invc.lignes, S_invc.fige, invcApplyItems()), campId = S_invc.id, prevApp = S_invc.applique || null;
   if(!plan.ok.length){ cm('m-esup'); return; }
+  // Le comptage est le stock réel : ce que la déduction avait déjà retiré est dans le comptage, on l'absorbe pour ne pas le déduire deux fois
+  var offs = {}, offBad = false;
+  plan.ok.forEach(function(p){ var o = dedOffFor(p.iid); if(o === undefined) offBad = true; offs[p.iid] = o; });
+  if(offBad){ toast('Calcul de la déduction en cours, réessaie dans un instant', 1); return; }
   _invcApplying = true; var go = document.getElementById('invc-apl-go'); if(go){ go.disabled = true; go.textContent = '⏳ Application…'; }
   var done = {}, errs = 0;
   Promise.all(plan.ok.map(function(p){
     var prev = null;
     return fbtx('categories/'+p.cid+'/items/'+p.iid, function(cur){
       if(!cur) return cur;
-      prev = {q:cur.qty || 0, p:cur.ppc || null, b:(cur.batches && cur.batches.length) ? cur.batches : null};
-      return invcApplyBuild(cur, p.ap);
+      prev = {q:cur.qty || 0, p:cur.ppc || null, b:(cur.batches && cur.batches.length) ? cur.batches : null, o:cur.dedOff || null};
+      return Object.assign(invcApplyBuild(cur, p.ap), {dedOff:offs[p.iid]});
     }).then(function(res){
       if(!res.committed || !prev){ errs++; return; }
       var nw = res.snapshot.val();
@@ -23408,6 +23663,7 @@ function invcApplyUndo(){
         curQ = cur.qty || 0;
         var nxt = Object.assign({}, cur, {qty:it.av.q});
         if(it.av.p != null) nxt.ppc = it.av.p;
+        if(it.av.o) nxt.dedOff = it.av.o; else delete nxt.dedOff;
         if(it.av.b) nxt.batches = it.av.b; else delete nxt.batches;
         nxt.lastActivity = {action:'restaurés (annulation inventaire)', qty:it.av.q || 0, at:Date.now(), note:null};
         return nxt;
@@ -27040,7 +27296,7 @@ function dashCalcSynthese(commandes, reprints, cats, opts){
       (cat[dbp]||[]).forEach(function(item){
         if(isLowStock(item)){
           lowStock++;
-          if(itemTotalPieces(item)<=0) outOfStock++;
+          if(itemStockPcs(item)<=0) outOfStock++;
         }
       });
     });
