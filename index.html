@@ -2178,7 +2178,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.17-2200';
+var APP_VERSION = '2026.12.17-2300';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3158,7 +3158,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
-  {n:171, d:'17/12/2026', tag:'admin', t:'Responsable de pôle numérique', x:'Admin › Droits : une case « Responsable du pôle numérique » donne un accès dédié dans Admin › Réglages (commandes, références et familles de stock, machines du pôle), limité aux éléments du pôle numérique.'},
+  {n:171, d:'17/12/2026', tag:'admin', t:'Responsable de pôle numérique', x:'Admin › Droits : une case « Responsable du pôle numérique » donne un accès dédié dans Admin › Réglages (commandes, références et familles de stock, machines, codes formats et lignes oubliées du pôle), limité aux éléments du pôle numérique.'},
   {n:170, d:'17/12/2026', tag:'admin', t:'Réglages › Outils & base : « Corriger une commande »', x:'Un seul module pour corriger une commande : tu la cherches une fois, puis tu choisis changer le format, corriger la quantité, forcer le statut ou clôturer en l\'état. Les anciens outils restent en dessous le temps de tester.'},
   {n:169, d:'17/12/2026', tag:'sav', t:'SAV à refaire en production', x:'Dans la déclaration d\'un SAV, « À refaire en production » crée une commande liée « N° SAV » (quantité à refaire par format, date de départ, pièces récupérées non déduites du stock). Elle suit le cycle normal : dépiautage, production, contrôle, expédition avec son propre suivi. Ses pièces ne comptent pas dans les stats de défectueux.'},
   {n:168, d:'17/12/2026', tag:'admin', t:'Nouveau droit : peut retirer du stock', x:'Dans Admin › Droits, sous « Peut ajouter des cartons », une case « Peut retirer du stock » masque le bouton − et bloque le retrait quand elle est décochée. Les comptes existants gardent le droit tant que la case n\'a pas été décochée.'},
@@ -12996,8 +12996,9 @@ function rptPosteOfLine(l){
 // Clé de total d'une ligne : 'stk' pour un sticker, sinon sa section.
 function rptSecKey(l){ return (l && l.sec === 'sub' && rptPosteOfLine(l) === 'stk') ? 'stk' : ((l && l.sec) || 'semi'); }
 function fmtPosteSet(code, poste, quiet){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   code = String(code||'').trim().toUpperCase(); if(!code) return;
+  if(!paFmtOk(code)) return;
   var pr = (poste === 'stk')
     ? fbs('formatPostes/'+fmtKey(code), {code:code, poste:'stk', at:Date.now(), by:getMyName()})
     : fbd('formatPostes/'+fmtKey(code));
@@ -13021,9 +13022,9 @@ function fmtNewPoleChanged(){
 }
 // Ajout de plusieurs codes d'un coup (collés depuis un tableur, un par ligne). Un code déjà dans le pôle numérique reçoit seulement son poste.
 function addCustomFormatsBulk(){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   var ta = document.getElementById('cf-bulk'); if(!ta) return;
-  var pole = document.getElementById('cf-new-pole').value;
+  var pole = iPA() ? 'numerique' : document.getElementById('cf-new-pole').value;
   var poste = (pole === 'numerique') ? ((document.getElementById('cf-new-poste')||{}).value || 'sub') : 'sub';
   var seen = {}, codes = [];
   ta.value.split(/[\r\n;]+/).forEach(function(x){
@@ -13043,12 +13044,12 @@ function addCustomFormatsBulk(){
   toast('✅ '+nAdd+' code(s) ajouté(s)'+(nPoste?', '+nPoste+' poste(s) mis à jour':'')+(nOther.length?' · '+nOther.length+' déjà dans un autre pôle (ignorés : '+nOther.slice(0,3).join(', ')+(nOther.length>3?'…':'')+')':''), nOther.length && !nAdd && !nPoste ? 1 : 0);
 }
 function addCustomFormat(){
-  if(!iAm) return;
+  if(!admOrPA()) return;
   var codeEl = document.getElementById('cf-new-code');
   var poleEl = document.getElementById('cf-new-pole');
   var code = codeEl.value.trim().toUpperCase();
   if(!code){ toast('Code du format obligatoire',1); return; }
-  var pole = poleEl.value;
+  var pole = iPA() ? 'numerique' : poleEl.value;
   if(fmtPoleOf(code)){ toast('Ce code existe déjà ('+fmtPoleLabel(fmtPoleOf(code))+')',1); return; }
   fmtAddOne(code, pole);
   if(pole === 'numerique' && ((document.getElementById('cf-new-poste')||{}).value) === 'stk') fmtPosteSet(code, 'stk', true);
@@ -13058,7 +13059,7 @@ function addCustomFormat(){
 }
 function fmtPoleLabel(p){ return p==='numerique'?'Pôle numérique':(p==='presentoir'?'Présentoir':'Badges / Magnets'); }
 function fmtMove(code, pole){
-  if(!iAm) return;
+  if(!iAm) return;   // changer un code de pôle touche l'autre pôle : admin seulement
   var orig = fmtOrigPole(code);
   var cust = S_customFormats.filter(function(f){ return (f.code||'').trim().toUpperCase()===code; });
   if(!orig && cust.length && !S_formatOverrides.some(function(o){ return (o.code||'').toUpperCase()===code; })){
@@ -13072,7 +13073,7 @@ function fmtMove(code, pole){
   toast('✅ '+code+' → '+fmtPoleLabel(pole));
 }
 function fmtRemove(code){
-  if(!iAm) return;
+  if(!admOrPA() || !paFmtOk(code)) return;
   document.getElementById('cf-title').textContent = '🗑️ Retirer ce code ?';
   document.getElementById('cf-msg').textContent = 'Retirer "'+code+'" de la base des formats ? Une commande qui l\'utilise sera signalée comme format inconnu.';
   var cfBtn = document.querySelector('#m-confirm .btn.bdan');
@@ -13092,6 +13093,7 @@ function renderCustomFormatsList(){
   var tabs = document.getElementById('fp-tabs');
   if(!el || !tabs) return;
   var defs = [['numerique','🖥️ Numérique',DIGITAL_FORMATS],['presentoir','📦 Présentoirs',PRESENTOIR_FORMATS],['badges','🏅 Badges / Magnets',PRODUCT_FORMATS]];
+  if(iPA()){ defs = [defs[0]]; fpTab = 'numerique'; var pe0 = document.getElementById('cf-new-pole'); if(pe0){ pe0.value = 'numerique'; pe0.style.display = 'none'; } fmtNewPoleChanged(); }
   tabs.innerHTML = defs.map(function(d){
     var on = d[0]===fpTab;
     return '<button onclick="fmtSetTab(\''+d[0]+'\')" style="padding:7px 12px;border-radius:99px;border:1.5px solid '+(on?'var(--acc)':'var(--brd)')+';background:'+(on?'var(--acc)':'var(--sur)')+';color:'+(on?'#000':'var(--txt)')+';font-weight:700;font-size:.8rem;cursor:pointer">'+d[1]+' ('+d[2].length+')</button>';
@@ -13115,9 +13117,9 @@ function renderCustomFormatsList(){
         ? '<select onchange="fmtPosteSet(\''+ce+'\',this.value)" title="Poste du rapport de production" style="background:var(--card);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.75rem;padding:5px 4px">'+
             '<option value="sub"'+(numPosteOf(c)==='sub'?' selected':'')+'>🖨️ Sublimation</option><option value="stk"'+(numPosteOf(c)==='stk'?' selected':'')+'>🏷️ Stickers</option></select>'
         : '')+
-      '<select onchange="fmtMove(\''+ce+'\',this.value)" style="background:var(--card);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.75rem;padding:5px 4px">'+
+      (iPA() ? '' : '<select onchange="fmtMove(\''+ce+'\',this.value)" style="background:var(--card);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);font-size:.75rem;padding:5px 4px">'+
         defs.map(function(d){ return '<option value="'+d[0]+'"'+(d[0]===fpTab?' selected':'')+'>'+d[1]+'</option>'; }).join('')+
-      '</select>'+
+      '</select>')+
       '<button onclick="fmtRemove(\''+ce+'\')" title="Retirer" style="border:none;background:none;color:var(--red);font-size:1.05rem;cursor:pointer;padding:2px 6px">🗑️</button>'+
     '</div>';
   }).join('');
@@ -18434,7 +18436,8 @@ function iPA(){ return !iAm && permsLoaded && !!me_perms && me_perms.poleAdmin =
 function admOrPA(){ return !!iAm || iPA(); }
 function paFamOk(f){ return !iPA() || (f && f[2] === 'numerique'); }                 // famille de stock du pôle ?
 function paCmdOk(c){ return !iPA() || !!(c && fmtChgList(c).some(function(x){ return (x.f.pole||'badges') === 'numerique'; })); }   // commande avec des produits du pôle ?
-var REG_PA_CARDS = [/Corriger une commande/, /Références de stock/, /Familles de stock/, /Machines/, /Fournisseurs/, /Prestataires/];
+var REG_PA_CARDS = [/Corriger une commande/, /Références de stock/, /Familles de stock/, /Machines/, /Fournisseurs/, /Prestataires/, /Formats par pôle/, /Lignes oubliées/];
+function paFmtOk(code){ return !iPA() || fmtPoleOf(String(code||'').trim().toUpperCase()) === 'numerique'; }
 function regApplyPA(){
   var pa = iPA(), host = document.getElementById('reg-cards'); if(!host) return;
   try{ document.body.classList.toggle('pa-mode', pa); }catch(e){}
@@ -20725,7 +20728,7 @@ function corrOpen(id){
     '<div style="font-size:.8rem;margin-bottom:6px">Statut : <b>'+esc(forceStLbl(c.status)||c.status||'?')+'</b>'+(c.cloture&&c.cloture.at?' · 🔒 clôturée en l\'état':'')+(c.savOf?' · 🛠 commande SAV':'')+'</div>'+
     '<div style="font-size:.78rem;color:var(--mut);margin-bottom:4px">'+fmtChgList(c).map(function(x){ return esc(x.f.format)+' × '+esc(x.f.qty); }).join(' · ')+'</div>'+
     b('🔁 Changer le format','Remplacer un format par un autre (refusé si de la production existe déjà)',"fmtChgOpen('"+id+"')")+
-    (iPA() ? '' : b('✏️ Corriger la quantité commandée','Erreur de quantité sur un format',"admQtyCorrPrepareById('"+id+"')"))+
+    b('✏️ Corriger la quantité commandée','Erreur de quantité sur un format',"admQtyCorrPrepareById('"+id+"')")+
     b('✅ Forcer Terminée','Modifie directement le statut, en cas de blocage',"adminForceStatusById('"+id+"','done')")+
     b('⏳ Remettre en attente','Repasse la commande en attente',"adminForceStatusById('"+id+"','waiting')")+
     (iPA() ? '' : b('🔒 Clôturer en l\'état','Commande qui ne sera jamais produite en entier',"admCloturePrepareById('"+id+"')")));
@@ -26944,6 +26947,9 @@ function admForgottenRefresh(){
         out.push({esup:true, cmdId:cid, key:k, sid:sa.id, c:c, s:sa, name:uNames[ps.uid] || sa.by || '—', di:ps.di, hi:ps.hi, date:d.getTime()});
       });
     }
+    if(iPA()){   // Responsable de pôle : lignes de son pôle seulement (les étapes supplémentaires sont badges)
+      out = out.filter(function(o){ return !o.esup && o.l && fmtPoleOf(String(o.l.format||'').trim().toUpperCase()) === 'numerique'; });
+    }
     out.sort(function(a,b){ return a.date - b.date; });
     window._admForg = out;
     var cnt = document.getElementById('admin-forg-count');
@@ -26990,6 +26996,7 @@ function admForgottenFetch(o){
 }
 function admForgottenDone(i){
   var o = window._admForg[i]; if(!o) return;
+  if(iPA() && (o.esup || !o.l || fmtPoleOf(String(o.l.format||'').trim().toUpperCase()) !== 'numerique')) return;
   if(o.esup){
     var qe = parseInt(document.getElementById('admforg-q-'+i).value);
     if(!(qe > 0)){ toast('Saisis une quantité supérieure à 0', 1); return; }
@@ -27048,6 +27055,7 @@ function admForgottenDone(i){
 }
 function admForgottenDelete(i){
   var o = window._admForg[i]; if(!o) return;
+  if(iPA() && (o.esup || !o.l || fmtPoleOf(String(o.l.format||'').trim().toUpperCase()) !== 'numerique')) return;
   if(o.esup){
     document.getElementById('cf-title').textContent = 'Supprimer cette saisie ?';
     document.getElementById('cf-msg').textContent = esupLabel(o.key)+' · '+(o.c.nom||o.c.cmd||'')+' ('+o.name+') sera supprimée définitivement.';
@@ -27130,7 +27138,9 @@ function admQtyCorrPrepare(){
   });
 }
 // Correction de quantité d'UNE commande précise (utilisée aussi par le module « Corriger une commande »)
+function admQtyCorrOk(f){ return !!f && (iPA() ? (!f.pole || f.pole === 'numerique') && qtyIsNumFmt(f) : (qtyIsBadgeFmt(f) || qtyIsNumFmt(f))); }
 function admQtyCorrPrepareById(id){
+  if(!admOrPA()) return;
   fbg('commandes/'+id).then(function(sn){
     var cur = sn.val(); if(!cur){ toast('⚠️ Commande introuvable', 1); return; }
     var site = cur.site || '', cmd = cur.cmd || '';
@@ -27138,16 +27148,17 @@ function admQtyCorrPrepareById(id){
     var fm = c.formats || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(i){ return fm[i]; });
     c.formats = fm;
     qtyLoadLines(c).then(function(lines){
-      var st = qtyCommandeState(c, lines, {reprints:S_rp});
+      var stB = qtyCommandeState(c, lines, {reprints:S_rp}), stN = qtyCommandeState(c, lines, {reprints:S_rp, pole:'numerique'});
       var rows = '';
       fm.forEach(function(f, i){
-        if(!f || !qtyIsBadgeFmt(f)) return;
+        if(!f || !admQtyCorrOk(f)) return;
+        var st = qtyIsBadgeFmt(f) ? stB : stN;
         var k = qtyFmtKey(f.format), F = st.formats.filter(function(x){ return x.key===k; })[0];
         rows += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--brd)">'+
           '<div style="flex:1"><strong>'+esc(f.format||'—')+'</strong><br><span style="font-size:.75rem;color:var(--mut)">produit : '+(F?F.finished.toLocaleString('fr-FR'):0)+' · commandé : '+(parseInt(f.qty)||0).toLocaleString('fr-FR')+'</span></div>'+
           '<input type="number" min="1" inputmode="numeric" id="admqc-'+i+'" value="'+(parseInt(f.qty)||0)+'" style="width:100px;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);padding:7px;font-size:.9rem"></div>';
       });
-      if(!rows){ toast('Aucun format badges sur cette commande', 1); return; }
+      if(!rows){ toast('Aucun format modifiable sur cette commande', 1); return; }
       window._admQC = {id:id, c:c};
       esupOpenModal('✏️ '+site+' '+cmd, '<div style="font-size:.8rem;color:var(--mut);margin-bottom:6px">Nouvelle quantité commandée par format :</div>'+rows+
         '<div id="admqc-err" style="color:var(--red);font-size:.78rem;margin-top:6px"></div>'+
@@ -27156,6 +27167,7 @@ function admQtyCorrPrepareById(id){
   });
 }
 function admQtyCorrSave(){
+  if(!admOrPA()) return;
   var Q = window._admQC; if(!Q) return;
   var errEl = document.getElementById('admqc-err');
   // Relire la commande pour ne pas écraser une modification récente
@@ -27165,6 +27177,7 @@ function admQtyCorrSave(){
     var upd = {}, changes = [], now = Date.now(), by = getMyName();
     for(var i=0;i<fm.length;i++){
       var inp = document.getElementById('admqc-'+i); if(!inp) continue;
+      if(!admQtyCorrOk(fm[i])) continue;
       var nv = parseInt(inp.value), old = parseInt(fm[i].qty)||0;
       if(!(nv > 0)){ if(errEl) errEl.textContent = 'Quantité invalide pour '+(fm[i].format||'')+'.'; return; }
       if(nv === old) continue;
@@ -27176,8 +27189,10 @@ function admQtyCorrSave(){
     var c2 = Object.assign({id:Q.id}, cur, {formats: fm.map(function(f, i){
       var ch = changes.filter(function(x){ return x.i===i; })[0]; return ch ? Object.assign({}, f, {qty: ch.to}) : f; })});
     qtyLoadLines(c2).then(function(lines){
-      var st = qtyCommandeState(Object.assign({}, c2, {cloture:null}), lines, {reprints:S_rp});
-      var reopen = (cur.status === 'done') && !st.complete;
+      var c3 = Object.assign({}, c2, {cloture:null});
+      var hasB = (c3.formats||[]).some(qtyIsBadgeFmt), hasN = (c3.formats||[]).some(qtyIsNumFmt);
+      var complete = (!hasB || qtyCommandeState(c3, lines, {reprints:S_rp}).complete) && (!hasN || qtyCommandeState(c3, lines, {reprints:S_rp, pole:'numerique'}).complete);
+      var reopen = (cur.status === 'done') && !complete;
       if(reopen){ upd.status = 'in_progress'; if(cur.cloture) upd.cloture = null; }
       fbu('commandes/'+Q.id, upd).then(function(){
         cm('m-esup'); window._admQC = null;
