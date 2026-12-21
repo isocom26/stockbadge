@@ -2178,7 +2178,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.21-1640';
+var APP_VERSION = '2026.12.21-1730';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -9301,92 +9301,113 @@ function invcReportXlsx(){
 }
 
 // ── Vue « façon EBP » : EBP range les composants dans les produits finis (B75, MAG75, MIR75…), l'inventaire les compte séparément.
-// Calcul en lecture seule : on refabrique virtuellement les produits finis avec les composants comptés (badges d'abord, puis magnets,
-// puis miroirs, puis le reste), le solde reste en composants « en direct ». N'écrit rien dans la base.
+// Calcul en lecture seule, FORMAT PAR FORMAT : à partir des coques comptées, on refabrique virtuellement les produits finis avec les
+// composants comptés (badge, puis magnet, puis le reste du plus vendu au moins vendu), le solde reste en composants « en direct » et on
+// indique combien de coques manquent ou restent. Attaches aimantées (DMF) et crocos : hors calcul. N'écrit rien dans la base.
+function invcEbpSales(){   // quantités commandées par produit sur 12 mois, d'après les commandes chargées dans l'app
+  var out = {}, byId = (typeof S_cmdIndex !== 'undefined' && S_cmdIndex.byId) || {}, since = Date.now() - 365*86400000;
+  Object.keys(byId).forEach(function(id){
+    var c = byId[id]; if(!c || (c.createdAt && c.createdAt < since)) return;
+    var fm = c.formats || []; if(!Array.isArray(fm)) fm = Object.keys(fm).map(function(i){ return fm[i]; });
+    fm.forEach(function(f){ if(f && f.format){ var k = invcNormCode(f.format); out[k] = (out[k]||0) + (parseFloat(f.qty)||0); } });
+  });
+  return out;
+}
 function invcEbpCalc(){
-  var an = invcAnalyse(), eb = (S_invc && S_invc.ebp && S_invc.ebp.rows) || {};
-  var cnt = {}, counted = {}, pendingRefs = [];
+  var an = invcAnalyse(), eb = (S_invc && S_invc.ebp && S_invc.ebp.rows) || {}, sales = invcEbpSales();
+  var cnt = {}, counted = {}, grp = {}, pendingRefs = [];
   an.groups.forEach(function(g){
     if(!g.code) return;
-    counted[g.code] = 1;
+    counted[g.code] = 1; grp[g.code] = g;
     if(g.allDone) cnt[g.code] = (cnt[g.code]||0) + (g.counted||0); else pendingRefs.push(g.code);
   });
   var ebs = function(code){ var r = eb[fmtKey(code)]; return r && isFinite(r.s) ? r.s : 0; };
-  var rank = function(c){ return /^(B|BC|BL|BO|BR)\d/.test(c) ? 1 : (/^MAGO?\d/.test(c) ? 2 : (/^MIRO?\d/.test(c) ? 3 : 4)); };
-  // produits finis recomposables : composition validée, produit non compté lui-même dans l'app (sinon famille loupes/pins/décaps…)
+  var isB = function(c){ return /^(B|BC|BL|BO|BR)\d+[A-Z]{0,2}$/.test(c) && !/(SE|OLD)$/.test(c); };
+  var rank = function(c){ return isB(c) ? 1 : (/^MAGO?\d/.test(c) ? 2 : 3); };
+  var excluded = function(c){ return /DMF|CROC/.test(c); };
+  var shellOf = function(pr){ var c = pr.comps.filter(function(x){ return /COQUE/.test(x.ref); })[0] || pr.comps[0]; return c.ref; };
+  // produits finis recomposables : composition validée, produit non compté lui-même dans l'app (loupes, pins, IDBADGE…), hors DMF et crocos
   var prods = compValid().filter(function(pr){
-    return !counted[pr.code] && pr.comps.length && pr.comps.some(function(c){ return cnt[c.ref] != null; });
+    return !counted[pr.code] && !excluded(pr.code) && pr.comps.length && cnt[shellOf(pr)] != null;
   });
-  prods.sort(function(a,b){
-    return String(a.comps[0].ref).localeCompare(String(b.comps[0].ref)) || rank(a.code) - rank(b.code) || ebs(b.code) - ebs(a.code) || String(a.code).localeCompare(String(b.code));
-  });
+  var order = function(a,b){
+    return rank(a.code) - rank(b.code) || (sales[b.code]||0) - (sales[a.code]||0) || ebs(b.code) - ebs(a.code) || String(a.code).localeCompare(String(b.code));
+  };
   var rest = {}; Object.keys(cnt).forEach(function(k){ rest[k] = cnt[k]; });
-  var out = [];
-  // Allocation par ordre de priorité, au sein de chaque groupe de composants partagés (même coque), puis les groupes entre eux
-  prods.slice().sort(function(a,b){ return rank(a.code) - rank(b.code) || String(a.comps[0].ref).localeCompare(String(b.comps[0].ref)) || ebs(b.code) - ebs(a.code) || String(a.code).localeCompare(String(b.code)); })
-    .forEach(function(pr){
+  var byShell = {}, shells = [];
+  prods.forEach(function(pr){ var sh = shellOf(pr); if(!byShell[sh]){ byShell[sh] = []; shells.push(sh); } byShell[sh].push(pr); });
+  shells.sort();
+  var blocks = [], usedRefs = {};
+  shells.forEach(function(sh){
+    var list = byShell[sh].sort(order), rows = [], refs = {};
+    list.forEach(function(pr){
       var cap = Infinity, miss = [];
       pr.comps.forEach(function(c){
+        refs[c.ref] = 1;
         if(cnt[c.ref] == null){ miss.push(c.ref); cap = 0; return; }
         cap = Math.min(cap, Math.floor(Math.max(0, rest[c.ref]) / c.qty));
       });
       if(!isFinite(cap)) cap = 0;
       pr.comps.forEach(function(c){ if(cnt[c.ref] != null) rest[c.ref] = Math.round((rest[c.ref] - cap * c.qty) * 1000) / 1000; });
-      out.push({code:pr.code, comps:pr.comps, qty:cap, ebp:ebs(pr.code), miss:miss});
+      rows.push({code:pr.code, comps:pr.comps, qty:cap, ebp:ebs(pr.code), vendu:sales[pr.code]||0, miss:miss});
     });
-  out = out.filter(function(r){ return r.qty > 0 || r.ebp > 0; });
-  out.sort(function(a,b){ return String(a.comps[0].ref).localeCompare(String(b.comps[0].ref)) || rank(a.code) - rank(b.code) || ebs(b.code) - ebs(a.code) || String(a.code).localeCompare(String(b.code)); });
-  var usedRefs = {}; prods.forEach(function(pr){ pr.comps.forEach(function(c){ if(cnt[c.ref] != null) usedRefs[c.ref] = 1; }); });
-  var left = Object.keys(usedRefs).sort().map(function(ref){
-    var d = ebs(ref);
-    return {ref:ref, compte:cnt[ref], utilise:Math.round((cnt[ref]-rest[ref])*1000)/1000, reste:Math.round(rest[ref]*1000)/1000, ebpDirect:d};
-  }).filter(function(r){ return r.reste > 0 || r.ebpDirect !== 0; });
-  // Contrôle des composants partagés : besoin potentiel (chaque produit limité par ses AUTRES composants) comparé au compté
-  var chk = [];
-  Object.keys(usedRefs).sort().forEach(function(ref){
-    var users = prods.filter(function(pr){ return pr.comps.some(function(c){ return c.ref === ref; }); });
-    if(users.length < 2) return;
+    rows = rows.filter(function(r){ return r.qty > 0 || r.ebp > 0; });
+    // besoin en coques pour tout fabriquer : chaque produit limité par ses AUTRES composants
     var need = 0;
-    users.forEach(function(pr){
-      var cap = Infinity, qty = 1;
-      pr.comps.forEach(function(c){ if(c.ref === ref){ qty = c.qty; return; } if(cnt[c.ref] != null) cap = Math.min(cap, Math.floor(cnt[c.ref] / c.qty)); });
-      if(isFinite(cap)) need += cap * qty;
+    list.forEach(function(pr){
+      var cap = Infinity, q = 1;
+      pr.comps.forEach(function(c){ if(c.ref === sh){ q = c.qty; return; } if(cnt[c.ref] != null) cap = Math.min(cap, Math.floor(cnt[c.ref] / c.qty)); });
+      if(isFinite(cap)) need += cap * q;
     });
-    chk.push({ref:ref, compte:cnt[ref], besoin:need, ecart:Math.round((cnt[ref] - need)*1000)/1000, produits:users.map(function(u){ return u.code; }).join(', ')});
+    var left = Object.keys(refs).sort().filter(function(r){ return cnt[r] != null && !usedRefs[r]; }).map(function(ref){
+      usedRefs[ref] = 1;
+      return {ref:ref, compte:cnt[ref], utilise:Math.round((cnt[ref]-rest[ref])*1000)/1000, reste:Math.round(rest[ref]*1000)/1000, ebpDirect:ebs(ref)};
+    }).filter(function(r){ return r.reste > 0 || r.ebpDirect !== 0 || r.ref === sh; });
+    var g0 = grp[sh];
+    blocks.push({title:(g0 && g0.cat) || sh, shell:sh, coques:{compte:cnt[sh], ebp:(g0 && g0.ebp != null ? g0.ebp : ebs(sh)), besoin:need, ecart:Math.round((cnt[sh] - need)*1000)/1000},
+      prods:rows, left:left});
   });
-  return {prods:out, left:left, chk:chk, pending:pendingRefs};
+  blocks.sort(function(a,b){ return String(a.title).localeCompare(String(b.title), 'fr', {numeric:true}); });
+  // composants gardés à part (attaches aimantées, crocos) : comptés comme tels, comparés à EBP
+  var aside = an.groups.filter(function(g){ return g.code && /^(DMF|CROC)/.test(g.code) && g.allDone; })
+    .map(function(g){ return {ref:g.code, compte:g.counted, ebp:g.ebp}; });
+  return {blocks:blocks, aside:aside, pending:pendingRefs, hasSales:Object.keys(sales).length > 0};
 }
 function invcEbpViewPDF(){
   if(!(iAm) || !S_invc) return;
   var jsPDF = window.jspdf ? window.jspdf.jsPDF : null;
   if(!jsPDF){ toast('⚠️ PDF indisponible', 1); return; }
   var R = invcEbpCalc(), fmt = function(n){ return n == null ? '' : invcFmt(n).replace(/[\u202f\u00a0\u2009]/g,' '); }, sg = function(n){ return (n>0?'+':'')+fmt(n); };
-  var doc = new jsPDF({unit:'pt', format:'a4', orientation:'landscape'}), pageW = doc.internal.pageSize.getWidth(), margin = 30;
-  var y = pdfHeader(doc, pageW, invcReportTitle()+' — vue EBP', (invcPhase()==='valide' ? '' : 'BROUILLON — ')+'édité le '+new Date().toLocaleDateString('fr-FR'));
+  var doc = new jsPDF({unit:'pt', format:'a4', orientation:'landscape'}), pageW = doc.internal.pageSize.getWidth(), pageH = doc.internal.pageSize.getHeight(), margin = 30;
+  var ttl = invcReportTitle()+' - vue EBP';
+  var y = pdfHeader(doc, pageW, ttl, (invcPhase()==='valide' ? '' : 'BROUILLON - ')+'édité le '+new Date().toLocaleDateString('fr-FR'));
   doc.setFontSize(8.5); doc.setTextColor(90);
-  var note = 'Les composants comptés sont regroupés en produits finis comme dans EBP : badges d\'abord, puis magnets, puis miroirs, puis le reste. Le solde reste en composants « en direct ». Compositions validées seulement.';
-  doc.text(doc.splitTextToSize(note, pageW - 2*margin), margin, y+4); y += 26;
-  pdfSectionTitle(doc, 'Produits finis (équivalent EBP du stock compté)', margin, y+12); y += 20;
-  doc.autoTable({startY:y, margin:{left:margin,right:margin}, theme:'grid', styles:{fontSize:8.5, textColor:PDF_C.txt, lineColor:PDF_C.brd}, headStyles:pdfTableHead(),
-    head:[['Produit','Composition','Équivalent compté','Stock EBP','Écart']],
-    body:R.prods.map(function(r){ return [r.code, compCompText(r.comps)+(r.miss.length?' (non compté : '+r.miss.join(', ')+')':''), fmt(r.qty), fmt(r.ebp), sg(r.qty - r.ebp)]; })});
-  y = doc.lastAutoTable.finalY + 18;
-  if(R.left.length){
-    if(y > 430){ doc.addPage(); y = pdfHeader(doc, pageW, invcReportTitle()+' — vue EBP', ''); }
-    pdfSectionTitle(doc, 'Composants restants en direct (après fabrication virtuelle)', margin, y+12); y += 20;
-    doc.autoTable({startY:y, margin:{left:margin,right:margin}, theme:'grid', styles:{fontSize:8.5, textColor:PDF_C.txt, lineColor:PDF_C.brd}, headStyles:pdfTableHead(),
-      head:[['Composant','Compté','Utilisé dans les produits','Reste en direct','EBP direct','Écart']],
-      body:R.left.map(function(r){ return [r.ref, fmt(r.compte), fmt(r.utilise), fmt(r.reste), fmt(r.ebpDirect), sg(r.reste - r.ebpDirect)]; })});
-    y = doc.lastAutoTable.finalY + 18;
+  var note = 'Format par format : les composants comptés sont regroupés en produits finis comme dans EBP (badge, puis magnet, puis le reste du plus vendu au moins vendu). Le solde reste en composants « en direct ». Attaches aimantées et crocos : hors calcul.';
+  doc.text(doc.splitTextToSize(pdfLatin(note), pageW - 2*margin), margin, y+4); y += 28;
+  var tbl = function(head, body, colStyles){
+    doc.autoTable({startY:y, margin:{left:margin,right:margin}, theme:'grid', styles:{fontSize:8.5, textColor:PDF_C.txt, lineColor:PDF_C.brd}, headStyles:pdfTableHead(), head:[head], body:body, columnStyles:colStyles||{}});
+    y = doc.lastAutoTable.finalY + 10;
+  };
+  R.blocks.forEach(function(B){
+    if(y > pageH - 150){ doc.addPage(); y = pdfHeader(doc, pageW, ttl, ''); }
+    pdfSectionTitle(doc, B.title, margin, y+12); y += 20;
+    var c = B.coques, verdict = c.ecart < 0 ? 'MANQUE '+fmt(-c.ecart)+' coques' : (c.ecart > 0 ? 'RESTE '+fmt(c.ecart)+' coques' : 'coques justes');
+    doc.setFontSize(9.5); doc.setTextColor(30);
+    doc.text(pdfLatin('Coques comptées '+fmt(c.compte)+'  |  EBP '+fmt(c.ebp)+'  |  nécessaires pour tout fabriquer '+fmt(c.besoin)+'  =>  '+verdict), margin, y+4); y += 12;
+    tbl(['Produit','Composition','Équivalent compté','Stock EBP','Écart'].map(pdfLatin), B.prods.map(function(r){
+      return [r.code, pdfLatin(compCompText(r.comps)), fmt(r.qty), fmt(r.ebp), sg(r.qty - r.ebp)]; }));
+    if(B.left.length){
+      if(y > pageH - 100){ doc.addPage(); y = pdfHeader(doc, pageW, ttl, ''); }
+      tbl(['Composant','Compté','Utilisé','Reste en direct','EBP direct','Écart'], B.left.map(function(r){ return [r.ref, fmt(r.compte), fmt(r.utilise), fmt(r.reste), fmt(r.ebpDirect), sg(r.reste - r.ebpDirect)]; }));
+    }
+    y += 6;
+  });
+  if(R.aside.length){
+    if(y > pageH - 120){ doc.addPage(); y = pdfHeader(doc, pageW, ttl, ''); }
+    pdfSectionTitle(doc, pdfLatin('Hors calcul : attaches aimantées et crocos (composants séparés)'), margin, y+12); y += 20;
+    tbl(['Composant','Compté','Stock EBP','Écart'], R.aside.map(function(r){ return [r.ref, fmt(r.compte), r.ebp==null?'':fmt(r.ebp), r.ebp==null?'':sg(r.compte - r.ebp)]; }));
   }
-  if(R.chk.length){
-    if(y > 430){ doc.addPage(); y = pdfHeader(doc, pageW, invcReportTitle()+' — vue EBP', ''); }
-    pdfSectionTitle(doc, 'Composants partagés : compté ou besoin', margin, y+12); y += 20;
-    doc.autoTable({startY:y, margin:{left:margin,right:margin}, theme:'grid', styles:{fontSize:8.5, textColor:PDF_C.txt, lineColor:PDF_C.brd}, headStyles:pdfTableHead(),
-      head:[['Composant','Compté','Besoin pour tout fabriquer','Écart','Lecture','Produits']],
-      body:R.chk.map(function(r){ return [r.ref, fmt(r.compte), fmt(r.besoin), sg(r.ecart), r.ecart < 0 ? 'Manque '+fmt(-r.ecart) : (r.ecart > 0 ? 'Surplus '+fmt(r.ecart) : 'Juste'), r.produits]; })});
-  }
-  if(R.pending.length){ doc.setFontSize(8.5); doc.setTextColor(180,60,0); doc.text('Attention : composants pas encore tous comptés, donc non pris en compte : '+R.pending.join(', '), margin, doc.internal.pageSize.getHeight()-40); }
+  if(R.pending.length){ doc.setFontSize(8.5); doc.setTextColor(180,60,0); doc.text(pdfLatin('Attention : composants pas encore tous comptés, donc non pris en compte : '+R.pending.join(', ')), margin, pageH-40); }
   pdfFooterAllPages(doc);
   doc.save('inventaire_vue_ebp_'+new Date().toISOString().slice(0,10)+'.pdf');
   toast('✅ Vue EBP exportée (PDF)');
@@ -9395,15 +9416,18 @@ function invcEbpViewXlsx(){
   if(!(iAm) || !S_invc) return;
   invcLoadXlsx().then(function(){
     var R = invcEbpCalc(), X = window.XLSX, wb = X.utils.book_new();
-    var a = [['Produit','Composition','Équivalent compté','Stock EBP','Écart']];
-    R.prods.forEach(function(r){ a.push([r.code, compCompText(r.comps), r.qty, r.ebp, r.qty - r.ebp]); });
-    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(a), 'Produits finis');
-    var b = [['Composant','Compté','Utilisé dans les produits','Reste en direct','EBP direct','Écart']];
-    R.left.forEach(function(r){ b.push([r.ref, r.compte, r.utilise, r.reste, r.ebpDirect, r.reste - r.ebpDirect]); });
+    var a = [['Format','Produit','Composition','Équivalent compté','Stock EBP','Écart']];
+    R.blocks.forEach(function(B){ B.prods.forEach(function(r){ a.push([B.title, r.code, compCompText(r.comps), r.qty, r.ebp, r.qty - r.ebp]); }); });
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(a), 'Produits finis par format');
+    var b = [['Format','Composant','Compté','Utilisé dans les produits','Reste en direct','EBP direct','Écart']];
+    R.blocks.forEach(function(B){ B.left.forEach(function(r){ b.push([B.title, r.ref, r.compte, r.utilise, r.reste, r.ebpDirect, r.reste - r.ebpDirect]); }); });
     X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(b), 'Composants en direct');
-    var c = [['Composant','Compté','Besoin pour tout fabriquer','Écart','Lecture','Produits']];
-    R.chk.forEach(function(r){ c.push([r.ref, r.compte, r.besoin, r.ecart, r.ecart < 0 ? 'Manque '+(-r.ecart) : (r.ecart > 0 ? 'Surplus '+r.ecart : 'Juste'), r.produits]); });
-    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(c), 'Composants partagés');
+    var c = [['Format','Coque','Coques comptées','Stock EBP','Nécessaires pour tout fabriquer','Écart','Lecture']];
+    R.blocks.forEach(function(B){ var k = B.coques; c.push([B.title, B.shell, k.compte, k.ebp, k.besoin, k.ecart, k.ecart < 0 ? 'Manque '+(-k.ecart) : (k.ecart > 0 ? 'Reste '+k.ecart : 'Juste')]); });
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(c), 'Synthèse coques');
+    var d = [['Composant (hors calcul)','Compté','Stock EBP','Écart']];
+    R.aside.forEach(function(r){ d.push([r.ref, r.compte, r.ebp, r.ebp == null ? null : r.compte - r.ebp]); });
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(d), 'Attaches aimantées et crocos');
     X.writeFile(wb, 'inventaire_vue_ebp_'+new Date().toISOString().slice(0,10)+'.xlsx');
     toast('✅ Vue EBP exportée (Excel)');
   }).catch(function(){ toast('Impossible de générer le fichier Excel', 1); });
