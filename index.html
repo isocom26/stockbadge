@@ -2178,7 +2178,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.21-1730';
+var APP_VERSION = '2026.12.21-1800';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3158,6 +3158,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:173, d:'21/12/2026', tag:'admin', t:'Inventaire : commentaire des écarts facultatif', x:'Plus besoin de commenter chaque écart pour valider l\'inventaire : le commentaire reste possible mais n\'est plus obligatoire.'},
   {n:172, d:'21/12/2026', tag:'admin', t:'Inventaire : vue « façon EBP »', x:'Écran Validation : deux boutons « Vue EBP » (PDF et Excel) regroupent les composants comptés en produits finis comme dans EBP (badges, puis magnets, puis miroirs), avec le solde en composants et les manques ou surplus de coques. Lecture seule, rien n\'est modifié.'},
   {n:171, d:'17/12/2026', tag:'admin', t:'Responsable de pôle numérique', x:'Admin › Droits : une case « Responsable du pôle numérique » donne un accès dédié dans Admin › Réglages (commandes, références et familles de stock, machines, codes formats et lignes oubliées du pôle), limité aux éléments du pôle numérique.'},
   {n:170, d:'17/12/2026', tag:'admin', t:'Réglages › Outils & base : « Corriger une commande »', x:'Un seul module pour corriger une commande : tu la cherches une fois, puis tu choisis changer le format, corriger la quantité, forcer le statut ou clôturer en l\'état. Les anciens outils restent en dessous le temps de tester.'},
@@ -9136,7 +9137,7 @@ function invcValidRows(){
       ebp:(g.ebp==null?null:g.ebp), diff:(g.res.diff==null?null:Math.round(g.res.diff)), pct:(g.res.pct==null?null:Math.round(g.res.pct*10)/10), st:g.res.k, via:invcViaText(g), com:(c && c.t) || ''};
   });
 }
-function invcNeedCom(rows){ return rows.filter(function(r){ return (r.st === 'rec' || r.st === 'crit') && !String(r.com||'').trim(); }); }
+function invcNeedCom(rows){ return []; } // commentaire facultatif (plus obligatoire pour valider)
 function invcSubmit(){
   if(!iAm || !S_invc || invcLocked()) return;
   if(!S_invc.ebp){ toast('Importe d\'abord le fichier EBP (Écarts EBP)', 1); return; }
@@ -9217,7 +9218,7 @@ function invcValidHtml(){
     return '<div style="padding:10px 12px;background:var(--card);border:1.5px solid '+bd+';border-radius:10px;margin-bottom:8px"><div style="font-weight:800;font-size:.86rem">'+esc(r.n)+'</div>'+
       '<div style="font-size:.7rem;color:var(--mut)">'+esc(r.cat)+(r.code?' · '+esc(r.code):'')+' · '+INVC_ST[r.st]+'</div>'+
       '<div style="font-size:.78rem;margin:4px 0">Compté <strong>'+invcFmt(r.compte)+'</strong>'+(r.ebp!=null?' · EBP <strong>'+invcFmt(r.ebp)+'</strong>':'')+sig+(r.via?'<br><span style="color:var(--mut)">EBP = '+esc(r.via)+'</span>':'')+'</div>'+
-      (editable ? '<input type="text" value="'+esc(r.com||'')+'" placeholder="Commentaire'+((r.st==='rec'||r.st==='crit')?' (obligatoire)':'')+'" onchange="invcComment(\''+ek+'\',this)" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 10px;outline:none">'
+      (editable ? '<input type="text" value="'+esc(r.com||'')+'" placeholder="Commentaire (facultatif)" onchange="invcComment(\''+ek+'\',this)" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 10px;outline:none">'
                 : (r.com ? '<div style="font-size:.78rem;padding:6px 8px;background:var(--sur);border-radius:8px">💬 '+esc(r.com)+'</div>' : ''))+'</div>';
   }
   var v1 = S_invc.valide1 || {}, canV1 = iAm && p === 'soumis', canV2 = iAm && p === 'valide1' && !invcIsV1Person(v1);
@@ -9373,8 +9374,9 @@ function invcEbpCalc(){
     .map(function(g){ return {ref:g.code, compte:g.counted, ebp:g.ebp}; });
   return {blocks:blocks, aside:aside, pending:pendingRefs, hasSales:Object.keys(sales).length > 0};
 }
-function invcEbpViewPDF(){
-  if(!(iAm) || !S_invc) return;
+function invcEbpViewPDF(){ try{ invcEbpViewPDF0(); }catch(e){ console.error(e); toast('⚠️ Vue EBP PDF : '+(e && e.message ? e.message : e), 1); } }
+function invcEbpViewPDF0(){
+  if(!(iAm) || !S_invc){ toast('⚠️ Vue EBP : inventaire non chargé', 1); return; }
   var jsPDF = window.jspdf ? window.jspdf.jsPDF : null;
   if(!jsPDF){ toast('⚠️ PDF indisponible', 1); return; }
   var R = invcEbpCalc(), fmt = function(n){ return n == null ? '' : invcFmt(n).replace(/[\u202f\u00a0\u2009]/g,' '); }, sg = function(n){ return (n>0?'+':'')+fmt(n); };
@@ -9412,8 +9414,9 @@ function invcEbpViewPDF(){
   doc.save('inventaire_vue_ebp_'+new Date().toISOString().slice(0,10)+'.pdf');
   toast('✅ Vue EBP exportée (PDF)');
 }
-function invcEbpViewXlsx(){
-  if(!(iAm) || !S_invc) return;
+function invcEbpViewXlsx(){ try{ invcEbpViewXlsx0(); }catch(e){ console.error(e); toast('⚠️ Vue EBP Excel : '+(e && e.message ? e.message : e), 1); } }
+function invcEbpViewXlsx0(){
+  if(!(iAm) || !S_invc){ toast('⚠️ Vue EBP : inventaire non chargé', 1); return; }
   invcLoadXlsx().then(function(){
     var R = invcEbpCalc(), X = window.XLSX, wb = X.utils.book_new();
     var a = [['Format','Produit','Composition','Équivalent compté','Stock EBP','Écart']];
