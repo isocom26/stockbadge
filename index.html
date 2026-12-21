@@ -2178,7 +2178,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.21-1830';
+var APP_VERSION = '2026.12.21-1900';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -9352,14 +9352,21 @@ function invcEbpCalc(){
       pr.comps.forEach(function(c){ if(cnt[c.ref] != null) rest[c.ref] = Math.round((rest[c.ref] - cap * c.qty) * 1000) / 1000; });
       rows.push({code:pr.code, comps:pr.comps, qty:cap, ebp:ebs(pr.code), vendu:sales[pr.code]||0, miss:miss});
     });
-    rows = rows.filter(function(r){ return r.qty > 0 || r.ebp > 0; });
-    // besoin en coques pour tout fabriquer : chaque produit limité par ses AUTRES composants
-    var need = 0;
+    // besoin en coques pour tout fabriquer : on refait le même enchaînement (même ordre) avec des coques en nombre illimité,
+    // chaque composant n'étant utilisé qu'une fois (pas de double comptage entre produits qui partagent un composant)
+    var need = 0, rest2 = {}; Object.keys(cnt).forEach(function(k){ rest2[k] = cnt[k]; });
+    var capAll = {};
     list.forEach(function(pr){
       var cap = Infinity, q = 1;
-      pr.comps.forEach(function(c){ if(c.ref === sh){ q = c.qty; return; } if(cnt[c.ref] != null) cap = Math.min(cap, Math.floor(cnt[c.ref] / c.qty)); });
-      if(isFinite(cap)) need += cap * q;
+      pr.comps.forEach(function(c){ if(c.ref === sh){ q = c.qty; return; } if(cnt[c.ref] != null) cap = Math.min(cap, Math.floor(Math.max(0, rest2[c.ref]) / c.qty)); });
+      if(!isFinite(cap)) cap = 0;
+      pr.comps.forEach(function(c){ if(c.ref !== sh && cnt[c.ref] != null) rest2[c.ref] = Math.round((rest2[c.ref] - cap * c.qty) * 1000) / 1000; });
+      capAll[pr.code] = cap; need += cap * q;
     });
+    rows.forEach(function(r){ r.plus = Math.max(0, (capAll[r.code]||0) - r.qty); });
+    list.forEach(function(pr){ if(!rows.some(function(r){ return r.code === pr.code; }) && (capAll[pr.code]||0) > 0) rows.push({code:pr.code, comps:pr.comps, qty:0, ebp:ebs(pr.code), vendu:sales[pr.code]||0, miss:[], plus:capAll[pr.code]}); });
+    rows = rows.filter(function(r){ return r.qty > 0 || r.ebp > 0 || r.plus > 0; });
+    rows.sort(function(a,b){ return list.findIndex(function(p){ return p.code === a.code; }) - list.findIndex(function(p){ return p.code === b.code; }); });
     var left = Object.keys(refs).sort().filter(function(r){ return cnt[r] != null && !usedRefs[r]; }).map(function(ref){
       usedRefs[ref] = 1;
       return {ref:ref, compte:cnt[ref], utilise:Math.round((cnt[ref]-rest[ref])*1000)/1000, reste:Math.round(rest[ref]*1000)/1000, ebpDirect:ebs(ref)};
@@ -9396,8 +9403,8 @@ function invcEbpViewPDF0(){
     var c = B.coques, verdict = c.ecart < 0 ? 'MANQUE '+fmt(-c.ecart)+' coques' : (c.ecart > 0 ? 'RESTE '+fmt(c.ecart)+' coques' : 'coques justes');
     doc.setFontSize(9.5); doc.setTextColor(30);
     doc.text(pdfLatin('Coques comptées '+fmt(c.compte)+'  |  EBP '+fmt(c.ebp)+'  |  nécessaires pour tout fabriquer '+fmt(c.besoin)+'  =>  '+verdict), margin, y+4); y += 12;
-    tbl(['Produit','Composition','Équivalent compté','Stock EBP','Écart'].map(pdfLatin), B.prods.map(function(r){
-      return [r.code, pdfLatin(compCompText(r.comps)), fmt(r.qty), fmt(r.ebp), sg(r.qty - r.ebp)]; }));
+    tbl(['Produit','Composition','Équivalent compté','Stock EBP','Écart','Coques en plus pour en faire plus'].map(pdfLatin), B.prods.map(function(r){
+      return [r.code, pdfLatin(compCompText(r.comps)), fmt(r.qty), fmt(r.ebp), sg(r.qty - r.ebp), r.plus ? fmt(r.plus) : '']; }));
     if(B.left.length){
       if(y > pageH - 100){ doc.addPage(); y = pdfHeader(doc, pageW, ttl, ''); }
       tbl(['Composant','Compté','Utilisé','Reste en direct','EBP direct','Écart'], B.left.map(function(r){ return [r.ref, fmt(r.compte), fmt(r.utilise), fmt(r.reste), fmt(r.ebpDirect), sg(r.reste - r.ebpDirect)]; }));
@@ -9419,8 +9426,8 @@ function invcEbpViewXlsx0(){
   if(!(iAm) || !S_invc){ toast('⚠️ Vue EBP : inventaire non chargé', 1); return; }
   invcLoadXlsx().then(function(){
     var R = invcEbpCalc(), X = window.XLSX, wb = X.utils.book_new();
-    var a = [['Format','Produit','Composition','Équivalent compté','Stock EBP','Écart']];
-    R.blocks.forEach(function(B){ B.prods.forEach(function(r){ a.push([B.title, r.code, compCompText(r.comps), r.qty, r.ebp, r.qty - r.ebp]); }); });
+    var a = [['Format','Produit','Composition','Équivalent compté','Stock EBP','Écart','Coques en plus pour en faire plus']];
+    R.blocks.forEach(function(B){ B.prods.forEach(function(r){ a.push([B.title, r.code, compCompText(r.comps), r.qty, r.ebp, r.qty - r.ebp, r.plus || 0]); }); });
     X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(a), 'Produits finis par format');
     var b = [['Format','Composant','Compté','Utilisé dans les produits','Reste en direct','EBP direct','Écart']];
     R.blocks.forEach(function(B){ B.left.forEach(function(r){ b.push([B.title, r.ref, r.compte, r.utilise, r.reste, r.ebpDirect, r.reste - r.ebpDirect]); }); });
