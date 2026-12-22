@@ -2195,7 +2195,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1820';
+var APP_VERSION = '2026.12.22-1850';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3176,6 +3176,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:188, d:'22/12/2026', tag:'all', t:'Courrier simple : bouton « Marquer expédié »', x:'Sur la fiche d\'une commande terminée dont le transporteur est « courrier simple », bouton « 📮 Marquer expédié ». Le statut passe en vert foncé « ✅ Expédié » (annulable avec ✕), la date alimente la colonne « Expédié le », et un filtre « Expédié (courrier simple) » est ajouté à la recherche. Les courriers simples ne génèrent plus d\'alerte « à confirmer » et n\'affichent plus le bouton emport.'},
   {n:187, d:'22/12/2026', tag:'admin', t:'Stats Défectueux : le taux utilise la vraie production', x:'Le taux de défectueux comptait les pièces bonnes depuis le démarrage de la déduction seulement (donc 100 % après un redémarrage). Il utilise maintenant les pièces réellement produites sur les commandes des 4 derniers mois.'},
   {n:186, d:'22/12/2026', tag:'admin', t:'Déduction : rattraper la production validée avant le démarrage du mode réel', x:'Admin › Stock › Déduction (mode réel) › ⏪ Rattraper la production depuis une heure : on choisit l\'heure de l\'inventaire, un aperçu liste les commandes et les composants qui seront retirés en plus, puis « Appliquer ». Ne fait que baisser le point de départ des commandes : relancer ne déduit jamais deux fois.'},
   {n:185, d:'22/12/2026', tag:'admin', t:'Admin › Stock › Déduction : boutons lisibles', x:'Le bouton « Activer la déduction » apparaissait presque blanc (couleur de fond perdue). Il est de nouveau orange.'},
@@ -6856,7 +6857,7 @@ function statutSelectOptionsHtml(){
 // Liste unique de la recherche : production, livraison, puis filtres transversaux
 function dashStatutFilterOptionsHtml(){
   var prod = ['waiting', 'in_progress', 'reprint', 'produced', 'done'].map(function(k){ return '<option value="'+k+'">'+esc(stLabel(k, 'sel'))+'</option>'; }).join('');
-  prod += '<option value="emport">🚶 Disponible à l\'emport</option><option value="emport_recup">✓ Emport récupéré</option>';
+  prod += '<option value="emport">🚶 Disponible à l\'emport</option><option value="emport_recup">✓ Emport récupéré</option><option value="expedie">✅ Expédié (courrier simple)</option>';
   var liv = LIV_STATUTS.map(function(x){ return '<option value="l:'+x.k+'">'+(x.ico || '🚚')+' '+x.l+'</option>'; }).join('');
   var cust = statutCustoms(false).map(function(d){ return '<option value="m:'+esc(d.key)+'">'+esc((d.emoji ? d.emoji+' ' : '')+d.label)+'</option>'; }).join('');
   return '<option value="">Tous les statuts</option>'+prod+liv+cust+
@@ -9970,7 +9971,18 @@ function colisList(c){
     .filter(Boolean).sort(function(a,b){ return (a.at||0)-(b.at||0); });
 }
 // Étiquette fournie par le client : le client a déjà son n° de suivi, il n'y a aucun mail à envoyer → jamais « à confirmer »
-function colisSansConfirm(k){ return !!(k && k.src === 'etiquette client'); }
+// Courrier simple (lettre sans suivi) : transporteur dont la clé ou le libellé contient courrier / lettre. Jamais « à confirmer » : rien à vérifier sur une lettre.
+var _courLab = {t:0, m:{}};
+function colisCourrierSimple(k){
+  if(!k) return false;
+  var tr = String(k.transp || '');
+  if(/courrier|lettre/i.test(tr)) return true;
+  var now = Date.now();
+  if(now - _courLab.t > 3000){ var m = {}; try{ transpCatalogue(true).forEach(function(x){ m[x.key] = x.label; }); }catch(e){} _courLab = {t:now, m:m}; }
+  return /courrier|lettre/i.test(String(_courLab.m[tr] || ''));
+}
+function dashCourrierSimple(c){ return colisList(c).some(colisCourrierSimple); }
+function colisSansConfirm(k){ return !!(k && (k.src === 'etiquette client' || colisCourrierSimple(k))); }
 function suiviPending(c){ return colisList(c).filter(function(k){ return !(k.conf && k.conf.at) && !colisSansConfirm(k); }); }
 // Sites dont JE reçois l'alerte « à confirmer » : perms.suiviConfSites (liste de codes de site) ; absent ou vide = tous les sites (comportement d'origine)
 function suiviMySites(){
@@ -10052,6 +10064,8 @@ function dashStatutAffiche(c, sit){
   if(!sit || sit.key !== 'done' || sit.manual) return sit;
   var r = null; try{ r = dashLivCmd(c); }catch(e){}
   if(!r || !livInfo(r.key)){
+    // Courrier simple marqué « Expédié » (bouton sur la fiche) : vert foncé, comme Livré
+    if(c.expedie && c.expedie.at && dashCourrierSimple(c)) return {key:'expedie', expedie:true, solid:true, label:'✅ Expédié', color:'#047857', bg:'#047857'};
     // Emport : n'apparaît qu'une fois le bouton « Disponible à l'emport » coché
     if(c.emportDispo && c.emportDispo.at && c.emportDispo.recup && c.emportDispo.recup.at) return {key:'emport_recup', emport:true, solid:true, label:'✓ Emport récupéré', color:'#047857', bg:'#047857'};
     if(c.emportDispo && c.emportDispo.at) return {key:'emport', emport:true, label:'🚶 Disponible à l\'emport', color:'#92400e', bg:'rgba(146,64,14,.14)'};
@@ -11392,6 +11406,7 @@ function suiviShipDatesHtml(c){
   });
   if(!order.length){
     var lvd = c && c.livraison && c.livraison.mode ? c.livraison.shipAt : 0;
+    if(!lvd && c && c.expedie && c.expedie.at) lvd = c.expedie.at;
     return lvd ? '<span style="color:var(--txt)">'+new Date(lvd).toLocaleDateString('fr-FR')+'</span>' : '<span style="color:var(--mut)">—</span>';
   }
   if(order.length === 1) return '<span style="color:var(--txt)">'+seen[order[0]].t+'</span>';
@@ -11448,6 +11463,17 @@ function dashSuiviBlockHtml(c){
       '<div style="font-size:.7rem;color:var(--mut)">'+(lv.shipAt ? 'le '+new Date(lv.shipAt).toLocaleDateString('fr-FR') : 'date non renseignée')+(lv.byName ? ' · '+esc(lv.byName) : '')+(lv.bl ? ' · '+esc(lv.bl) : '')+'</div></div>'+
       (canSuiviSaisie() ? '<button onclick="suiviDeleteLivraison(\''+c.id+'\')" title="Retirer" style="background:none;border:1px solid var(--brd);border-radius:8px;color:var(--mut);padding:4px 8px;cursor:pointer">🗑️</button>' : '')+'</div>';
   }
+  // Courrier simple : bouton « Marquer expédié » une fois la commande terminée
+  if(dashCourrierSimple(c)){
+    if(c.expedie && c.expedie.at){
+      var xd = new Date(c.expedie.at);
+      html += '<div style="margin-top:8px;padding:8px 10px;border:1.5px solid #047857;border-radius:10px;font-size:.8rem;display:flex;gap:8px;align-items:center;background:rgba(4,120,87,.10)">'+
+        '<div style="flex:1;min-width:0">✅ <strong>Expédié</strong> <span style="color:var(--mut)">(courrier simple)</span><div style="font-size:.7rem;color:var(--mut)">le '+xd.toLocaleDateString('fr-FR')+' à '+xd.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(c.expedie.byName ? ' · '+esc(c.expedie.byName) : '')+'</div></div>'+
+        (canSuiviSaisie() ? '<button onclick="expedieUndo(\''+c.id+'\')" title="Annuler" style="background:none;border:1px solid var(--brd);border-radius:8px;color:var(--mut);padding:4px 8px;cursor:pointer">✕</button>' : '')+'</div>';
+    } else if(c.status === 'done' && canSuiviSaisie()){
+      html += '<button onclick="expedieSet(\''+c.id+'\')" style="width:100%;margin-top:8px;padding:9px;border-radius:10px;border:none;background:#047857;color:#fff;font-family:Open Sans,sans-serif;font-weight:800;font-size:.84rem;cursor:pointer">📮 Marquer expédié (courrier simple)</button>';
+    }
+  }
   // Disponible à l'emport : posé quand la commande est déposée à l'accueil (alerte aux collaborateurs autorisés)
   if(c.emportDispo && c.emportDispo.at){
     var ed = c.emportDispo, edd = new Date(ed.at);
@@ -11462,7 +11488,7 @@ function dashSuiviBlockHtml(c){
     } else if(canEmportRecup()){
       html += '<button onclick="emportRecupSet(\''+c.id+'\')" style="width:100%;margin-top:6px;padding:9px;border-radius:10px;border:none;background:#047857;color:#fff;font-family:Open Sans,sans-serif;font-weight:800;font-size:.84rem;cursor:pointer">✓ Récupéré par le client</button>';
     }
-  } else if(c.status === 'done' && !list.length && canSuiviSaisie()){
+  } else if(c.status === 'done' && !list.length && canSuiviSaisie() && !dashCourrierSimple(c)){
     html += '<button onclick="emportDispoSet(\''+c.id+'\')" style="width:100%;margin-top:8px;padding:9px;border-radius:10px;border:none;background:var(--grn);color:#fff;font-family:Open Sans,sans-serif;font-weight:800;font-size:.84rem;cursor:pointer">🚶 Disponible à l\'emport</button>';
   }
   if(pend.length && canSuiviConf()){
@@ -11551,6 +11577,20 @@ function cqEmportBoxHtml(cqKey, cmdId, pole){
   if(!(c.emportPrevu && c.emportPrevu.mode) && !(c.livraison && c.livraison.mode === 'Emport')) return '';   // emport connu par l'export EBP : sinon la case n'apparaît pas
   return '<label style="display:inline-flex;align-items:center;gap:7px;padding:5px 10px;margin:0 0 8px;border:1px solid #92400e;border-radius:99px;background:rgba(146,64,14,.07);cursor:pointer;font-family:Open Sans,sans-serif;font-weight:700;font-size:.76rem;color:#92400e">'+
     '<input type="checkbox" id="cqe-'+cqKey+'" style="width:15px;height:15px;margin:0;accent-color:#92400e"> 🚶 À l\'emport</label>';
+}
+// « Expédié » (courrier simple) : champ additif commandes/{id}/expedie = {at, byName, byUid}. Aucune alerte « à confirmer ».
+function expedieSet(cmdId){
+  if(!canSuiviSaisie()) return;
+  var c = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId]; if(!c || (c.expedie && c.expedie.at) || !dashCourrierSimple(c)) return;
+  if(pasAvantWait(c) && !confirm('⏸️ Cette commande ne doit pas partir avant le '+pasAvantDateFr(c)+(pasAvantMotif(c) ? ' ('+pasAvantMotif(c)+')' : '')+'.\n\nLa marquer quand même comme expédiée ?')) return;
+  var e = {at:Date.now(), byName:getMyName()}; if(me && me.uid) e.byUid = me.uid;
+  fbu('commandes/'+cmdId, {expedie:e}).then(function(){ toast('✅ Expédié'); dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
+}
+function expedieUndo(cmdId){
+  if(!canSuiviSaisie()) return;
+  var c = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId]; if(!c || !c.expedie) return;
+  if(!confirm('Annuler « Expédié » pour cette commande ?')) return;
+  fbu('commandes/'+cmdId, {expedie:null}).then(function(){ dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur de suppression', 1); });
 }
 function emportDispoUndo(cmdId){
   if(!canSuiviSaisie()) return;
@@ -30009,8 +30049,7 @@ function dashSansColisParNature(c){
   if(!c) return false;
   if(c.livraison || c.emportDispo) return true;
   // « Courrier simple » (lettre sans suivi) : colis dont le transporteur s'appelle courrier / lettre
-  var lab = {}; try{ transpCatalogue(true).forEach(function(x){ lab[x.key] = x.label; }); }catch(e){}
-  return colisList(c).some(function(k){ return /courrier|lettre/i.test(String(k.transp || '')+' '+String(lab[k.transp] || '')); });
+  return dashCourrierSimple(c);
 }
 function dashResetRecherche(){
   ['dash-search-q','dash-search-site','dash-search-situation','dash-search-suivi','dash-search-from','dash-search-to'].forEach(function(id){
@@ -30043,7 +30082,7 @@ function dashRunSearch(){
     if(situationFilter === 'sav'){ if(!dashSavList(c).length) return false; }
     else if(situationFilter === 'conf'){ if(!suiviPending(c).length) return false; }
     else if(situationFilter === 'prod_all'){ var sk = dashComputeSituation(c).key; if(sk !== 'waiting' && sk !== 'in_progress' && sk !== 'reprint' && sk !== 'produced') return false; }
-    else if(situationFilter === 'emport' || situationFilter === 'emport_recup'){ var ue = dashStatutAffiche(c); if(!ue || ue.key !== situationFilter) return false; }
+    else if(situationFilter === 'emport' || situationFilter === 'emport_recup' || situationFilter === 'expedie'){ var ue = dashStatutAffiche(c); if(!ue || ue.key !== situationFilter) return false; }
     else if(/^l:/.test(situationFilter||'')){ var ua = dashStatutAffiche(c); if(!ua || !ua.liv || ua.livKey !== situationFilter.slice(2)) return false; }
     else if(/^m:/.test(situationFilter||'')){ var mk = situationFilter.slice(2); if(!(c.statutManuel && c.statutManuel.key === mk && statusDisplay(c, dashComputeSituationBase(c)).manual)) return false; }
     else if(situationFilter && dashComputeSituation(c).key !== situationFilter) return false;
@@ -30072,7 +30111,7 @@ function dashRunSearch(){
     var depart = c.dateDepart ? new Date(c.dateDepart+'T00:00:00').toLocaleDateString('fr-FR') : '—';
     if(pasAvantSet(c)) depart = (pasAvantWait(c) ? '⏸️ pas avant le ' : '✅ ')+depart;
     var situationU = dashStatutAffiche(c, situation);
-    var situationHtml = situationU.liv ? dashLivCellHtml(c) : situationU.emport ? '<span title="'+(situationU.solid ? 'Récupéré le '+esc(new Date(c.emportDispo.recup.at).toLocaleDateString('fr-FR')) : 'Mise à disposition le '+esc(new Date(c.emportDispo.at).toLocaleDateString('fr-FR')))+'" style="display:inline-block;font-size:.74rem;font-family:Open Sans,sans-serif;font-weight:800;padding:3px 9px;border-radius:99px;background:'+situationU.bg+';color:'+(situationU.solid ? '#fff' : situationU.color)+';border:1px solid '+situationU.color+';white-space:nowrap">'+situationU.label+'</span>' :
+    var situationHtml = situationU.liv ? dashLivCellHtml(c) : situationU.expedie ? '<span title="Expédié le '+esc(new Date(c.expedie.at).toLocaleDateString('fr-FR'))+'" style="display:inline-block;font-size:.74rem;font-family:Open Sans,sans-serif;font-weight:800;padding:3px 9px;border-radius:99px;background:#047857;color:#fff;border:1px solid #047857;white-space:nowrap">'+situationU.label+'</span>' : situationU.emport ? '<span title="'+(situationU.solid ? 'Récupéré le '+esc(new Date(c.emportDispo.recup.at).toLocaleDateString('fr-FR')) : 'Mise à disposition le '+esc(new Date(c.emportDispo.at).toLocaleDateString('fr-FR')))+'" style="display:inline-block;font-size:.74rem;font-family:Open Sans,sans-serif;font-weight:800;padding:3px 9px;border-radius:99px;background:'+situationU.bg+';color:'+(situationU.solid ? '#fff' : situationU.color)+';border:1px solid '+situationU.color+';white-space:nowrap">'+situationU.label+'</span>' :
       '<span style="display:inline-block;font-size:0.78rem;font-family:Open Sans,sans-serif;font-weight:800;padding:3px 9px;border-radius:99px;background:'+situation.bg+';color:'+situation.color+';border:1px solid '+situation.color+';white-space:nowrap">'+situation.label+'</span>'+
       (situation.sub ? '<div style="margin-top:3px"><span style="display:inline-block;font-size:0.69rem;font-family:Open Sans,sans-serif;font-weight:700;padding:2px 7px;border-radius:99px;background:none;color:'+situation.color+';border:1px solid '+situation.color+';white-space:nowrap">'+situation.sub+'</span></div>' : '');
     if(suiviPending(c).length) situationHtml += '<div style="margin-top:3px"><span style="display:inline-block;font-size:0.69rem;font-weight:800;padding:2px 7px;border-radius:99px;background:rgba(217,119,6,.15);color:var(--acc)">📮 À confirmer</span></div>';
