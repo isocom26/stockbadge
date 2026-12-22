@@ -2195,7 +2195,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1740';
+var APP_VERSION = '2026.12.22-1820';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3176,6 +3176,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:187, d:'22/12/2026', tag:'admin', t:'Stats Défectueux : le taux utilise la vraie production', x:'Le taux de défectueux comptait les pièces bonnes depuis le démarrage de la déduction seulement (donc 100 % après un redémarrage). Il utilise maintenant les pièces réellement produites sur les commandes des 4 derniers mois.'},
   {n:186, d:'22/12/2026', tag:'admin', t:'Déduction : rattraper la production validée avant le démarrage du mode réel', x:'Admin › Stock › Déduction (mode réel) › ⏪ Rattraper la production depuis une heure : on choisit l\'heure de l\'inventaire, un aperçu liste les commandes et les composants qui seront retirés en plus, puis « Appliquer ». Ne fait que baisser le point de départ des commandes : relancer ne déduit jamais deux fois.'},
   {n:185, d:'22/12/2026', tag:'admin', t:'Admin › Stock › Déduction : boutons lisibles', x:'Le bouton « Activer la déduction » apparaissait presque blanc (couleur de fond perdue). Il est de nouveau orange.'},
   {n:184, d:'22/12/2026', tag:'all', t:'SAV au dépiautage', x:'À l\'ajout d\'une commande (scan ou saisie manuelle), case « C\'est un SAV » : on choisit la commande d\'origine, on indique si on récupère des composants (Non ou Oui, obligatoire) et le motif. Le nom contenant « SAV » ou « RETIRAGE » coche la case tout seul. Une commande déjà dans l\'app se relie depuis sa fiche (tableau de bord › SAV). La déclaration d\'un SAV depuis le tableau de bord ne demande plus que le motif et un commentaire facultatif.'},
@@ -25658,12 +25659,14 @@ function statsDefLost(d, rec){
   return Math.round(best);
 }
 // Pure : cmds = commandes (par id), ledger = registre de déduction, comp = compositions. Retourne par commande et par mois.
-function statsDefCompute(cmds, ledger, comp){
+function statsDefCompute(cmds, ledger, comp, fin){
   var orders = [];
   Object.keys(cmds||{}).forEach(function(cid){
     var c = cmds[cid]; if(!c || c.savOf) return;   // commande SAV : hors taux de défectueux
     var led = (ledger||{})[cid], fm = (led && led.fmts) || {}, defs = c.defauts || {}, byFmt = {};
     Object.keys(fm).forEach(function(fk){ byFmt[fk] = {label:fm[fk].label||fk, good:fm[fk].good||0, lost:0, defs:[]}; });
+    // Pièces bonnes réellement produites (rapports de production) : le registre de déduction repart de zéro à chaque démarrage et ne dit pas ce qui a été produit avant
+    if(fin && fin[cid] && Object.keys(fin[cid]).length){ byFmt = {}; Object.keys(fin[cid]).forEach(function(fk){ byFmt[fk] = {label:fin[cid][fk].label||fk, good:fin[cid][fk].good||0, lost:0, defs:[]}; }); }
     Object.keys(defs).forEach(function(pid){
       var d = defs[pid]; if(!d) return;
       var fk = qtyFmtKey(d.fk || d.label); if(!fk) return;
@@ -25691,19 +25694,29 @@ function statsDefLoad(){
   var box = document.getElementById('stats-def-wrap'); if(!box || !iAm) return;
   box.innerHTML = statsDefBar()+'<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">⏳ Calcul…</div>';
   Promise.all([fbg('commandes'), fbg(dedPath()), fbg('stockTransfers')]).then(function(r){
-    window._statsDef = {cmds:r[0].val()||{}, ledger:r[1].val()||{}, tr:r[2].val()||{}};
-    statsDefDraw();
+    var cmds = r[0].val()||{}, recent = Date.now() - 120*86400000;
+    var list = Object.keys(cmds).filter(function(id){ var c = cmds[id]; return c && !c.savOf && c.createdAt && c.createdAt >= recent; }).map(function(id){ return Object.assign({id:id}, cmds[id]); });
+    var D = {cmds:cmds, ledger:r[1].val()||{}, tr:r[2].val()||{}, fin:{}};
+    if(!list.length){ window._statsDef = D; statsDefDraw(); return; }
+    return qtyLoadLines(list).then(function(all){
+      list.forEach(function(c){
+        var m = {};
+        try { dedStatesFor(c, all).forEach(function(st){ (st.formats||[]).forEach(function(f){ if(f.finished > 0) m[f.key] = {label:f.label, good:f.finished}; }); }); } catch(e){}
+        D.fin[c.id] = m;
+      });
+      window._statsDef = D; statsDefDraw();
+    });
   }).catch(function(){ box.innerHTML = '<div style="color:var(--red);padding:20px">Chargement impossible, réessaie.</div>'; });
 }
 function statsDefDraw(){
   var box = document.getElementById('stats-def-wrap'), D = window._statsDef; if(!box || !D) return;
   var RG = statsDefRange();
   if(!RG){ box.innerHTML = statsDefBar()+'<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">Choisis les dates « Du » et « Au », puis clique sur Afficher.</div>'; return; }
-  var R = statsDefCompute(D.cmds, D.ledger, S_comp), inRg = function(ts){ return ts >= RG.from && ts <= RG.to; };
+  var R = statsDefCompute(D.cmds, D.ledger, S_comp, D.fin), inRg = function(ts){ return ts >= RG.from && ts <= RG.to; };
   var MN = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   var card = 'background:var(--card);border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:12px', h3 = 'font-weight:800;font-size:.9rem;margin-bottom:8px';
   var h = statsDefBar();
-  if(S_ded.mode !== 'reel') h += '<div style="font-size:.76rem;color:var(--acc);margin-bottom:10px">Les défectueux de production ne sont comptés qu\'à partir de l\'activation de la déduction.</div>';
+  if(!dedModeOn()) h += '<div style="font-size:.76rem;color:var(--acc);margin-bottom:10px">Les défectueux de production ne sont comptés qu\'à partir de l\'activation de la déduction.</div>';
   var ordsP = R.orders.filter(function(o){ return inRg(o.at); }), cur = {good:0, lost:0, orders:ordsP.length};
   ordsP.forEach(function(o){ cur.good += o.good; cur.lost += o.lost; });
   var tot = cur.good + cur.lost;
