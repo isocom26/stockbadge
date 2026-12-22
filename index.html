@@ -1964,15 +1964,19 @@ body.pa-mode button[onclick*="delSupplier"], body.pa-mode button[onclick*="delPr
     <div class="dh"></div>
     <h3>📤 Retirer du stock</h3>
     <div id="m-remove-name" style="font-family:Open Sans,sans-serif;font-weight:700;font-size:1.03rem;margin-bottom:14px;color:var(--txt)"></div>
+    <div id="remove-mode" style="display:none;gap:6px;margin-bottom:10px">
+      <button type="button" id="remove-mode-ctn" class="maint-sub-btn active" style="flex:1" onclick="setRemoveMode('ctn')">📦 En cartons</button>
+      <button type="button" id="remove-mode-pcs" class="maint-sub-btn" style="flex:1" onclick="setRemoveMode('pcs')">🔢 En pièces</button>
+    </div>
     <div class="ff">
       <label id="remove-qty-label">Nombre de cartons à retirer</label>
       <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
-        <button onclick="changeModalQty('remove',-1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(220,38,38,.15);color:var(--red);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">−</button>
+        <button id="remove-qty-m" onclick="changeModalQty('remove',-1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(220,38,38,.15);color:var(--red);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">−</button>
         <input type="text" inputmode="numeric" id="remove-qty" value="1" style="flex:1;background:var(--card);border:1.5px solid var(--brd);border-radius:10px;color:var(--txt);font-family:Open Sans,sans-serif;font-weight:800;font-size:1.4rem;padding:10px;text-align:center;outline:none" oninput="updateRemovePreview()">
-        <button onclick="changeModalQty('remove',1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(5,150,105,.15);color:var(--grn);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">+</button>
+        <button id="remove-qty-p" onclick="changeModalQty('remove',1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(5,150,105,.15);color:var(--grn);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">+</button>
       </div>
     </div>
-    <div class="ff" style="margin-top:12px">
+    <div class="ff" id="remove-ppc-block" style="margin-top:12px">
       <label id="remove-ppc-label">Pièces par carton <span style="color:var(--mut);font-size:.75rem">(modifiable si différent d'habitude)</span></label>
       <div id="remove-ppc-wrap" style="display:flex;align-items:center;gap:10px;margin-top:6px">
         <input type="text" inputmode="numeric" id="remove-ppc" placeholder="ex: 200" style="flex:1;background:var(--card);border:1.5px solid var(--brd);border-radius:10px;color:var(--txt);font-family:Open Sans,sans-serif;font-weight:700;font-size:1.19rem;padding:10px;text-align:center;outline:none" oninput="updateRemovePreview()">
@@ -2021,15 +2025,19 @@ body.pa-mode button[onclick*="delSupplier"], body.pa-mode button[onclick*="delPr
     <div class="dh"></div>
     <h3>📥 Ajouter au stock</h3>
     <div id="m-add-name" style="font-family:Open Sans,sans-serif;font-weight:700;font-size:1.03rem;margin-bottom:14px;color:var(--txt)"></div>
+    <div id="add-mode" style="display:none;gap:6px;margin-bottom:10px">
+      <button type="button" id="add-mode-ctn" class="maint-sub-btn active" style="flex:1" onclick="setAddMode('ctn')">📦 En cartons</button>
+      <button type="button" id="add-mode-pcs" class="maint-sub-btn" style="flex:1" onclick="setAddMode('pcs')">🔢 En pièces</button>
+    </div>
     <div class="ff">
       <label id="add-qty-label">Nombre de cartons à ajouter</label>
       <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
-        <button onclick="changeModalQty('add',-1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(220,38,38,.15);color:var(--red);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">−</button>
+        <button id="add-qty-m" onclick="changeModalQty('add',-1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(220,38,38,.15);color:var(--red);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">−</button>
         <input type="text" inputmode="numeric" id="add-qty" value="1" style="flex:1;background:var(--card);border:1.5px solid var(--brd);border-radius:10px;color:var(--txt);font-family:Open Sans,sans-serif;font-weight:800;font-size:1.4rem;padding:10px;text-align:center;outline:none">
-        <button onclick="changeModalQty('add',1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(5,150,105,.15);color:var(--grn);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">+</button>
+        <button id="add-qty-p" onclick="changeModalQty('add',1)" style="width:44px;height:44px;border-radius:10px;border:none;background:rgba(5,150,105,.15);color:var(--grn);font-size:1.4rem;font-weight:700;cursor:pointer;flex-shrink:0">+</button>
       </div>
     </div>
-    <div class="ff" style="margin-top:12px">
+    <div class="ff" id="add-ppc-wrap" style="margin-top:12px">
       <label id="add-ppc-label">Pièces par carton <span style="color:var(--mut);font-size:.75rem">(modifiable si différent d'habitude)</span></label>
       <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
         <input type="text" inputmode="numeric" id="add-ppc" placeholder="ex: 200" style="flex:1;background:var(--card);border:1.5px solid var(--brd);border-radius:10px;color:var(--txt);font-family:Open Sans,sans-serif;font-weight:700;font-size:1.19rem;padding:10px;text-align:center;outline:none" oninput="updateAddPreview()">
@@ -2179,7 +2187,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1300';
+var APP_VERSION = '2026.12.22-1400';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3159,6 +3167,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:180, d:'22/12/2026', tag:'stock', t:'Ajouter et retirer du stock en pièces', x:'Dans « Ajouter au stock » et « Retirer du stock », une bascule « En cartons / En pièces ». Ajout : un seul lot du nombre de pièces saisi. Retrait : les plus petits lots sont entamés d\'abord (le reste d\'un carton entamé devient un lot). Le journal et la dernière activité l\'indiquent en pièces.'},
   {n:179, d:'22/12/2026', tag:'admin', t:'Alerte « à confirmer » : choix des sites par personne', x:'Admin › Droits : sous « Reçoit l\'alerte à confirmer », des pastilles de sites permettent de limiter l\'alerte (bandeau, pastille CONF, notification PC, rappel du soir) aux sites choisis. Aucun site coché = tous les sites, comme avant.'},
   {n:178, d:'22/12/2026', tag:'stock', t:'Stock : cartes des formats en pièces, sans + / −', x:'Sur les cartes de formats (BAT 1 et BAT 2), les composants affichent leur stock en pièces, sans les boutons + et −, qui restent sur la fiche du format. Le total en cartons de l\'en-tête est retiré ; l\'alerte stock bas reste.'},
   {n:177, d:'22/12/2026', tag:'stock', t:'Stock : le gros chiffre est en pièces', x:'Dans la liste des composants (BAT 1 et BAT 2), le grand nombre à droite affiche maintenant le stock en pièces (avec « pcs » dessous), et non plus en cartons. Sous le nom, le détail par lot est conservé (avec espaces dans les milliers) sans répéter le total.'},
@@ -4044,7 +4053,8 @@ function lastActivityLabel(item, cat){
   var d = new Date(a.at);
   var dateStr = d.toLocaleDateString('fr-FR');
   var timeStr = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}).replace(':','h');
-  var base = a.qty+' '+(cat && catUnit(cat)==='sachet' ? 'sachet' : 'carton')+(a.qty>1?'s':'')+' '+a.action+' le '+dateStr+' à '+timeStr;
+  var base = a.pcs ? a.pcs.toLocaleString('fr-FR')+' pièces '+(a.action === 'ajouté' ? 'ajoutées' : (a.action === 'retiré' ? 'retirées' : a.action))+' le '+dateStr+' à '+timeStr
+    : a.qty+' '+(cat && catUnit(cat)==='sachet' ? 'sachet' : 'carton')+(a.qty>1?'s':'')+' '+a.action+' le '+dateStr+' à '+timeStr;
   return a.note ? base+' ('+esc(a.note)+')' : base;
 }
 
@@ -4883,9 +4893,38 @@ function buildOB(){
 var removeCtx = {};
 var addCtx    = {};
 
+var removeMode = 'ctn';   // 'ctn' = cartons / lot choisi, 'pcs' = un nombre de pièces (on entame les plus petits lots d'abord)
+function setRemoveMode(m){
+  removeMode = (m === 'pcs') ? 'pcs' : 'ctn';
+  var pcs = removeMode === 'pcs', u = removeCtx ? catUnitOf(removeCtx.cid) : 'carton';
+  var bc = document.getElementById('remove-mode-ctn'), bp = document.getElementById('remove-mode-pcs');
+  if(bc) bc.classList.toggle('active', !pcs); if(bp) bp.classList.toggle('active', pcs);
+  var w = document.getElementById('remove-ppc-block'); if(w) w.style.display = pcs ? 'none' : '';
+  ['remove-qty-m','remove-qty-p'].forEach(function(id){ var e = document.getElementById(id); if(e) e.style.display = pcs ? 'none' : ''; });
+  var lb = document.getElementById('remove-qty-label'); if(lb) lb.textContent = pcs ? 'Nombre de pièces à retirer' : 'Nombre de '+u+'s à retirer';
+  var q = document.getElementById('remove-qty'); if(q){ q.value = pcs ? '' : '1'; q.placeholder = pcs ? 'ex: 1 000' : ''; }
+  updateRemovePreview();
+}
+// Retrait de N pièces : on entame les plus petits lots d'abord ; un carton entamé laisse un lot du reste (le total en pièces reste exact)
+function removePiecesFromBatches(cur, n){
+  var batches = (cur.batches && cur.batches.length) ? cur.batches.map(function(b){ return {ppc:b.ppc, qty:b.qty||0}; }) : ((cur.qty && cur.ppc) ? [{ppc:cur.ppc, qty:cur.qty}] : null);
+  if(!batches) return {err:'ppc'};
+  var total = batches.reduce(function(t,b){ return t + (b.ppc ? b.ppc*b.qty : 0); }, 0);
+  if(n > total) return {err:'stock', total:total};
+  var R = n, extra = [];
+  batches.map(function(b,i){ return i; }).sort(function(a,b){ return (batches[a].ppc||1e12) - (batches[b].ppc||1e12); }).forEach(function(i){
+    var b = batches[i], p = b.ppc; if(R <= 0 || !p || !b.qty) return;
+    var k = Math.min(b.qty, Math.floor(R/p)); b.qty -= k; R -= k*p;
+    if(R > 0 && b.qty > 0){ b.qty -= 1; extra.push({ppc:p-R, qty:1}); R = 0; }
+  });
+  extra.forEach(function(x){ var f = batches.filter(function(b){ return b.ppc === x.ppc; })[0]; if(f) f.qty += 1; else batches.push(x); });
+  batches = batches.filter(function(b){ return b.qty > 0; });
+  return {batches:batches, qty:batches.reduce(function(t,b){ return t + b.qty; }, 0)};
+}
 function openRemoveModal(cid, iid, dbp, item){
   removeCtx = {cid:cid, iid:iid, dbp:dbp, item:item};
   var u = catUnitOf(cid);
+  var rm = document.getElementById('remove-mode'); if(rm) rm.style.display = (u === 'carton') ? 'flex' : 'none';
   document.getElementById('remove-qty-label').textContent = 'Nombre de '+u+'s à retirer';
   document.getElementById('m-remove-name').textContent = item.name;
   document.getElementById('remove-qty').value = '1';
@@ -4914,12 +4953,16 @@ function openRemoveModal(cid, iid, dbp, item){
       hintEl.textContent = 'Une seule taille en stock pour cet article. Si ce n\'est pas la bonne, prévenez un admin.';
     }
   }
-  updateRemovePreview();
-  updateRemoveStock();
+  setRemoveMode('ctn');
   om('m-remove');
 }
 
 function updateRemoveStock(){
+  if(removeMode === 'pcs'){
+    var np = parseInt(String(document.getElementById('remove-qty').value||'').replace(/\D/g,'')) || 0, tp = itemTotalPieces(removeCtx.item);
+    document.getElementById('m-remove-stock').textContent = 'Stock actuel : '+tp.toLocaleString('fr-FR')+' pcs'+(np ? ' → '+Math.max(0, tp-np).toLocaleString('fr-FR')+' pcs après retrait' : '');
+    return;
+  }
   var qty  = parseInt(document.getElementById('remove-qty').value)||1;
   var item = removeCtx.item;
   var u = catUnitOf(removeCtx.cid);
@@ -4938,6 +4981,12 @@ function updateRemoveStock(){
 }
 
 function updateRemovePreview(){
+  if(removeMode === 'pcs'){
+    var np2 = parseInt(String(document.getElementById('remove-qty').value||'').replace(/\D/g,'')) || 0, pv = document.getElementById('remove-preview');
+    if(pv) pv.textContent = np2 ? '→ '+np2.toLocaleString('fr-FR')+' pièces retirées (plus petits lots entamés d\'abord)' : '';
+    updateRemoveStock();
+    return;
+  }
   var qty = parseInt(document.getElementById('remove-qty').value)||1;
   var item = removeCtx.item;
   var ppcEl = document.getElementById('remove-ppc');
@@ -4969,6 +5018,28 @@ function changeModalQty(type, delta){
 }
 
 function confirmRemove(){
+  if(removeMode === 'pcs' && removeCtx && catUnitOf(removeCtx.cid) === 'carton'){
+    var n = parseInt(String(document.getElementById('remove-qty').value||'').replace(/\D/g,'')) || 0;
+    if(n < 1){ toast('Entre un nombre de pièces', 1); return; }
+    var c0 = removeCtx, p0 = 'categories/'+c0.cid+'/'+c0.dbp+'/'+c0.iid, fail = null;
+    fbtx(p0, function(cur){
+      if(!cur) return cur;
+      var r = removePiecesFromBatches(cur, n);
+      if(r.err){ fail = r; return; }
+      return Object.assign({}, cur, {batches:r.batches, qty:r.qty, lastActivity:{action:'retiré', qty:1, pcs:n, at:Date.now(), note:null}});
+    }).then(function(res){
+      if(!res.committed){ toast(fail && fail.err === 'stock' ? 'Stock insuffisant : '+fail.total.toLocaleString('fr-FR')+' pcs seulement' : (fail && fail.err === 'ppc' ? 'Pièces par carton inconnues pour cet article' : 'Retrait impossible'), 1); return; }
+      var ni = res.snapshot.val();
+      doChgLocalOnly(ni, zoneFor(c0.dbp), c0.iid);
+      var ref = currentPpc(c0.item) || (c0.item.batches && c0.item.batches.length ? Math.max.apply(null, c0.item.batches.map(function(b){ return b.ppc||0; })) : 0) || 0;
+      if(ref) fbtx('stats/'+yyyymm()+'/'+c0.cid+'/'+c0.iid, function(cur){ return Math.round(((cur||0) + n/ref)*100)/100; });
+      logStockMovement(c0.cid, c0.iid, c0.item.name, zoneFor(c0.dbp), -1, 'Retrait (pièces)', n);
+      checkInventoryFlag(c0.cid, c0.iid, c0.dbp, ni);
+      toast('✅ '+n.toLocaleString('fr-FR')+' pièces retirées');
+    }).catch(function(){ toast('Erreur, réessaie', 1); });
+    cm('m-remove');
+    return;
+  }
   var qty = parseInt(document.getElementById('remove-qty').value)||1;
   var raw = document.getElementById('remove-ppc').value;
   var ctx = removeCtx;
@@ -5040,19 +5111,37 @@ function confirmRemove(){
   cm('m-remove');
 }
 
+var addMode = 'ctn';   // 'ctn' = cartons (nombre × pièces par carton), 'pcs' = un nombre de pièces (un seul lot)
+function setAddMode(m){
+  addMode = (m === 'pcs') ? 'pcs' : 'ctn';
+  var pcs = addMode === 'pcs', u = addCtx ? catUnitOf(addCtx.cid) : 'carton';
+  var bc = document.getElementById('add-mode-ctn'), bp = document.getElementById('add-mode-pcs');
+  if(bc) bc.classList.toggle('active', !pcs); if(bp) bp.classList.toggle('active', pcs);
+  var w = document.getElementById('add-ppc-wrap'); if(w) w.style.display = pcs ? 'none' : '';
+  ['add-qty-m','add-qty-p'].forEach(function(id){ var e = document.getElementById(id); if(e) e.style.display = pcs ? 'none' : ''; });
+  var lb = document.getElementById('add-qty-label'); if(lb) lb.textContent = pcs ? 'Nombre de pièces à ajouter' : 'Nombre de '+u+'s à ajouter';
+  var q = document.getElementById('add-qty'); if(q){ q.value = pcs ? '' : '1'; q.placeholder = pcs ? 'ex: 9 350' : ''; }
+  updateAddPreview();
+}
 function openAddModal(cid, iid, dbp, item){
   addCtx = {cid:cid, iid:iid, dbp:dbp, item:item};
   var u = catUnitOf(cid);
+  var am = document.getElementById('add-mode'); if(am) am.style.display = (u === 'carton') ? 'flex' : 'none';
   document.getElementById('add-qty-label').textContent = 'Nombre de '+u+'s à ajouter';
   document.getElementById('add-ppc-label').innerHTML = 'Pièces par '+u+' <span style="color:var(--mut);font-size:.75rem">(modifiable si différent d\'habitude)</span>';
   document.getElementById('m-add-name').textContent = item.name;
   document.getElementById('add-qty').value = '1';
   document.getElementById('add-ppc').value = currentPpc(item) || '';
-  updateAddPreview();
+  setAddMode('ctn');
   om('m-add');
 }
 
 function updateAddPreview(){
+  if(addMode === 'pcs'){
+    var np = parseInt(String(document.getElementById('add-qty').value||'').replace(/\D/g,'')) || 0, pv = document.getElementById('add-preview');
+    if(pv) pv.textContent = np ? '→ '+np.toLocaleString('fr-FR')+' pièces ajoutées (un seul lot)' : '';
+    return;
+  }
   var qty = parseInt(document.getElementById('add-qty').value)||1;
   var ppc = parseInt(document.getElementById('add-ppc').value)||0;
   var prev = document.getElementById('add-preview');
@@ -5064,6 +5153,28 @@ function updateAddPreview(){
 }
 
 function confirmAdd(){
+  if(addMode === 'pcs' && addCtx && catUnitOf(addCtx.cid) === 'carton'){
+    var n = parseInt(String(document.getElementById('add-qty').value||'').replace(/\D/g,'')) || 0;
+    if(n < 1){ toast('Entre un nombre de pièces', 1); return; }
+    var c0 = addCtx, p0 = 'categories/'+c0.cid+'/'+c0.dbp+'/'+c0.iid;
+    fbtx(p0, function(cur){
+      if(!cur) return cur;
+      var batches = (cur.batches && cur.batches.length) ? cur.batches.slice() : (cur.qty ? [{ppc:cur.ppc||null, qty:cur.qty||0}] : []);
+      var ex = batches.find(function(b){ return b.ppc === n; });
+      if(ex) ex.qty = (ex.qty||0) + 1; else batches.push({ppc:n, qty:1});
+      var tq = batches.reduce(function(s,b){ return s+(b.qty||0); }, 0);
+      return Object.assign({}, cur, {batches:batches, qty:tq, lastActivity:{action:'ajouté', qty:1, pcs:n, at:Date.now(), note:null}});
+    }).then(function(res){
+      if(!res.committed) return;
+      var ni = res.snapshot.val();
+      doChgLocalOnly(ni, zoneFor(c0.dbp), c0.iid);
+      logStockMovement(c0.cid, c0.iid, c0.item.name, zoneFor(c0.dbp), 1, 'Ajout (pièces)', n);
+      checkInventoryFlag(c0.cid, c0.iid, c0.dbp, ni);
+      toast('✅ '+n.toLocaleString('fr-FR')+' pièces ajoutées');
+    }).catch(function(){ toast('Erreur, réessaie', 1); });
+    cm('m-add');
+    return;
+  }
   var qty  = parseInt(document.getElementById('add-qty').value)||1;
   var ppc  = parseInt(document.getElementById('add-ppc').value)||null;
   var ctx  = addCtx;
@@ -15905,7 +16016,7 @@ function renderStockLog(){
           '<div class="jrn-meta">'+(e.catName||'—')+' · '+(e.zone==='reserve'?'BAT 2':'BAT 1')+' · '+(e.motif||'')+' · '+(e.who||'—')+'</div>'+
         '</div>'+
         '<div class="jrn-right">'+
-          '<div class="jrn-delta '+k+'">'+signe+(e.delta||0)+unite+pcsTxt+'</div>'+
+          '<div class="jrn-delta '+k+'">'+((/\(pièces\)\s*$/.test(e.motif||'') && e.pcs > 0) ? (e.delta<0 ? '−' : signe)+e.pcs.toLocaleString('fr-FR')+' pcs' : signe+(e.delta||0)+unite+pcsTxt)+'</div>'+
           '<div class="jrn-time">'+hh+'</div>'+
         '</div>'+
       '</div>';
