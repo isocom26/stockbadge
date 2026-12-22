@@ -2179,7 +2179,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1130';
+var APP_VERSION = '2026.12.22-1200';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3159,6 +3159,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:178, d:'22/12/2026', tag:'stock', t:'Stock : cartes des formats en pièces, sans + / −', x:'Sur les cartes de formats (BAT 1 et BAT 2), les composants affichent leur stock en pièces, sans les boutons + et −, qui restent sur la fiche du format. Le total en cartons de l\'en-tête est retiré ; l\'alerte stock bas reste.'},
   {n:177, d:'22/12/2026', tag:'stock', t:'Stock : le gros chiffre est en pièces', x:'Dans la liste des composants (BAT 1 et BAT 2), le grand nombre à droite affiche maintenant le stock en pièces (avec « pcs » dessous), et non plus en cartons. Sous le nom, le détail par lot est conservé (avec espaces dans les milliers) sans répéter le total.'},
   {n:176, d:'22/12/2026', tag:'admin', t:'Stats défectueux : par site et causes allégées', x:'Statistiques › Défectueux (admin) : nouvelle carte « Par site de commande ». « Par cause » montre les 5 premières causes en pourcentage (reste en « Autres »). La liste « À renseigner » est repliée, ne garde que les lignes sans cause, avec choix en un clic.'},
   {n:175, d:'22/12/2026', tag:'admin', t:'Statistiques : « Défectueux » dans la barre d\'onglets', x:'L\'onglet « Défectueux » (admin) se place maintenant à la suite d\'Équipe, dans la même barre que Résumé, Production, Délais et Qualité.'},
@@ -4211,7 +4212,7 @@ function catCard(cat, zone, q) {
   var isRes = zone==='reserve';
   var thumb = cat.photo?'<div class="cthumb"><img src="'+cat.photo+'"></div>':'<div class="cthumb">'+emoji(cat)+'</div>';
   var bc    = lows>0?'low':isRes?'res':'';
-  var badge = lows>0?'<div class="cbadge low">⚠️ '+lows+'</div>':'<div class="cbadge '+bc+'">'+uQty(catUnit(cat),total)+'</div>';
+  var badge = lows>0?'<div class="cbadge low">⚠️ '+lows+'</div>':'';   // plus de total en cartons (mélange de composants) : seule l'alerte stock bas reste
   var dbp   = isRes?'reserve_items':'items';
   var canE  = !isRes || stockAdmin(cat);
   // En recherche : afficher tous les formats correspondants (jamais tronqué à 3).
@@ -4235,19 +4236,16 @@ function catCard(cat, zone, q) {
   var rows  = displayItems.slice(0,limit).map(function(r){
     var item = r.real;
     var qc=isLowStock(item)?(isRes?' res':' low'):'';
-    var ctrl = canE
-      ? '<div class="qctrl">'+(canRemoveStock()?'<button class="bq bm" ontouchend="chg(event,\''+r.cat.id+'\',\''+item.id+'\',-1,\''+r.dbp+'\')" onclick="chg(event,\''+r.cat.id+'\',\''+item.id+'\',-1,\''+r.dbp+'\')">−</button>':'')+((iAm||canAddStock())?'<button class="bq bp" ontouchend="chg(event,\''+r.cat.id+'\',\''+item.id+'\',1,\''+r.dbp+'\')" onclick="chg(event,\''+r.cat.id+'\',\''+item.id+'\',1,\''+r.dbp+'\')">+</button>':'')+' </div>'
-      : '<span class="lock">🔒</span>';
     var nameHtml = (q ? highlightMatch(item.name, q) : item.name) + (r.linked ? ' 🔗' : '');
     var ppcLabel;
     if(item.batches && item.batches.length > 1){
-      ppcLabel = '<br><span style="font-size:.7rem;color:var(--mut)">plusieurs formats de '+catUnit(r.cat)+'</span>';
+      ppcLabel = '';   // plusieurs lots : le détail est sur la fiche du format
     } else {
       var cp0 = currentPpc(item);
       ppcLabel = cp0 ? '<br><span style="font-size:.7rem;color:var(--mut)">'+cp0.toLocaleString('fr-FR')+' '+uPpc(catUnit(r.cat))+'</span>' : '';
     }
     return '<div class="irow"><div class="iname">'+nameHtml+ppcLabel+'</div>'+
-      '<div class="iqty'+qc+'" id="q-'+zone+'-'+item.id+'">'+(item.qty||0)+'</div>'+ctrl+'</div>';
+      '<div class="iqty'+qc+stockQtyCls(item)+'" style="'+iqtyFitStyle(stockQtyTxt(item, zone)).replace(/^;/,'')+'" id="q-'+zone+'-'+item.id+'">'+stockQtyTxt(item, zone)+'</div></div>';
   }).join('');
   var more = displayItems.length>limit?'<div class="irow" style="color:var(--mut);font-size:.78rem;justify-content:center">+ '+(displayItems.length-limit)+' autre(s)…</div>':'';
   return '<div class="ccard"><div class="chdr" onclick="openDet(\''+cat.id+'\',\''+zone+'\')">'+thumb+
