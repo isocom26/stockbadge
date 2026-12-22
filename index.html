@@ -2179,7 +2179,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1200';
+var APP_VERSION = '2026.12.22-1300';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3159,6 +3159,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:179, d:'22/12/2026', tag:'admin', t:'Alerte « à confirmer » : choix des sites par personne', x:'Admin › Droits : sous « Reçoit l\'alerte à confirmer », des pastilles de sites permettent de limiter l\'alerte (bandeau, pastille CONF, notification PC, rappel du soir) aux sites choisis. Aucun site coché = tous les sites, comme avant.'},
   {n:178, d:'22/12/2026', tag:'stock', t:'Stock : cartes des formats en pièces, sans + / −', x:'Sur les cartes de formats (BAT 1 et BAT 2), les composants affichent leur stock en pièces, sans les boutons + et −, qui restent sur la fiche du format. Le total en cartons de l\'en-tête est retiré ; l\'alerte stock bas reste.'},
   {n:177, d:'22/12/2026', tag:'stock', t:'Stock : le gros chiffre est en pièces', x:'Dans la liste des composants (BAT 1 et BAT 2), le grand nombre à droite affiche maintenant le stock en pièces (avec « pcs » dessous), et non plus en cartons. Sous le nom, le détail par lot est conservé (avec espaces dans les milliers) sans répéter le total.'},
   {n:176, d:'22/12/2026', tag:'admin', t:'Stats défectueux : par site et causes allégées', x:'Statistiques › Défectueux (admin) : nouvelle carte « Par site de commande ». « Par cause » montre les 5 premières causes en pourcentage (reste en « Autres »). La liste « À renseigner » est repliée, ne garde que les lignes sans cause, avec choix en un clic.'},
@@ -9844,6 +9845,21 @@ function colisList(c){
 // Étiquette fournie par le client : le client a déjà son n° de suivi, il n'y a aucun mail à envoyer → jamais « à confirmer »
 function colisSansConfirm(k){ return !!(k && k.src === 'etiquette client'); }
 function suiviPending(c){ return colisList(c).filter(function(k){ return !(k.conf && k.conf.at) && !colisSansConfirm(k); }); }
+// Sites dont JE reçois l'alerte « à confirmer » : perms.suiviConfSites (liste de codes de site) ; absent ou vide = tous les sites (comportement d'origine)
+function suiviMySites(){
+  var v = me_perms && me_perms.suiviConfSites; if(!v) return null;
+  var a = Array.isArray(v) ? v : Object.keys(v).map(function(k){ return v[k]; });
+  a = a.map(function(x){ return String(x||'').trim().toUpperCase(); }).filter(Boolean);
+  return a.length ? a : null;
+}
+// Commande sans site connu : alertée pour tout le monde (rien ne reste sans alerte)
+function suiviSiteOk(c, sites){
+  if(!sites) return true;
+  var raw = String((c && c.site) || '').trim(); if(!raw) return true;
+  var canon = String(siteCanon(raw) || raw).trim().toUpperCase();
+  return sites.indexOf(canon) >= 0 || sites.indexOf(raw.toUpperCase()) >= 0;
+}
+function suiviPendingMine(){ var st = suiviMySites(); return suiviPendingCmds().filter(function(it){ return suiviSiteOk(it.c, st); }); }
 function suiviPendingCmds(){
   var byId = (S_cmdIndex && S_cmdIndex.byId) || {}, out = [];
   Object.keys(byId).forEach(function(cid){
@@ -11135,7 +11151,7 @@ function notifPermDismiss(){ try { localStorage.setItem('isoprod_notif_perm_dism
 function suiviAlertsUpdate(){
   notifPermBannerUpdate();
   if(!me || !canSuiviConfAlert()){ hideTopBanner('suivi-banner'); suiviUpdateDot(0); return; }
-  var pend = suiviPendingCmds();
+  var pend = suiviPendingMine();
   suiviUpdateDot(pend.length);
   var dp = document.getElementById('dash-panel-recherche'); if(dp && dp.style.display !== 'none' && typeof dashRunSearch === 'function'){ S_dash.commandes = dashCommandesArray(); dashRunSearch(); }
   var ids = []; pend.forEach(function(it){ it.colis.forEach(function(k){ ids.push(k.id); }); });
@@ -11165,7 +11181,7 @@ function suiviReminderCheck(now){
     var key = 'isoprod_suivi_rappel_' + (me.uid || 'x');
     var today = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
     if(localStorage.getItem(key) === today) return;
-    var n = suiviPendingCmds().length;
+    var n = suiviPendingMine().length;
     if(!n) return;
     localStorage.setItem(key, today);
     showNotif('📮 IsoProd : rappel', n + (n > 1 ? ' commandes' : ' commande') + ' à confirmer avant ce soir', 'suivi-rappel', null, null, function(){ suiviGoToList(); });
@@ -11197,7 +11213,7 @@ function suiviOpenModal(){
   om('m-suivi');
 }
 function suiviModalHtml(){
-  var pend = suiviPendingCmds();
+  var pend = suiviPendingMine();
   if(!pend.length) return '<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:14px">Aucune commande à confirmer.</div>';
   return pend.map(function(it){
     var c = it.c;
@@ -12586,7 +12602,23 @@ function rightsActionOn(key, perms){
   if(key === 'rpReadyAlert') return true;
   return !!perms[key];
 }
+function rightsConfSitesHtml(perms){
+  var sel = (function(){ var v = perms && perms.suiviConfSites; if(!v) return []; var a = Array.isArray(v) ? v : Object.keys(v).map(function(k){ return v[k]; }); return a.map(function(x){ return String(x).trim().toUpperCase(); }); })();
+  var codes = siteCodes().slice(); sel.forEach(function(c){ if(!codes.some(function(x){ return x.toUpperCase() === c; })) codes.push(c); });
+  if(!codes.length) return '';
+  return '<div style="margin:0 0 6px 28px"><div style="font-size:.72rem;color:var(--mut);margin-bottom:4px">Sites dont il reçoit l\'alerte (aucun coché = tous les sites)</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+
+    codes.map(function(c){ var on = sel.indexOf(c.toUpperCase()) >= 0;
+      return '<label style="display:flex;align-items:center;gap:5px;padding:4px 9px;border:1.5px solid var(--brd);border-radius:14px;font-size:.76rem;cursor:pointer;background:var(--sur)"><input type="checkbox" class="perm-confsite" value="'+esc(c)+'" '+(on ? 'checked' : '')+' style="width:14px;height:14px;accent-color:var(--grn)">'+esc(c)+'</label>'; }).join('')+'</div></div>';
+}
+function rightsConfSitesCollect(){
+  var out = []; document.querySelectorAll('.perm-confsite').forEach(function(e){ if(e.checked) out.push(e.value); });
+  var all = document.querySelectorAll('.perm-confsite').length;
+  return (out.length && out.length < all) ? out : null;   // aucun ou tous cochés = tous les sites (pas de filtre)
+}
 function rightsActionRow(key, perms, indent){
+  return rightsActionRow0(key, perms, indent) + (key === 'suiviConfAlert' ? rightsConfSitesHtml(perms) : '');
+}
+function rightsActionRow0(key, perms, indent){
   return '<label style="display:flex;align-items:center;gap:10px;padding:6px 0 6px '+indent+'px;cursor:pointer">'+
     '<input type="checkbox" id="perm-'+key+'" '+(rightsActionOn(key, perms) ? 'checked' : '')+' style="width:18px;height:18px;accent-color:var(--grn);flex-shrink:0">'+
     '<span style="font-size:.82rem">'+rightsPermLabel(key)+'</span></label>';
@@ -12786,6 +12818,7 @@ function openPermsPanel(uid){
       // Filet de sécurité : un compte Admin garde toujours Admin > Droits ; un admin rétrogradé perd l'accès Admin
       if(roleVal === 'admin'){ treePerms.tabs_admin = true; treePerms.sub_admin_droits = true; }
       else if(u.role === 'admin'){ treePerms.tabs_admin = false; treePerms.sub_admin_droits = false; treePerms.sub_admin_interventions = false; treePerms.sub_admin_reglages = false; }
+      if(document.querySelector('.perm-confsite')){ var _cs = rightsConfSitesCollect(); treePerms.suiviConfSites = (_cs && treePerms.suiviConfAlert !== false) ? _cs : null; }
       var paEl = document.getElementById('perm-poleAdmin'), paVal = !!(paEl && paEl.checked) && roleVal !== 'admin';
       if(roleVal !== 'admin'){ treePerms.poleAdmin = paVal ? 'numerique' : null; }
       var _newPA = paVal && !(perms && perms.poleAdmin === 'numerique');
