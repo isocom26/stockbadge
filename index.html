@@ -2195,7 +2195,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1700';
+var APP_VERSION = '2026.12.22-1740';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3176,6 +3176,8 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:186, d:'22/12/2026', tag:'admin', t:'Déduction : rattraper la production validée avant le démarrage du mode réel', x:'Admin › Stock › Déduction (mode réel) › ⏪ Rattraper la production depuis une heure : on choisit l\'heure de l\'inventaire, un aperçu liste les commandes et les composants qui seront retirés en plus, puis « Appliquer ». Ne fait que baisser le point de départ des commandes : relancer ne déduit jamais deux fois.'},
+  {n:185, d:'22/12/2026', tag:'admin', t:'Admin › Stock › Déduction : boutons lisibles', x:'Le bouton « Activer la déduction » apparaissait presque blanc (couleur de fond perdue). Il est de nouveau orange.'},
   {n:184, d:'22/12/2026', tag:'all', t:'SAV au dépiautage', x:'À l\'ajout d\'une commande (scan ou saisie manuelle), case « C\'est un SAV » : on choisit la commande d\'origine, on indique si on récupère des composants (Non ou Oui, obligatoire) et le motif. Le nom contenant « SAV » ou « RETIRAGE » coche la case tout seul. Une commande déjà dans l\'app se relie depuis sa fiche (tableau de bord › SAV). La déclaration d\'un SAV depuis le tableau de bord ne demande plus que le motif et un commentaire facultatif.'},
   {n:183, d:'22/12/2026', tag:'admin', t:'Mouvements de stock : sous-onglet « Déductions par commande »', x:'Admin › Stock › Mouvements de stock › 📦 Déductions par commande : pour chaque commande, les composants retirés du stock, par format, avec recherche et période. Un bandeau indique si la déduction est activée ou seulement en mode ombre. Lecture seule.'},
   {n:182, d:'22/12/2026', tag:'all', t:'Réunion badges : le responsable du pôle numérique n\'apparaît plus', x:'Dans le tableau « Quantités produites par opérateur » de la réunion du pôle badges (et dans les classements badges), le responsable du pôle numérique n\'est plus listé : il reste dans la réunion du pôle numérique.'},
@@ -23974,6 +23976,100 @@ function dedSetMode(mode){
   };
   om('m-confirm');
 }
+// ── Rattrapage : production validée entre l'inventaire et le démarrage du mode réel ──
+// Principe : la « base » de chaque format (ce qui était déjà produit au démarrage) est ramenée à ce qui était produit à l'heure choisie.
+// On ne fait que BAISSER une base (jamais la monter) : relancer ne déduit donc jamais deux fois.
+var _dedCatch = null;
+function dedCatchPad(n){ return (n < 10 ? '0' : '') + n; }
+function dedCatchBoxHtml(){
+  var a = (typeof S_invc !== 'undefined' && S_invc && S_invc.applique && S_invc.applique.at) || 0, d = new Date(a || Date.now());
+  var v = d.getFullYear()+'-'+dedCatchPad(d.getMonth()+1)+'-'+dedCatchPad(d.getDate())+'T'+dedCatchPad(d.getHours())+':'+dedCatchPad(d.getMinutes());
+  var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:7px;outline:none';
+  return '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">⏪ Rattraper la production depuis une heure</div>'+
+    '<div style="font-size:.74rem;color:var(--mut);margin-bottom:6px">Pour les commandes validées après l\'inventaire mais avant le démarrage du mode réel : elles ne sont pas déduites. Choisis l\'heure de l\'inventaire (celle de l\'application au stock par défaut). Rien n\'est modifié avant « Appliquer ».</div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input type="datetime-local" id="ded-catch-t" value="'+v+'" style="'+inp+'">'+
+    '<button style="padding:8px 12px;border-radius:8px;border:none;font-weight:700;font-size:.8rem;cursor:pointer;background:var(--sur);color:var(--txt)" onclick="dedCatchPreview()">Voir l\'aperçu</button></div>'+
+    '<div id="ded-catch-out" style="margin-top:8px"></div>';
+}
+function dedCatchPreview(){
+  if(!iAm || S_ded.mode !== 'reel'){ toast('Le rattrapage ne sert qu\'en mode réel', 1); return; }
+  var out = document.getElementById('ded-catch-out'), inp = document.getElementById('ded-catch-t'); if(!out) return;
+  var T = inp && inp.value ? new Date(inp.value).getTime() : 0;
+  if(!T || isNaN(T) || T > Date.now()){ toast('Choisis une date et une heure passées', 1); return; }
+  out.innerHTML = '<div style="font-size:.8rem;color:var(--mut)">⏳ Calcul en cours…</div>';
+  Promise.all([fbg('commandes'), fbg(dedPath())]).then(function(r){
+    var cmds = r[0].val() || {}, reg = r[1].val() || {};
+    var list = Object.keys(reg).filter(function(id){ return cmds[id]; }).map(function(id){ return Object.assign({id:id}, cmds[id]); });
+    if(!list.length) return {T:T, changes:[], comps:{}, nocp:[]};
+    return qtyLoadLines(list).then(function(all){
+      var allT = all.filter(function(l){ return !(l && l.status === 'done' && l.doneAt && l.doneAt > T); });
+      var changes = [], comps = {}, nocp = [];
+      list.forEach(function(c){
+        var ex = reg[c.id] || {}, now = dedStatesFor(c, all), then = dedStatesFor(c, allT);
+        var mod = JSON.parse(JSON.stringify(ex)); if(!mod.fmts) mod.fmts = {};
+        var ch = [];
+        [0, 1].forEach(function(si){
+          ((now[si] && now[si].formats) || []).forEach(function(f){
+            var g = ((then[si] && then[si].formats) || []).filter(function(x){ return x.key === f.key; })[0];
+            var fT = g ? (g.finished || 0) : 0, tT = g ? (g.tableDone || 0) : 0;
+            var o = mod.fmts[f.key]; if(!o) return;
+            var b0 = o.base != null ? o.base : 0, nb = Math.min(b0, fT);
+            if(nb >= b0) return;
+            o.base = nb; o.baseT = Math.min(tT, nb);
+            ch.push({key:f.key, label:f.label, from:b0, to:nb, toT:o.baseT});
+          });
+        });
+        if(!ch.length) return;
+        var eo = dedBuildEntry(c, now, S_comp, ex, S_ded.since), en = dedBuildEntry(c, now, S_comp, mod, S_ded.since);
+        if(!eo || !en) return;
+        ch.forEach(function(x){
+          var a = eo.fmts[x.key] || {}, b = en.fmts[x.key] || {};
+          if(b.miss) nocp.push((c.cmd || c.id)+' · '+x.label);
+          var ca = a.cons || {}, cb = b.cons || {};
+          Object.keys(cb).forEach(function(rk){
+            var d = (cb[rk].qty || 0) - ((ca[rk] && ca[rk].qty) || 0);
+            if(d){ comps[rk] = comps[rk] || {ref:cb[rk].ref, qty:0}; comps[rk].qty += d; }
+          });
+        });
+        changes.push({id:c.id, site:c.site||'', cmd:c.cmd||c.id, ch:ch});
+      });
+      return {T:T, changes:changes, comps:comps, nocp:nocp};
+    });
+  }).then(function(plan){
+    _dedCatch = plan;
+    var h = '', nf = 0, np = 0;
+    plan.changes.forEach(function(c){ c.ch.forEach(function(x){ nf++; np += x.from - x.to; }); });
+    if(!plan.changes.length){ out.innerHTML = '<div style="font-size:.8rem;color:var(--mut)">Rien à rattraper depuis cette heure : aucune production validée après elle n\'est ignorée.</div>'; return; }
+    h += '<div style="font-size:.82rem;font-weight:800;margin-bottom:4px">'+plan.changes.length+' commande(s), '+nf+' format(s), '+np+' pièce(s) à rattraper</div>';
+    h += '<div style="max-height:220px;overflow:auto;font-size:.76rem;border:1px solid var(--brd);border-radius:8px;padding:6px;margin-bottom:8px">'+
+      plan.changes.map(function(c){ return '<div style="padding:3px 0;border-bottom:1px solid var(--brd)"><b>'+esc(c.site)+' · '+esc(c.cmd)+'</b><br>'+c.ch.map(function(x){ return esc(x.label)+' : +'+(x.from-x.to)+' pcs'; }).join(' · ')+'</div>'; }).join('')+'</div>';
+    var ks = Object.keys(plan.comps).sort();
+    h += '<div style="font-size:.82rem;font-weight:800;margin-bottom:4px">Composants retirés du stock en plus</div>';
+    h += ks.length ? '<div style="max-height:260px;overflow:auto;font-size:.76rem;border:1px solid var(--brd);border-radius:8px;padding:6px;margin-bottom:8px">'+
+      ks.map(function(k){ return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--brd)"><span>'+esc(dedCompName(plan.comps[k].ref))+'</span><b>−'+plan.comps[k].qty+'</b></div>'; }).join('')+'</div>'
+      : '<div style="font-size:.76rem;color:var(--mut);margin-bottom:8px">Aucun composant (recettes absentes).</div>';
+    if(plan.nocp.length) h += '<div style="font-size:.76rem;color:var(--red);margin-bottom:8px">⚠️ Sans recette : rien ne sera déduit pour '+esc(plan.nocp.join(', '))+'</div>';
+    h += '<button style="padding:9px 14px;border-radius:8px;border:none;font-weight:800;font-size:.82rem;cursor:pointer;background:var(--grn);color:#000;margin-right:6px" onclick="dedCatchApply()">✅ Appliquer</button>'+
+      '<button style="padding:9px 14px;border-radius:8px;border:none;font-weight:700;font-size:.82rem;cursor:pointer;background:var(--sur);color:var(--txt)" onclick="_dedCatch=null;document.getElementById(\'ded-catch-out\').innerHTML=\'\'">Annuler</button>';
+    out.innerHTML = h;
+  }).catch(function(e){ out.innerHTML = '<div style="color:var(--red);font-size:.8rem">⚠️ Échec : '+esc(String(e&&e.message||e))+'</div>'; });
+}
+function dedCatchApply(){
+  var plan = _dedCatch; if(!iAm || !plan || !plan.changes.length || S_ded.mode !== 'reel') return;
+  var upd = {}, pcs = 0, ids = [];
+  plan.changes.forEach(function(c){
+    ids.push(c.id);
+    c.ch.forEach(function(x){ pcs += x.from - x.to; upd[c.id+'/fmts/'+x.key+'/base'] = x.to; upd[c.id+'/fmts/'+x.key+'/baseT'] = x.toT; });
+  });
+  _dedCatch = null;
+  toast('⏳ Rattrapage en cours…');
+  fbu(dedPath(), upd).then(function(){
+    return ids.reduce(function(p, id){ return p.then(function(){ return dedSync(id); }); }, Promise.resolve());
+  }).then(function(){
+    return fbu('settings/deduction', {catchup:{T:plan.T, at:Date.now(), by:getMyName(), cmds:ids.length, pcs:pcs}});
+  }).then(function(){ toast('✅ Rattrapage fait : '+ids.length+' commande(s), '+pcs+' pièce(s)'); dedAdminRender(true); })
+    .catch(function(e){ toast('⚠️ Échec : '+(e&&e.message||e), 1); });
+}
 function dedResyncAll(){
   if(!iAm || !dedModeOn()) return;
   toast('⏳ Recalcul…');
@@ -24155,7 +24251,7 @@ function dedAdminRender(reload){
 function dedAdminDraw(){
   var el = document.getElementById('admin-ded-body'); if(!el) return;
   var d = _dedAdminData || {ledger:{}, tr:{}, cmds:{}}, on = dedModeOn();
-  var btn = 'padding:8px 12px;border-radius:8px;border:none;font-weight:700;font-size:.8rem;cursor:pointer;margin:0 6px 6px 0';
+  var btn = 'padding:8px 12px;border-radius:8px;border:none;font-weight:700;font-size:.8rem;cursor:pointer;margin:0 6px 6px 0;';
   var h = '<div style="margin-bottom:10px;font-size:.85rem"><b>État :</b> '+(S_ded.mode==='test' ? '<span style="color:var(--acc)">● TEST (avant inventaire)</span>' : S_ded.mode==='reel' ? '<span style="color:#ea580c">● RÉEL (stock affiché = stock enregistré moins les déductions)</span>' : S_ded.mode==='ombre' ? '<span style="color:var(--grn)">● OMBRE (après inventaire)</span>' : '<span style="color:var(--mut)">○ Arrêtée</span>')+
     (S_ded.since ? ' <span style="color:var(--mut);font-size:.74rem">depuis le '+new Date(S_ded.since).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span>' : '')+'</div>';
   if(iAm){
@@ -24168,6 +24264,7 @@ function dedAdminDraw(){
   h += '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedOpenTransfer()">🔁 Mouvement entre références</button>'+
     '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedRecipesPrint()">📄 Fiche des recettes (PDF)</button>'+
     '<button style="'+btn+'background:var(--sur);color:var(--txt)" onclick="dedAdminRender(true)">↻ Actualiser</button>';
+  if(iAm && S_ded.mode === 'reel') h += dedCatchBoxHtml();
   // Mouvements en attente de validation
   var pend = Object.keys(d.tr).map(function(k){ return Object.assign({id:k}, d.tr[k]); }).filter(function(t){ return t.statut === 'attente'; }).sort(function(a,b){ return a.at-b.at; });
   if(pend.length){
