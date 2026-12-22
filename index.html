@@ -2195,7 +2195,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1940';
+var APP_VERSION = '2026.12.22-2030';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3176,6 +3176,8 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:191, d:'22/12/2026', tag:'all', t:'« Marquer expédié » aussi pour Jouve et DSV', x:'Le bouton « 📮 Marquer expédié » (statut vert foncé « ✓ Expédié ») est maintenant aussi proposé sur les commandes terminées dont un colis est chez Jouve ou DSV, en plus du courrier simple. Si un transporteur à suivi automatique donne un statut, c\'est lui qui s\'affiche.'},
+  {n:190, d:'22/12/2026', tag:'all', t:'Recherche : filtres « Courrier simple » et « Emport / autre mode »', x:'Dans la liste « Suivi : tout » de la recherche, deux choix en plus : « ✉️ Courrier simple » et « 🚶 Emport / autre mode (sans colis) ». Ils se combinent avec le statut (par exemple Terminée + Courrier simple pour voir les lettres à marquer expédiées).'},
   {n:189, d:'22/12/2026', tag:'all', t:'Suivi d\'expédition : choix « Courrier simple » et mode « Emport »', x:'Dans le formulaire de suivi d\'une commande, « Courrier simple » est maintenant un transporteur au choix : on valide sans n° de suivi, et le bouton « Marquer expédié » apparaît. Dans « Emport / autre mode », « Emport » est proposé par défaut (la liste reste modifiable dans Admin › Réglages). Une commande dont le mode d\'emport / autre mode est « Courrier simple » a aussi le bouton « Marquer expédié ».'},
   {n:188, d:'22/12/2026', tag:'all', t:'Courrier simple : bouton « Marquer expédié »', x:'Sur la fiche d\'une commande terminée dont le transporteur est « courrier simple », bouton « 📮 Marquer expédié ». Le statut passe en vert foncé « ✅ Expédié » (annulable avec ✕), la date alimente la colonne « Expédié le », et un filtre « Expédié (courrier simple) » est ajouté à la recherche. Les courriers simples ne génèrent plus d\'alerte « à confirmer » et n\'affichent plus le bouton emport.'},
   {n:187, d:'22/12/2026', tag:'admin', t:'Stats Défectueux : le taux utilise la vraie production', x:'Le taux de défectueux comptait les pièces bonnes depuis le démarrage de la déduction seulement (donc 100 % après un redémarrage). Il utilise maintenant les pièces réellement produites sur les commandes des 4 derniers mois.'},
@@ -6858,7 +6860,7 @@ function statutSelectOptionsHtml(){
 // Liste unique de la recherche : production, livraison, puis filtres transversaux
 function dashStatutFilterOptionsHtml(){
   var prod = ['waiting', 'in_progress', 'reprint', 'produced', 'done'].map(function(k){ return '<option value="'+k+'">'+esc(stLabel(k, 'sel'))+'</option>'; }).join('');
-  prod += '<option value="emport">🚶 Disponible à l\'emport</option><option value="emport_recup">✓ Emport récupéré</option><option value="expedie">✅ Expédié (courrier simple)</option>';
+  prod += '<option value="emport">🚶 Disponible à l\'emport</option><option value="emport_recup">✓ Emport récupéré</option><option value="expedie">✓ Expédié (marqué à la main)</option>';
   var liv = LIV_STATUTS.map(function(x){ return '<option value="l:'+x.k+'">'+(x.ico || '🚚')+' '+x.l+'</option>'; }).join('');
   var cust = statutCustoms(false).map(function(d){ return '<option value="m:'+esc(d.key)+'">'+esc((d.emoji ? d.emoji+' ' : '')+d.label)+'</option>'; }).join('');
   return '<option value="">Tous les statuts</option>'+prod+liv+cust+
@@ -9983,6 +9985,14 @@ function colisCourrierSimple(k){
   return /courrier|lettre/i.test(String(_courLab.m[tr] || ''));
 }
 // Courrier simple : soit un colis dont le transporteur est « courrier simple », soit le mode « Emport / autre mode » de la commande saisi comme courrier / lettre
+// Transporteurs dont l'expédition se marque à la main (pas de statut automatique) : courrier simple, Jouve, DSV
+function colisExpManuel(k){
+  if(!k) return false;
+  if(colisCourrierSimple(k)) return true;
+  var tr = String(k.transp || '');
+  return /jouve|dsv/i.test(tr) || /jouve|dsv/i.test(String(_courLab.m[tr] || ''));
+}
+function dashExpedieManuel(c){ return dashCourrierSimple(c) || colisList(c).some(colisExpManuel); }
 function dashCourrierSimple(c){
   if(!c) return false;
   if(c.livraison && c.livraison.mode && /courrier|lettre/i.test(String(c.livraison.mode))) return true;
@@ -10071,7 +10081,7 @@ function dashStatutAffiche(c, sit){
   var r = null; try{ r = dashLivCmd(c); }catch(e){}
   if(!r || !livInfo(r.key)){
     // Courrier simple marqué « Expédié » (bouton sur la fiche) : vert foncé, comme Livré
-    if(c.expedie && c.expedie.at && dashCourrierSimple(c)) return {key:'expedie', expedie:true, solid:true, label:'✅ Expédié', color:'#047857', bg:'#047857'};
+    if(c.expedie && c.expedie.at && dashExpedieManuel(c)) return {key:'expedie', expedie:true, solid:true, label:'✓ Expédié', color:'#047857', bg:'#047857'};
     // Emport : n'apparaît qu'une fois le bouton « Disponible à l'emport » coché
     if(c.emportDispo && c.emportDispo.at && c.emportDispo.recup && c.emportDispo.recup.at) return {key:'emport_recup', emport:true, solid:true, label:'✓ Emport récupéré', color:'#047857', bg:'#047857'};
     if(c.emportDispo && c.emportDispo.at) return {key:'emport', emport:true, label:'🚶 Disponible à l\'emport', color:'#92400e', bg:'rgba(146,64,14,.14)'};
@@ -11470,15 +11480,15 @@ function dashSuiviBlockHtml(c){
       '<div style="font-size:.7rem;color:var(--mut)">'+(lv.shipAt ? 'le '+new Date(lv.shipAt).toLocaleDateString('fr-FR') : 'date non renseignée')+(lv.byName ? ' · '+esc(lv.byName) : '')+(lv.bl ? ' · '+esc(lv.bl) : '')+'</div></div>'+
       (canSuiviSaisie() ? '<button onclick="suiviDeleteLivraison(\''+c.id+'\')" title="Retirer" style="background:none;border:1px solid var(--brd);border-radius:8px;color:var(--mut);padding:4px 8px;cursor:pointer">🗑️</button>' : '')+'</div>';
   }
-  // Courrier simple : bouton « Marquer expédié » une fois la commande terminée
-  if(dashCourrierSimple(c)){
+  // Courrier simple / Jouve / DSV : bouton « Marquer expédié » une fois la commande terminée
+  if(dashExpedieManuel(c)){
     if(c.expedie && c.expedie.at){
       var xd = new Date(c.expedie.at);
       html += '<div style="margin-top:8px;padding:8px 10px;border:1.5px solid #047857;border-radius:10px;font-size:.8rem;display:flex;gap:8px;align-items:center;background:rgba(4,120,87,.10)">'+
-        '<div style="flex:1;min-width:0">✅ <strong>Expédié</strong> <span style="color:var(--mut)">(courrier simple)</span><div style="font-size:.7rem;color:var(--mut)">le '+xd.toLocaleDateString('fr-FR')+' à '+xd.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(c.expedie.byName ? ' · '+esc(c.expedie.byName) : '')+'</div></div>'+
+        '<div style="flex:1;min-width:0">✓ <strong>Expédié</strong> <span style="color:var(--mut)">('+(dashCourrierSimple(c) ? 'courrier simple' : 'marqué à la main')+')</span><div style="font-size:.7rem;color:var(--mut)">le '+xd.toLocaleDateString('fr-FR')+' à '+xd.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(c.expedie.byName ? ' · '+esc(c.expedie.byName) : '')+'</div></div>'+
         (canSuiviSaisie() ? '<button onclick="expedieUndo(\''+c.id+'\')" title="Annuler" style="background:none;border:1px solid var(--brd);border-radius:8px;color:var(--mut);padding:4px 8px;cursor:pointer">✕</button>' : '')+'</div>';
     } else if(c.status === 'done' && canSuiviSaisie()){
-      html += '<button onclick="expedieSet(\''+c.id+'\')" style="width:100%;margin-top:8px;padding:9px;border-radius:10px;border:none;background:#047857;color:#fff;font-family:Open Sans,sans-serif;font-weight:800;font-size:.84rem;cursor:pointer">📮 Marquer expédié (courrier simple)</button>';
+      html += '<button onclick="expedieSet(\''+c.id+'\')" style="width:100%;margin-top:8px;padding:9px;border-radius:10px;border:none;background:#047857;color:#fff;font-family:Open Sans,sans-serif;font-weight:800;font-size:.84rem;cursor:pointer">📮 Marquer expédié</button>';
     }
   }
   // Disponible à l'emport : posé quand la commande est déposée à l'accueil (alerte aux collaborateurs autorisés)
@@ -11588,7 +11598,7 @@ function cqEmportBoxHtml(cqKey, cmdId, pole){
 // « Expédié » (courrier simple) : champ additif commandes/{id}/expedie = {at, byName, byUid}. Aucune alerte « à confirmer ».
 function expedieSet(cmdId){
   if(!canSuiviSaisie()) return;
-  var c = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId]; if(!c || (c.expedie && c.expedie.at) || !dashCourrierSimple(c)) return;
+  var c = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId]; if(!c || (c.expedie && c.expedie.at) || !dashExpedieManuel(c)) return;
   if(pasAvantWait(c) && !confirm('⏸️ Cette commande ne doit pas partir avant le '+pasAvantDateFr(c)+(pasAvantMotif(c) ? ' ('+pasAvantMotif(c)+')' : '')+'.\n\nLa marquer quand même comme expédiée ?')) return;
   var e = {at:Date.now(), byName:getMyName()}; if(me && me.uid) e.byUid = me.uid;
   fbu('commandes/'+cmdId, {expedie:e}).then(function(){ toast('✅ Expédié'); dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur d\'enregistrement', 1); });
@@ -30040,6 +30050,8 @@ function dashRenderRecherche(){
     '<option value="">Suivi : tout</option>'+
     '<option value="sans">📭 Sans n° de suivi (hors emport et courrier simple)</option>'+
     '<option value="avec">📦 Avec n° de suivi</option>'+
+    '<option value="courrier">✉️ Courrier simple</option>'+
+    '<option value="emportmode">🚶 Emport / autre mode (sans colis)</option>'+
     '</select>';
   html += '</div>';
   html += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">';
@@ -30100,6 +30112,8 @@ function dashRunSearch(){
     if(toMs!=null && (c.createdAt||0) > toMs) return false;
     if(suiviFilter === 'sans'){ if(dashHasSuiviNum(c) || dashSansColisParNature(c)) return false; }
     else if(suiviFilter === 'avec'){ if(!dashHasSuiviNum(c)) return false; }
+    else if(suiviFilter === 'courrier'){ if(!dashCourrierSimple(c)) return false; }
+    else if(suiviFilter === 'emportmode'){ if(dashCourrierSimple(c) || !(c.livraison && c.livraison.mode) && !(c.emportDispo && c.emportDispo.at)) return false; }
     if(situationFilter === 'sav'){ if(!dashSavList(c).length) return false; }
     else if(situationFilter === 'conf'){ if(!suiviPending(c).length) return false; }
     else if(situationFilter === 'prod_all'){ var sk = dashComputeSituation(c).key; if(sk !== 'waiting' && sk !== 'in_progress' && sk !== 'reprint' && sk !== 'produced') return false; }
