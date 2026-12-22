@@ -2195,7 +2195,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1850';
+var APP_VERSION = '2026.12.22-1940';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3176,6 +3176,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:189, d:'22/12/2026', tag:'all', t:'Suivi d\'expédition : choix « Courrier simple » et mode « Emport »', x:'Dans le formulaire de suivi d\'une commande, « Courrier simple » est maintenant un transporteur au choix : on valide sans n° de suivi, et le bouton « Marquer expédié » apparaît. Dans « Emport / autre mode », « Emport » est proposé par défaut (la liste reste modifiable dans Admin › Réglages). Une commande dont le mode d\'emport / autre mode est « Courrier simple » a aussi le bouton « Marquer expédié ».'},
   {n:188, d:'22/12/2026', tag:'all', t:'Courrier simple : bouton « Marquer expédié »', x:'Sur la fiche d\'une commande terminée dont le transporteur est « courrier simple », bouton « 📮 Marquer expédié ». Le statut passe en vert foncé « ✅ Expédié » (annulable avec ✕), la date alimente la colonne « Expédié le », et un filtre « Expédié (courrier simple) » est ajouté à la recherche. Les courriers simples ne génèrent plus d\'alerte « à confirmer » et n\'affichent plus le bouton emport.'},
   {n:187, d:'22/12/2026', tag:'admin', t:'Stats Défectueux : le taux utilise la vraie production', x:'Le taux de défectueux comptait les pièces bonnes depuis le démarrage de la déduction seulement (donc 100 % après un redémarrage). Il utilise maintenant les pièces réellement produites sur les commandes des 4 derniers mois.'},
   {n:186, d:'22/12/2026', tag:'admin', t:'Déduction : rattraper la production validée avant le démarrage du mode réel', x:'Admin › Stock › Déduction (mode réel) › ⏪ Rattraper la production depuis une heure : on choisit l\'heure de l\'inventaire, un aperçu liste les commandes et les composants qui seront retirés en plus, puis « Appliquer ». Ne fait que baisser le point de départ des commandes : relancer ne déduit jamais deux fois.'},
@@ -6941,7 +6942,7 @@ function statutSetManual(cmdId, key){
 // Rien ne se supprime : un élément se masque (il reste lisible dans l'historique). L'élément « fixe » (Autre) est toujours présent, en dernier.
 var LISTES_DEF = {   // structure seulement : les valeurs des listes vivent dans Firebase (settings/listes). Seule la ligne « fixe » (Autre) est garantie par le code.
   savMotifs:   {titre:'Motifs de SAV', fixed:'Autre', fixedL:'Autre', def:[]},
-  emportModes: {titre:'Modes d\'emport / de livraison (suivi d\'expédition)', fixed:'Autre', fixedL:'Autre', def:[]},
+  emportModes: {titre:'Modes d\'emport / de livraison (suivi d\'expédition)', fixed:'Autre', fixedL:'Autre', def:['Emport']},
   planKinds:   {titre:'Types d\'événements du planning', fixed:'autre', fixedL:'📌 Autre', keyed:true, def:[]},
   // Types d'intervention de la maintenance : valeurs de départ enregistrées UNE fois dans Firebase par un admin (listesSeedMissing), ensuite gérées dans Admin › Réglages. Pas de ligne « fixe ».
   intervTypes: {titre:'Types d\'intervention (maintenance)', keyed:true, deletable:true, def:[['entretien','Entretien général'],['nettoyage','Nettoyage'],['piece','Remplacement pièce'],['reglage','Réglage'],['panne','Panne'],['observation','Observation']]}
@@ -9885,7 +9886,7 @@ function canSuiviSaisie(){ return !!(iAm ? adminHas('suiviSaisie') : (iAm || (pe
 function canSuiviConf(){ return !!(iAm ? adminHas('suiviConf') : (iAm || (permsLoaded && me_perms && me_perms.suiviConf === true))); }
 // Alerte « à confirmer » (bandeau + pastille CONF) : droit distinct de celui de confirmer
 function canSuiviConfAlert(){ return !!(iAm ? adminHas('suiviConfAlert') : (iAm || (permsLoaded && me_perms && me_perms.suiviConfAlert === true))); }
-var TRANSP_DEFAUT = [['colissimo','Colissimo'],['chrono','Chronopost'],['dsv','DSV'],['jouve','Jouve'],['safal','Safal']];
+var TRANSP_DEFAUT = [['colissimo','Colissimo'],['chrono','Chronopost'],['dsv','DSV'],['jouve','Jouve'],['safal','Safal'],['courrier_simple','Courrier simple']];
 var TRANSP_URL_DEFAUT = {
   colissimo:'https://www.laposte.fr/outils/suivre-vos-envois?code={num}',
   chrono:'https://www.chronopost.fr/tracking-no-cms/suivi-page?listeNumerosLT={num}'
@@ -9981,7 +9982,12 @@ function colisCourrierSimple(k){
   if(now - _courLab.t > 3000){ var m = {}; try{ transpCatalogue(true).forEach(function(x){ m[x.key] = x.label; }); }catch(e){} _courLab = {t:now, m:m}; }
   return /courrier|lettre/i.test(String(_courLab.m[tr] || ''));
 }
-function dashCourrierSimple(c){ return colisList(c).some(colisCourrierSimple); }
+// Courrier simple : soit un colis dont le transporteur est « courrier simple », soit le mode « Emport / autre mode » de la commande saisi comme courrier / lettre
+function dashCourrierSimple(c){
+  if(!c) return false;
+  if(c.livraison && c.livraison.mode && /courrier|lettre/i.test(String(c.livraison.mode))) return true;
+  return colisList(c).some(colisCourrierSimple);
+}
 function colisSansConfirm(k){ return !!(k && (k.src === 'etiquette client' || colisCourrierSimple(k))); }
 function suiviPending(c){ return colisList(c).filter(function(k){ return !(k.conf && k.conf.at) && !colisSansConfirm(k); }); }
 // Sites dont JE reçois l'alerte « à confirmer » : perms.suiviConfSites (liste de codes de site) ; absent ou vide = tous les sites (comportement d'origine)
@@ -11389,7 +11395,7 @@ function suiviColisRowsHtml(cmdId, list, withDelete){
       '<div style="font-size:.72rem;color:var(--mut)">Ajouté le '+d+(k.src === 'import' ? '' : ' par '+esc(k.byName||'—'))+(ok && k.conf && k.conf.at ? ' · confirmé le '+new Date(k.conf.at).toLocaleDateString('fr-FR')+(k.conf.auto ? '' : ' par '+esc(k.conf.byName||'—')) : '')+'</div>'+
       livFicheLineHtml(cmdId, k)+
       '<div style="display:flex;gap:6px;margin-top:5px">'+
-        '<button onclick="suiviCopy(\''+cmdId+'\',\''+k.id+'\')" style="padding:4px 10px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--txt);font-size:.72rem;cursor:pointer">📋 Copier le n°</button>'+
+        (String(k.num||'').trim() ? '<button onclick="suiviCopy(\''+cmdId+'\',\''+k.id+'\')" style="padding:4px 10px;border-radius:8px;border:1px solid var(--brd);background:none;color:var(--txt);font-size:.72rem;cursor:pointer">📋 Copier le n°</button>' : '')+
         (can ? '<button onclick="suiviDeleteColis(\''+cmdId+'\',\''+k.id+'\')" style="padding:4px 10px;border-radius:8px;border:1px solid var(--red);background:none;color:var(--red);font-size:.72rem;cursor:pointer">Supprimer</button>' : '')+
       '</div></div>';
   }).join('');
@@ -11398,6 +11404,7 @@ function suiviColisRowsHtml(cmdId, list, withDelete){
 function suiviShipDatesHtml(c){
   var list = colisList(c), seen = {}, order = [];
   list.forEach(function(k){
+    if(colisCourrierSimple(k)) return;   // courrier simple : la date vient du bouton « Marquer expédié »
     var ts = k.shipAt || k.at;
     if(!ts) return;
     var d = new Date(ts), key = d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
@@ -11507,7 +11514,7 @@ function dashSuiviBlockHtml(c){
         '<button onclick="dashLivSubmit(\''+c.id+'\')" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--acc);color:#000;font-family:Open Sans,sans-serif;font-weight:800;font-size:.86rem;cursor:pointer">Valider</button>'+
       '</div>'+
       '<div id="dash-suivi-form" style="display:none;margin-top:8px">'+
-        '<select id="dash-suivi-transp" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px;margin-bottom:8px">'+opts+'</select>'+
+        '<select id="dash-suivi-transp" onchange="dashSuiviTranspChange()" style="width:100%;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px;margin-bottom:8px">'+opts+'</select>'+
         '<textarea id="dash-suivi-num" rows="2" maxlength="2000" placeholder="N° de suivi (plusieurs colis : un n° par ligne, ou collés ensemble)" autocomplete="off" oninput="dashSuiviCount()" style="width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.9rem;padding:9px;margin-bottom:4px;font-family:monospace;resize:vertical"></textarea>'+
         '<div id="dash-suivi-cnt" style="font-size:.72rem;color:var(--mut);margin-bottom:8px"></div>'+
         '<label style="display:block;font-size:.74rem;color:var(--mut);margin-bottom:4px">Date d\'expédition</label>'+
@@ -11679,6 +11686,10 @@ function suiviDeleteLivraison(cmdId){
   if(!confirm('Retirer le mode de livraison de cette commande ?')) return;
   fbd('commandes/'+cmdId+'/livraison').then(function(){ dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur de suppression', 1); });
 }
+function dashSuiviTranspChange(){
+  var t = document.getElementById('dash-suivi-transp'), n = document.getElementById('dash-suivi-num'); if(!t || !n) return;
+  n.placeholder = /courrier|lettre/i.test(t.value) ? 'Courrier simple : pas de n° de suivi, laisse vide puis Valider' : 'N° de suivi (plusieurs colis : un n° par ligne, ou collés ensemble)';
+}
 function dashSuiviOpenForm(){
   var f = document.getElementById('dash-suivi-form'), b = document.getElementById('dash-suivi-open-btn');
   if(f) f.style.display = '';
@@ -11711,8 +11722,18 @@ function dashSuiviSubmit(cmdId){
   if(!canSuiviSaisie()) return;
   var tEl = document.getElementById('dash-suivi-transp'), nEl = document.getElementById('dash-suivi-num');
   var transp = tEl ? tEl.value : '', nums = dashSuiviParse(nEl ? nEl.value : '');
-  if(!nums.length){ toast('Saisis le n° de suivi', 1); return; }
+  var simple = /courrier|lettre/i.test(transp);   // courrier simple : pas de n° de suivi, un seul « colis » sans numéro
   if(!transp){ toast('Choisis un transporteur', 1); return; }
+  if(simple && !nums.length){
+    var cS = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId];
+    if(cS && dashCourrierSimple(cS)){ toast('Cette commande est déjà en courrier simple', 1); return; }
+    if(cS && pasAvantWait(cS) && !confirm('⏸️ Cette commande ne doit pas partir avant le '+pasAvantDateFr(cS)+(pasAvantMotif(cS) ? ' ('+pasAvantMotif(cS)+')' : '')+'.\n\nLa passer quand même en courrier simple ?')) return;
+    var eS = {transp:transp, num:'', at:Date.now(), byName:getMyName()}; if(me && me.uid) eS.byUid = me.uid;
+    var kS = gid(), uS = {}; uS['colis/'+kS] = eS;
+    fbu('commandes/'+cmdId, uS).then(function(){ toast('✅ Courrier simple enregistré'); dashSuiviRefreshAll(cmdId); }).catch(function(){ toast('Erreur d\'enregistrement du colis', 1); });
+    return;
+  }
+  if(!nums.length){ toast('Saisis le n° de suivi', 1); return; }
   var c = ((S_cmdIndex && S_cmdIndex.byId) || {})[cmdId];
   var have = {}; if(c) colisList(c).forEach(function(k){ have[String(k.num||'').trim()] = 1; });
   var fresh = nums.filter(function(n){ return !have[n]; }), skipped = nums.length - fresh.length;
