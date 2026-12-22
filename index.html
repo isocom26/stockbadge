@@ -118,6 +118,7 @@ main{padding:14px;max-width:960px;margin:0 auto}
 .iname{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.88rem;font-weight:500;line-height:1.4}
 .iqty{font-family:Open Sans,sans-serif;font-weight:700;font-size:1.08rem;min-width:28px;text-align:center;color:var(--acc)}
 .iqty.low{color:var(--red)}.iqty.res{color:var(--pur)}
+.iqty.pcs::after{content:'pcs';display:block;font-size:.58rem;font-weight:600;color:var(--mut);line-height:1;margin-top:1px}
 .qctrl{display:flex;align-items:center;gap:5px}
 .bq{width:44px;height:44px;border-radius:10px;border:none;font-size:1.4rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;flex-shrink:0}
 .bm{background:rgba(220,38,38,.15);color:var(--red)}
@@ -2178,7 +2179,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.21-1930';
+var APP_VERSION = '2026.12.22-1130';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3158,6 +3159,9 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:177, d:'22/12/2026', tag:'stock', t:'Stock : le gros chiffre est en pièces', x:'Dans la liste des composants (BAT 1 et BAT 2), le grand nombre à droite affiche maintenant le stock en pièces (avec « pcs » dessous), et non plus en cartons. Sous le nom, le détail par lot est conservé (avec espaces dans les milliers) sans répéter le total.'},
+  {n:176, d:'22/12/2026', tag:'admin', t:'Stats défectueux : par site et causes allégées', x:'Statistiques › Défectueux (admin) : nouvelle carte « Par site de commande ». « Par cause » montre les 5 premières causes en pourcentage (reste en « Autres »). La liste « À renseigner » est repliée, ne garde que les lignes sans cause, avec choix en un clic.'},
+  {n:175, d:'22/12/2026', tag:'admin', t:'Statistiques : « Défectueux » dans la barre d\'onglets', x:'L\'onglet « Défectueux » (admin) se place maintenant à la suite d\'Équipe, dans la même barre que Résumé, Production, Délais et Qualité.'},
   {n:174, d:'21/12/2026', tag:'admin', t:'Inventaire : transformer un essai en vrai inventaire', x:'Options de l\'inventaire (mode essai) : « Transformer l\'essai en vrai inventaire » garde les comptages déjà saisis, sans tout ressaisir. Les lignes remplies au hasard sont supprimées pour être recomptées.'},
   {n:173, d:'21/12/2026', tag:'admin', t:'Inventaire : commentaire des écarts facultatif', x:'Plus besoin de commenter chaque écart pour valider l\'inventaire : le commentaire reste possible mais n\'est plus obligatoire.'},
   {n:172, d:'21/12/2026', tag:'admin', t:'Inventaire : vue « façon EBP »', x:'Écran Validation : deux boutons « Vue EBP » (PDF et Excel) regroupent les composants comptés en produits finis comme dans EBP (badges, puis magnets, puis miroirs), avec le solde en composants et les manques ou surplus de coques. Lecture seule, rien n\'est modifié.'},
@@ -3861,11 +3865,20 @@ function itemTotalPieces(item){
 // Le stock enregistré n'est jamais réécrit par la déduction : arrêter ou repasser en ombre remet l'affichage sur le stock enregistré.
 // itemTotalPieces() reste le stock ENREGISTRÉ (utilisé pour écrire / comparer : inventaire, application, annulation).
 function itemStockPcs(item){ return itemTotalPieces(item) + dedItemAdj(item); }
-// Grand nombre de la ligne : pièces (mode réel, composant BAT 1 avec réf. ISOCOM) sinon cartons comme avant
+// Grand nombre de la ligne (BAT 1 et BAT 2) : toujours en PIÈCES ; en mode réel, BAT 1 avec réf. ISOCOM : stock enregistré + déductions.
+// Sans pièces par carton connu (total 0 alors qu'il y a des cartons), on garde le nombre de cartons comme avant.
+function stockQtyIsPcs(item){ if(!item) return false; var pc = itemTotalPieces(item); return pc > 0 || !(item.qty > 0); }
 function stockQtyTxt(item, zone){
-  if(zone === 'atelier' && S_ded.mode === 'reel' && item && item.refIso && dedNetGet().ready) return itemStockPcs(item).toLocaleString('fr-FR');
+  if(item && stockQtyIsPcs(item)){
+    var pc = (zone === 'atelier' && S_ded.mode === 'reel' && item.refIso && dedNetGet().ready) ? itemStockPcs(item) : itemTotalPieces(item);
+    return pc.toLocaleString('fr-FR');
+  }
   return String((item && item.qty) || 0);
 }
+function stockQtyCls(item){ return stockQtyIsPcs(item) ? ' pcs' : ''; }
+// Taille du gros chiffre selon sa longueur (les pièces sont de grands nombres)
+function iqtyFitStyle(txt){ var n = String(txt).length; return n > 8 ? ';font-size:.78rem;min-width:64px' : (n > 4 ? ';font-size:.9rem;min-width:56px' : ''); }
+function iqtyFit(el, txt){ if(!el) return; var n = String(txt).length; el.style.fontSize = n > 8 ? '.78rem' : (n > 4 ? '.9rem' : ''); el.style.minWidth = n > 8 ? '64px' : (n > 4 ? '56px' : ''); }
 
 // Pièces par carton "actuelles" d'un article. Quand il ne reste qu'UN SEUL
 // format en stock (item.batches avec exactement une entrée), c'est ce lot
@@ -4310,25 +4323,25 @@ function renderDetRow(item, cat, dbp, col, canE, extraTag, extraBtn){
     var lastT = (dbp === 'items') ? dedLastTxt(item) : '';
     var adjH = lastT ? ' <span style="color:var(--mut)">· '+esc(lastT)+'</span>' : (adjR > 0 ? ' <span style="color:var(--grn)">+ '+adjR.toLocaleString('fr-FR')+' repris</span>' : '');
     if(item.batches && item.batches.length > 1){
-      var mix = item.batches.map(function(b){ return b.qty+'×'+b.ppc; }).join(' + ');
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+mix+' '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
+      var mix = item.batches.map(function(b){ return b.qty+'×'+(b.ppc||0).toLocaleString('fr-FR'); }).join(' + ');
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+mix+' '+uPpc(catUnit(cat))+adjH+'</span>';
     } else if(item.batches && item.batches.length === 1){
       // Un seul lot réel en stock : affichage "qty × ppc pcs/ctn" en gris,
       // puis flèche vers le total en couleur (vert/rouge selon le seuil).
       var b0 = item.batches[0];
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+(b0.qty||0)+' × '+(b0.ppc||0).toLocaleString('fr-FR')+' '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">'+(b0.qty||0)+' × '+(b0.ppc||0).toLocaleString('fr-FR')+' '+uPpc(catUnit(cat))+adjH+'</span>';
     } else if(item.batches && item.batches.length === 0){
       // Tableau de lots présent mais vide : tous les cartons ont été retirés.
       // On n'affiche plus l'ancien format (périmé) : "0 pcs/ctn" en attendant
       // qu'un nouveau carton soit enregistré via le bouton "+".
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+adjH+'</span>';
     } else if((item.qty||0) <= 0){
       // Article jamais passé en gestion par lots (pas de item.batches), mais
       // retombé à 0 carton : même chose que ci-dessus, on n'affiche plus
       // l'ancien format périmé tant qu'un nouveau carton n'est pas enregistré.
-      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>';
+      pi = '<br><span style="font-size:.72rem;color:var(--mut)">0 '+uPpc(catUnit(cat))+adjH+'</span>';
     } else {
-      pi = item.ppc?'<br><span style="font-size:.72rem;color:var(--mut)">'+item.ppc+' '+uPpc(catUnit(cat))+adjH+' → <strong style="color:'+totColor+'">'+tpTxt+' pcs</strong></span>':'';
+      pi = item.ppc?'<br><span style="font-size:.72rem;color:var(--mut)">'+item.ppc+' '+uPpc(catUnit(cat))+adjH+'</span>':'';
     }
     var lw=isLowStock(item)?'<br><span style="font-size:.7rem;color:var(--red)">⚠ Stock bas (seuil: '+effectiveAlertPcs(item).toLocaleString('fr-FR')+' pcs)</span>'+(iAm && !item.linked ? ' <a style="font-size:.7rem;color:var(--mut);text-decoration:underline;cursor:pointer" onclick="muteOpen(\''+item.id+'\')">🔕 Mettre en muet</a>' : ''):'';
     if(item.muted && !item.linked){
@@ -4353,7 +4366,7 @@ function renderDetRow(item, cat, dbp, col, canE, extraTag, extraBtn){
         ((iAm||canAddStock())?'<button class="bq bp" ontouchend="chg(event,\''+cat.id+'\',\''+item.id+'\',1,\''+dbp+'\')" onclick="chg(event,\''+cat.id+'\',\''+item.id+'\',1,\''+dbp+'\')">+</button>':'')
       :'<span class="lock">🔒 Lecture seule</span>';
     return '<div class="irow">'+th+'<div class="iname"><strong>'+esc(item.name)+'</strong>'+refLineHtml(item)+pi+lw+actLine+extraTag+'</div>'+
-      '<div class="iqty'+qc+'" style="color:'+col+(stockQtyTxt(item, fromZone).length > 4 ? ';font-size:.9rem;min-width:52px' : '')+'" id="q-'+fromZone+'-'+item.id+'">'+stockQtyTxt(item, fromZone)+'</div>'+
+      '<div class="iqty'+qc+stockQtyCls(item)+'" style="color:'+col+iqtyFitStyle(stockQtyTxt(item, fromZone))+'" id="q-'+fromZone+'-'+item.id+'">'+stockQtyTxt(item, fromZone)+'</div>'+
       '<div class="qctrl">'+ctrl+eb+tb+'</div></div>';
 }
 
@@ -5282,7 +5295,7 @@ function confirmTransfer(){
 function doChgLocalOnly(item, zone, iid){
   item = Object.assign({id:iid}, item);
   var el=document.getElementById('q-'+zone+'-'+iid);
-  if(el){el.textContent=stockQtyTxt(item, zone);el.className='iqty'+(isLowStock(item)?(zone==='reserve'?' res':' low'):'');}
+  if(el){el.textContent=stockQtyTxt(item, zone);iqtyFit(el, el.textContent);el.className='iqty'+(isLowStock(item)?(zone==='reserve'?' res':' low'):'')+stockQtyCls(item);}
 }
 
 function doChg(cid,iid,d,dbp){
@@ -5304,7 +5317,7 @@ function doChg(cid,iid,d,dbp){
     var newItem = Object.assign({id:iid}, res.snapshot.val());
     var nq = newItem.qty;
     var el=document.getElementById('q-'+zone+'-'+iid);
-    if(el){el.textContent=stockQtyTxt(newItem, zone);el.className='iqty'+(isLowStock(newItem)?(zone==='reserve'?' res':' low'):'');}
+    if(el){el.textContent=stockQtyTxt(newItem, zone);iqtyFit(el, el.textContent);el.className='iqty'+(isLowStock(newItem)?(zone==='reserve'?' res':' low'):'')+stockQtyCls(newItem);}
     logStockMovement(cid, iid, newItem.name, zone, d, d<0?'Retrait':'Ajout');
     checkInventoryFlag(cid, iid, dbp, newItem);
     if(d<0){
@@ -25074,7 +25087,7 @@ function setStatsMode(mode){
 }
 
 // ── Stats « Défectueux » (admin) : taux de défectueux de PRODUCTION par commande et par mois, + fournitures inutilisables (défaut fournisseur) ──
-var statsSub = 'prod', statsDefM = null, statsDefY = null, STATS_DEF_CAUSES = ['Coque rayée / abîmée','Impression / transfert','Magnet / pinback','Machine / réglage','Manipulation','Autre'];
+var statsDefAll = false, statsDefOpenA = false, statsDefOpenB = false, statsSub = 'prod', statsDefM = null, statsDefY = null, STATS_DEF_CAUSES = ['Coque rayée / abîmée','Impression / transfert','Magnet / pinback','Machine / réglage','Manipulation','Autre'];
 function statsSubSet(k, noLoad){
   if(k === 'def' && !iAm) k = 'prod';
   statsSub = k;
@@ -25115,9 +25128,16 @@ function statsDefCompute(cmds, ledger, comp){
   orders.forEach(function(o){ var k = statsDefMonthKey(o.at), m = months[k] || (months[k] = {good:0, lost:0, orders:0}); m.good += o.good; m.lost += o.lost; m.orders++; });
   return {orders:orders, months:months};
 }
+// Même barre d'onglets que Statistiques, avec « Défectueux » actif ; les autres onglets ramènent à la vue Production
+function statsDefBar(){
+  var tabs = window._statsAvail || STATS_TABS;
+  return '<div style="display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px">'+tabs.map(function(t){
+    return '<button type="button" onclick="statsSubSet(\'prod\');statsSetTab(\''+t[0]+'\')" class="maint-sub-btn" style="flex:none;white-space:nowrap">'+t[1]+'</button>';
+  }).join('')+'<button type="button" class="maint-sub-btn active" style="flex:none;white-space:nowrap">⚠️ Défectueux</button></div>';
+}
 function statsDefLoad(){
   var box = document.getElementById('stats-def-wrap'); if(!box || !iAm) return;
-  box.innerHTML = '<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">⏳ Calcul…</div>';
+  box.innerHTML = statsDefBar()+'<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">⏳ Calcul…</div>';
   var now = new Date(); if(statsDefM === null){ statsDefM = now.getMonth(); statsDefY = now.getFullYear(); }
   Promise.all([fbg('commandes'), fbg(dedPath()), fbg('stockTransfers')]).then(function(r){
     window._statsDef = {cmds:r[0].val()||{}, ledger:r[1].val()||{}, tr:r[2].val()||{}};
@@ -25130,7 +25150,7 @@ function statsDefDraw(){
   var MN = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   var card = 'background:var(--card);border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:12px', h3 = 'font-weight:800;font-size:.9rem;margin-bottom:8px';
   var sel = 'background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 12px;outline:none';
-  var h = '<div style="display:flex;gap:8px;margin-bottom:12px"><select id="sdef-m" onchange="statsDefM=parseInt(this.value);statsDefDraw()" style="flex:2;'+sel+'">'+MN.map(function(n,i){ return '<option value="'+i+'"'+(i===statsDefM?' selected':'')+'>'+n+'</option>'; }).join('')+'</select>'+
+  var h = statsDefBar()+'<div style="display:flex;gap:8px;margin-bottom:12px"><select id="sdef-m" onchange="statsDefM=parseInt(this.value);statsDefDraw()" style="flex:2;'+sel+'">'+MN.map(function(n,i){ return '<option value="'+i+'"'+(i===statsDefM?' selected':'')+'>'+n+'</option>'; }).join('')+'</select>'+
     '<select id="sdef-y" onchange="statsDefY=parseInt(this.value);statsDefDraw()" style="flex:1;'+sel+'">'+[2026,2027,2028].map(function(y){ return '<option'+(y===statsDefY?' selected':'')+'>'+y+'</option>'; }).join('')+'</select></div>';
   if(S_ded.mode !== 'reel') h += '<div style="font-size:.76rem;color:var(--acc);margin-bottom:10px">Les défectueux de production ne sont comptés qu\'à partir de l\'activation de la déduction.</div>';
   var cur = R.months[mk] || {good:0, lost:0, orders:0}, tot = cur.good + cur.lost;
@@ -25161,13 +25181,34 @@ function statsDefDraw(){
   if(fk2.length) h += '<div style="'+card+'"><div style="'+h3+'">Par format</div>'+fk2.map(function(k){ var b = byF[k]; return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+esc(k)+'</span><span><b>'+statsDefPct(b.lost/(b.good+b.lost))+'</b> <span style="color:var(--mut)">· '+b.lost+' / '+(b.good+b.lost)+'</span></span></div>'; }).join('')+'</div>';
   var ck = Object.keys(byC).sort(function(a,b){ return byC[b].qty - byC[a].qty; });
   if(ck.length) h += '<div style="'+card+'"><div style="'+h3+'">Composants jetés</div>'+ck.map(function(k){ return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+esc(names[k]||byC[k].ref)+' <span style="color:var(--mut);font-size:.72rem">'+esc(byC[k].ref)+'</span></span><b>'+byC[k].qty.toLocaleString('fr-FR')+' pcs</b></div>'; }).join('')+'</div>';
+  // Par site de commande : chiffres d'ensemble par site (jamais par personne)
+  var byS = {};
+  ords.forEach(function(o){ var sn = String(o.site||'').trim() || 'Site non précisé', b = byS[sn] || (byS[sn] = {good:0, lost:0}); b.good += o.good; b.lost += o.lost; });
+  var sk = Object.keys(byS).filter(function(k){ return byS[k].good + byS[k].lost > 0; }).sort(function(a,b){ return byS[b].lost/(byS[b].good+byS[b].lost) - byS[a].lost/(byS[a].good+byS[a].lost) || (byS[b].good+byS[b].lost) - (byS[a].good+byS[a].lost); });
+  if(sk.length) h += '<div style="'+card+'"><div style="'+h3+'">Par site de commande</div>'+sk.map(function(k){ var b = byS[k]; return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+esc(k)+'</span><span><b>'+statsDefPct(b.lost/(b.good+b.lost))+'</b> <span style="color:var(--mut)">· '+b.lost+' / '+(b.good+b.lost)+'</span></span></div>'; }).join('')+'</div>';
   if(defRows.length){
-    var cs = Object.keys(byCause).sort(function(a,b){ return byCause[b] - byCause[a]; });
-    h += '<div style="'+card+'"><div style="'+h3+'">Par cause <span style="font-weight:600;color:var(--mut);font-size:.72rem">(pièces perdues)</span></div>'+cs.map(function(k){ return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span style="'+(k==='Non renseignée'?'color:var(--mut)':'')+'">'+esc(k)+'</span><b>'+byCause[k]+'</b></div>'; }).join('')+
-      '<div style="font-weight:800;font-size:.82rem;margin:12px 0 6px">Renseigner la cause (facultatif)</div>'+defRows.sort(function(a,b){ return (b.x.d.at||0) - (a.x.d.at||0); }).map(function(r){
-        var d = r.x.d, opts = '<option value="">— cause —</option>'+STATS_DEF_CAUSES.map(function(c){ return '<option'+(d.cause===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('');
-        return '<div style="font-size:.76rem;padding:5px 0;border-bottom:1px solid var(--brd)"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+new Date(d.at||0).toLocaleDateString('fr-FR')+' · '+esc(r.f.label)+'</span><span>'+r.x.lost+' perdu'+(r.x.lost>1?'s':'')+'</span></div>'+
-          '<div style="color:var(--mut)">'+esc(dedDefTxt(d))+'</div><select onchange="statsDefSetCause(\''+r.o.cid+'\',\''+r.x.pid+'\',this.value)" style="margin-top:3px;width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);padding:5px 8px;font-size:.78rem">'+opts+'</select></div>'; }).join('')+'</div>';
+    // Par cause : 5 causes les plus fréquentes, le reste en « Autres », « Non renseignée » à part ; en % des pièces perdues
+    var totLost = 0; Object.keys(byCause).forEach(function(k){ totLost += byCause[k]; });
+    var named = Object.keys(byCause).filter(function(k){ return k !== 'Non renseignée'; }).sort(function(a,b){ return byCause[b] - byCause[a]; });
+    var lines = named.slice(0, 5).map(function(k){ return [k, byCause[k]]; }), autres = 0;
+    named.slice(5).forEach(function(k){ autres += byCause[k]; });
+    if(autres) lines.push(['Autres', autres]);
+    if(byCause['Non renseignée']) lines.push(['Non renseignée', byCause['Non renseignée']]);
+    h += '<div style="'+card+'"><div style="'+h3+'">Par cause <span style="font-weight:600;color:var(--mut);font-size:.72rem">(pièces perdues)</span></div>'+lines.map(function(l){ return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span style="'+(l[0]==='Non renseignée'?'color:var(--mut)':'')+'">'+esc(l[0])+'</span><span><b>'+l[1]+'</b> <span style="color:var(--mut)">· '+(totLost ? Math.round(l[1]*100/totLost) : 0)+' %</span></span></div>'; }).join('');
+    var rowTop = function(r){ var d = r.x.d; return '<div style="display:flex;justify-content:space-between;gap:8px"><span>'+new Date(d.at||0).toLocaleDateString('fr-FR')+' · '+esc(r.f.label)+'</span><span>'+r.x.lost+' perdu'+(r.x.lost>1?'s':'')+'</span></div><div style="color:var(--mut)">'+esc(dedDefTxt(d))+'</div>'; };
+    var byDate = function(a,b){ return (b.x.d.at||0) - (a.x.d.at||0); };
+    var todo = defRows.filter(function(r){ return !r.x.d.cause; }).sort(byDate), done = defRows.filter(function(r){ return !!r.x.d.cause; }).sort(byDate);
+    var chip = 'border:1.5px solid var(--brd);background:var(--sur);color:var(--txt);border-radius:14px;padding:4px 9px;font-size:.72rem;cursor:pointer';
+    var shown = statsDefAll ? todo : todo.slice(0, 10);
+    h += '<details'+(statsDefOpenA ? ' open' : '')+' ontoggle="statsDefOpenA=this.open" style="margin-top:12px"><summary style="font-weight:800;font-size:.82rem;cursor:pointer">À renseigner ('+todo.length+')</summary>'+
+      (todo.length ? shown.map(function(r){
+        return '<div style="font-size:.76rem;padding:6px 0;border-bottom:1px solid var(--brd)">'+rowTop(r)+'<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px">'+STATS_DEF_CAUSES.map(function(c){ return '<button type="button" style="'+chip+'" onclick="statsDefSetCause(\''+r.o.cid+'\',\''+r.x.pid+'\',\''+c.replace(/'/g,"\\'")+'\')">'+esc(c)+'</button>'; }).join('')+'</div></div>'; }).join('') +
+        (todo.length > 10 ? '<button type="button" style="'+chip+';margin-top:8px" onclick="statsDefAll=!statsDefAll;statsDefDraw()">'+(statsDefAll ? 'Réduire' : 'Voir les '+(todo.length-10)+' autres')+'</button>' : '')
+        : '<div style="font-size:.78rem;color:var(--mut);padding:8px 0">✅ Toutes les causes sont renseignées.</div>')+'</details>';
+    if(done.length) h += '<details'+(statsDefOpenB ? ' open' : '')+' ontoggle="statsDefOpenB=this.open" style="margin-top:8px"><summary style="font-weight:800;font-size:.82rem;color:var(--mut);cursor:pointer">Déjà renseignées ('+done.length+') : corriger</summary>'+done.map(function(r){
+      var d = r.x.d, opts = '<option value="">— retirer la cause —</option>'+STATS_DEF_CAUSES.map(function(c){ return '<option'+(d.cause===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('');
+      return '<div style="font-size:.76rem;padding:6px 0;border-bottom:1px solid var(--brd)">'+rowTop(r)+'<select onchange="statsDefSetCause(\''+r.o.cid+'\',\''+r.x.pid+'\',this.value)" style="margin-top:3px;width:100%;box-sizing:border-box;background:var(--sur);border:1.5px solid var(--brd);border-radius:6px;color:var(--txt);padding:5px 8px;font-size:.78rem">'+opts+'</select></div>'; }).join('')+'</details>';
+    h += '</div>';
   }
   // Fournitures inutilisables (défaut fournisseur) : hors taux de production
   var sup = Object.keys(D.tr).map(function(id){ return Object.assign({id:id}, D.tr[id]); }).filter(function(t){ return t && t.kind === 'perte' && statsDefMonthKey(t.at) === mk; }).sort(function(a,b){ return (b.at||0) - (a.at||0); });
@@ -25224,7 +25265,7 @@ function supplyDefectDel(id){
   om('m-confirm');
 }
 function openStatsTab(){
-  var nav = document.getElementById('stats-sub-nav'); if(nav) nav.style.display = iAm ? 'flex' : 'none';
+  var nav = document.getElementById('stats-sub-nav'); if(nav) nav.style.display = 'none';   // « Défectueux » est maintenant dans la barre d'onglets, après Équipe
   if(!iAm) statsSub = 'prod';
   statsSubSet(statsSub, true);
   var now = new Date();
@@ -25502,7 +25543,8 @@ function statsApplyTabs(html){
   var cur = statsTabGet(); if(!avail.some(function(t){ return t[0] === cur; })) cur = avail[0][0];
   var bar = '<div id="stats-tabbar" style="display:flex;gap:6px;overflow-x:auto;margin:6px 0 14px;padding-bottom:2px">'+avail.map(function(t){
     return '<button type="button" data-stab="'+t[0]+'" onclick="statsSetTab(\''+t[0]+'\')" class="maint-sub-btn'+(t[0] === cur ? ' active' : '')+'" style="flex:none;white-space:nowrap">'+t[1]+'</button>';
-  }).join('')+'</div>';
+  }).join('')+(iAm ? '<button type="button" onclick="statsSubSet(\'def\')" class="maint-sub-btn" style="flex:none;white-space:nowrap">⚠️ Défectueux</button>' : '')+'</div>';
+  window._statsAvail = avail;
   return head + bar + avail.map(function(t){ return '<div class="stats-pane" data-spane="'+t[0]+'" style="'+(t[0] === cur ? '' : 'display:none')+'">'+bk[t[0]]+'</div>'; }).join('');
 }
 function statsSetTab(name){
