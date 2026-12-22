@@ -2187,7 +2187,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-1400';
+var APP_VERSION = '2026.12.22-1530';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -2678,7 +2678,8 @@ function fmtInViewPole(f){
   return (f.pole || 'badges') === viewPole;
 }
 // Collaborateur du pôle numérique : absent des tableaux et classements du pôle badges (réunion, capacité, statistiques)
-function isNumPoleUser(u){ return !!u && u.pole === 'numerique'; }
+// Pôle numérique : pôle réglé sur numérique OU responsable du pôle numérique (droit poleAdmin), même si son pôle de navigation est « Tous »
+function isNumPoleUser(u){ return !!u && (u.pole === 'numerique' || (!!u.perms && u.perms.poleAdmin === 'numerique')); }
 // Rapport : la section « Sublimation » (sec = 'sub') appartient au pôle numérique.
 // Vue badges : lignes 'sub' masquées ; vue numérique : seulement les lignes 'sub' ;
 // vue « tout » : tout. (Pôle badges inchangé : aucune ligne 'sub' n'y existe.)
@@ -3167,6 +3168,8 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:182, d:'22/12/2026', tag:'all', t:'Réunion badges : le responsable du pôle numérique n\'apparaît plus', x:'Dans le tableau « Quantités produites par opérateur » de la réunion du pôle badges (et dans les classements badges), le responsable du pôle numérique n\'est plus listé : il reste dans la réunion du pôle numérique.'},
+  {n:181, d:'22/12/2026', tag:'admin', t:'Stats défectueux : mêmes choix que les autres onglets', x:'Statistiques › Défectueux (admin) utilise maintenant le même en-tête : « Par mois » ou « Par période » (dates Du / Au) et bouton Afficher. Pas de choix par collaborateur, volontairement.'},
   {n:180, d:'22/12/2026', tag:'stock', t:'Ajouter et retirer du stock en pièces', x:'Dans « Ajouter au stock » et « Retirer du stock », une bascule « En cartons / En pièces ». Ajout : un seul lot du nombre de pièces saisi. Retrait : les plus petits lots sont entamés d\'abord (le reste d\'un carton entamé devient un lot). Le journal et la dernière activité l\'indiquent en pièces.'},
   {n:179, d:'22/12/2026', tag:'admin', t:'Alerte « à confirmer » : choix des sites par personne', x:'Admin › Droits : sous « Reçoit l\'alerte à confirmer », des pastilles de sites permettent de limiter l\'alerte (bandeau, pastille CONF, notification PC, rappel du soir) aux sites choisis. Aucun site coché = tous les sites, comme avant.'},
   {n:178, d:'22/12/2026', tag:'stock', t:'Stock : cartes des formats en pièces, sans + / −', x:'Sur les cartes de formats (BAT 1 et BAT 2), les composants affichent leur stock en pièces, sans les boutons + et −, qui restent sur la fiche du format. Le total en cartons de l\'en-tête est retiré ; l\'alerte stock bas reste.'},
@@ -25232,12 +25235,24 @@ function setStatsMode(mode){
 var statsDefAll = false, statsDefOpenA = false, statsDefOpenB = false, statsSub = 'prod', statsDefM = null, statsDefY = null, STATS_DEF_CAUSES = ['Coque rayée / abîmée','Impression / transfert','Magnet / pinback','Machine / réglage','Manipulation','Autre'];
 function statsSubSet(k, noLoad){
   if(k === 'def' && !iAm) k = 'prod';
-  statsSub = k;
-  var a = document.getElementById('stats-prod-wrap'), b = document.getElementById('stats-def-wrap');
-  if(a) a.style.display = k === 'prod' ? '' : 'none';
-  if(b) b.style.display = k === 'def' ? '' : 'none';
+  var was = statsSub; statsSub = k;
+  var b = document.getElementById('stats-def-wrap');
+  if(b) b.style.display = k === 'def' ? '' : 'none';   // l'en-tête (mois / période) reste celui des autres onglets
   ['prod','def'].forEach(function(x){ var e = document.getElementById('stats-sub-'+x); if(e) e.classList.toggle('active', x === k); });
-  if(k === 'def') statsDefLoad();
+  statsApplyPoleUi();
+  if(k === 'def'){ if(!noLoad) statsDefLoad(); }
+  else if(was === 'def' && !noLoad) loadStats();
+}
+// Période choisie dans l'en-tête commun (par mois ou par période) : {from, to, label} ou null si dates manquantes
+function statsDefRange(){
+  if(statsModeActive === 'period'){
+    var f = document.getElementById('stats-date-from'), t = document.getElementById('stats-date-to');
+    if(!f || !f.value || !t || !t.value) return null;
+    return {from:new Date(f.value+'T00:00:00').getTime(), to:new Date(t.value+'T23:59:59').getTime(), label:'du '+new Date(f.value+'T00:00:00').toLocaleDateString('fr-FR')+' au '+new Date(t.value+'T00:00:00').toLocaleDateString('fr-FR'), period:true};
+  }
+  var m = parseInt((document.getElementById('stats-month')||{}).value), y = parseInt((document.getElementById('stats-year')||{}).value), n = new Date();
+  if(isNaN(m)) m = n.getMonth(); if(isNaN(y)) y = n.getFullYear();
+  return {from:new Date(y, m, 1).getTime(), to:new Date(y, m+1, 0, 23, 59, 59).getTime(), label:new Date(y, m, 1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'}), mk:y+'-'+String(m+1).padStart(2,'0')};
 }
 function statsDefPct(x){ return (x*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %'; }
 function statsDefMonthKey(ts){ var d = new Date(ts||0); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
@@ -25280,7 +25295,6 @@ function statsDefBar(){
 function statsDefLoad(){
   var box = document.getElementById('stats-def-wrap'); if(!box || !iAm) return;
   box.innerHTML = statsDefBar()+'<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">⏳ Calcul…</div>';
-  var now = new Date(); if(statsDefM === null){ statsDefM = now.getMonth(); statsDefY = now.getFullYear(); }
   Promise.all([fbg('commandes'), fbg(dedPath()), fbg('stockTransfers')]).then(function(r){
     window._statsDef = {cmds:r[0].val()||{}, ledger:r[1].val()||{}, tr:r[2].val()||{}};
     statsDefDraw();
@@ -25288,26 +25302,28 @@ function statsDefLoad(){
 }
 function statsDefDraw(){
   var box = document.getElementById('stats-def-wrap'), D = window._statsDef; if(!box || !D) return;
-  var R = statsDefCompute(D.cmds, D.ledger, S_comp), mk = statsDefY+'-'+String(statsDefM+1).padStart(2,'0');
+  var RG = statsDefRange();
+  if(!RG){ box.innerHTML = statsDefBar()+'<div style="color:var(--mut);font-size:.85rem;text-align:center;padding:24px">Choisis les dates « Du » et « Au », puis clique sur Afficher.</div>'; return; }
+  var R = statsDefCompute(D.cmds, D.ledger, S_comp), inRg = function(ts){ return ts >= RG.from && ts <= RG.to; };
   var MN = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   var card = 'background:var(--card);border:1.5px solid var(--brd);border-radius:12px;padding:12px;margin-bottom:12px', h3 = 'font-weight:800;font-size:.9rem;margin-bottom:8px';
-  var sel = 'background:var(--card);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:8px 12px;outline:none';
-  var h = statsDefBar()+'<div style="display:flex;gap:8px;margin-bottom:12px"><select id="sdef-m" onchange="statsDefM=parseInt(this.value);statsDefDraw()" style="flex:2;'+sel+'">'+MN.map(function(n,i){ return '<option value="'+i+'"'+(i===statsDefM?' selected':'')+'>'+n+'</option>'; }).join('')+'</select>'+
-    '<select id="sdef-y" onchange="statsDefY=parseInt(this.value);statsDefDraw()" style="flex:1;'+sel+'">'+[2026,2027,2028].map(function(y){ return '<option'+(y===statsDefY?' selected':'')+'>'+y+'</option>'; }).join('')+'</select></div>';
+  var h = statsDefBar();
   if(S_ded.mode !== 'reel') h += '<div style="font-size:.76rem;color:var(--acc);margin-bottom:10px">Les défectueux de production ne sont comptés qu\'à partir de l\'activation de la déduction.</div>';
-  var cur = R.months[mk] || {good:0, lost:0, orders:0}, tot = cur.good + cur.lost;
-  // Résumé du mois
-  h += '<div style="'+card+'"><div style="'+h3+'">Production du mois</div>'+
+  var ordsP = R.orders.filter(function(o){ return inRg(o.at); }), cur = {good:0, lost:0, orders:ordsP.length};
+  ordsP.forEach(function(o){ cur.good += o.good; cur.lost += o.lost; });
+  var tot = cur.good + cur.lost;
+  // Résumé de la période
+  h += '<div style="'+card+'"><div style="'+h3+'">Production · '+esc(RG.label)+'</div>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:90px"><div style="font-size:1.5rem;font-weight:800;color:'+(cur.lost?'var(--red)':'var(--grn)')+'">'+(tot ? statsDefPct(cur.lost/tot) : '—')+'</div><div style="font-size:.72rem;color:var(--mut)">taux de défectueux</div></div>'+
     '<div style="flex:1;min-width:90px"><div style="font-size:1.5rem;font-weight:800">'+cur.lost.toLocaleString('fr-FR')+'</div><div style="font-size:.72rem;color:var(--mut)">pièces perdues</div></div>'+
     '<div style="flex:1;min-width:90px"><div style="font-size:1.5rem;font-weight:800">'+cur.good.toLocaleString('fr-FR')+'</div><div style="font-size:.72rem;color:var(--mut)">pièces bonnes</div></div></div>'+
-    '<div style="font-size:.7rem;color:var(--mut);margin-top:6px">Taux = pièces perdues ÷ (bonnes + perdues). Mois d\'une commande = sa date de création.</div></div>';
+    '<div style="font-size:.7rem;color:var(--mut);margin-top:6px">Taux = pièces perdues ÷ (bonnes + perdues). Une commande compte dans la période de sa date de création.</div></div>';
   // Mois par mois
   var mks = Object.keys(R.months).sort().reverse().slice(0, 12);
   if(mks.length) h += '<div style="'+card+'"><div style="'+h3+'">Mois par mois</div>'+mks.map(function(k){ var m = R.months[k], t = m.good + m.lost, p = k.split('-');
     return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+MN[parseInt(p[1])-1]+' '+p[0]+'</span><span><b>'+(t ? statsDefPct(m.lost/t) : '—')+'</b> <span style="color:var(--mut)">· '+m.lost.toLocaleString('fr-FR')+' / '+t.toLocaleString('fr-FR')+' · '+m.orders+' cmd</span></span></div>'; }).join('')+'</div>';
   // Par commande, par format, par composant, par cause (mois choisi)
-  var ords = R.orders.filter(function(o){ return statsDefMonthKey(o.at) === mk; });
+  var ords = ordsP;
   var byF = {}, byC = {}, byCause = {}, defRows = [];
   ords.forEach(function(o){ Object.keys(o.fmts).forEach(function(fk){ var f = o.fmts[fk], b = byF[f.label] || (byF[f.label] = {good:0, lost:0}); b.good += f.good; b.lost += f.lost;
     f.defs.forEach(function(x){ var cause = x.d.cause || 'Non renseignée'; byCause[cause] = (byCause[cause]||0) + x.lost; defRows.push({o:o, f:f, x:x});
@@ -25318,7 +25334,7 @@ function statsDefDraw(){
   h += '<div style="'+card+'"><div style="'+h3+'">Par commande (vue d\'ensemble)</div>'+(ords.length ?
     '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>Commandes avec production</span><b>'+ords.length+'</b></div>'+
     '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>dont avec au moins un défectueux</span><b>'+nWith+'</b></div>'+
-    '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0"><span>Taux moyen par commande</span><b>'+statsDefPct(avg)+'</b></div>' : '<div style="font-size:.8rem;color:var(--mut)">Aucune production ce mois-ci.</div>')+'</div>';
+    '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0"><span>Taux moyen par commande</span><b>'+statsDefPct(avg)+'</b></div>' : '<div style="font-size:.8rem;color:var(--mut)">Aucune production sur cette période.</div>')+'</div>';
   var fk2 = Object.keys(byF).filter(function(k){ return byF[k].lost; }).sort(function(a,b){ return byF[b].lost/(byF[b].good+byF[b].lost) - byF[a].lost/(byF[a].good+byF[a].lost); });
   if(fk2.length) h += '<div style="'+card+'"><div style="'+h3+'">Par format</div>'+fk2.map(function(k){ var b = byF[k]; return '<div style="display:flex;justify-content:space-between;font-size:.82rem;padding:4px 0;border-bottom:1px solid var(--brd)"><span>'+esc(k)+'</span><span><b>'+statsDefPct(b.lost/(b.good+b.lost))+'</b> <span style="color:var(--mut)">· '+b.lost+' / '+(b.good+b.lost)+'</span></span></div>'; }).join('')+'</div>';
   var ck = Object.keys(byC).sort(function(a,b){ return byC[b].qty - byC[a].qty; });
@@ -25353,7 +25369,7 @@ function statsDefDraw(){
     h += '</div>';
   }
   // Fournitures inutilisables (défaut fournisseur) : hors taux de production
-  var sup = Object.keys(D.tr).map(function(id){ return Object.assign({id:id}, D.tr[id]); }).filter(function(t){ return t && t.kind === 'perte' && statsDefMonthKey(t.at) === mk; }).sort(function(a,b){ return (b.at||0) - (a.at||0); });
+  var sup = Object.keys(D.tr).map(function(id){ return Object.assign({id:id}, D.tr[id]); }).filter(function(t){ return t && t.kind === 'perte' && inRg(t.at||0); }).sort(function(a,b){ return (b.at||0) - (a.at||0); });
   var bySup = {}, byItem2 = {}; sup.forEach(function(t){ var sn = t.supplier || 'Fournisseur non précisé'; bySup[sn] = (bySup[sn]||0) + t.qty; byItem2[t.name||t.from] = (byItem2[t.name||t.from]||0) + t.qty; });
   h += '<div style="'+card+'"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-weight:800;font-size:.9rem">📦 Fournitures inutilisables <span style="font-weight:600;color:var(--mut);font-size:.72rem">(défaut fournisseur, hors taux)</span></div>'+
     '<button onclick="supplyDefectOpen()" style="padding:7px 12px;border-radius:8px;border:none;background:var(--acc);color:#000;font-weight:800;font-size:.78rem;cursor:pointer">+ Déclarer</button></div>'+
@@ -25361,7 +25377,7 @@ function statsDefDraw(){
       '<div style="font-size:.74rem;font-weight:800;margin:10px 0 4px">Détail</div>'+sup.map(function(t){
         return '<div style="font-size:.76rem;padding:5px 0;border-bottom:1px solid var(--brd)"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+new Date(t.at||0).toLocaleDateString('fr-FR')+' · <b>'+esc(t.name||t.from)+'</b></span><b style="color:var(--red)">−'+t.qty.toLocaleString('fr-FR')+' pcs</b></div>'+
           '<div style="color:var(--mut)">'+(t.supplier ? esc(t.supplier) : 'Fournisseur non précisé')+(t.lot ? ' · lot '+esc(t.lot) : '')+(t.note ? ' · '+esc(t.note) : '')+' <a href="#" onclick="supplyDefectDel(\''+t.id+'\');return false" style="color:var(--red);margin-left:6px">✕ annuler</a></div></div>'; }).join('')
-      : '<div style="font-size:.8rem;color:var(--mut)">Aucune déclaration ce mois-ci.</div>')+'</div>';
+      : '<div style="font-size:.8rem;color:var(--mut)">Aucune déclaration sur cette période.</div>')+'</div>';
   box.innerHTML = h;
 }
 function statsDefSetCause(cid, pid, v){
@@ -25534,13 +25550,15 @@ function loadStatsNum(){
 }
 // Écran Statistiques selon le pôle : numérique = ses propres chiffres ; badges = écran habituel ; tout = les deux
 function statsApplyPoleUi(){
-  var num = (viewPole === 'numerique');
+  var def = (statsSub === 'def' && iAm), num = (viewPole === 'numerique') && !def;
+  // Onglet Défectueux : même en-tête que les autres (mois / période), sans choix de collaborateur ni recherche par format ni exports
   ['stats-producer-wrap','stats-fmt-card','stats-export-row','stats-content'].forEach(function(id){
-    var e = document.getElementById(id); if(e) e.style.display = (num || (id === 'stats-producer-wrap' && !canStatsTeam())) ? 'none' : '';
+    var e = document.getElementById(id); if(e) e.style.display = (def || num || (id === 'stats-producer-wrap' && !canStatsTeam())) ? 'none' : '';
   });
   var nb = document.getElementById('stats-num-block');
   if(nb && viewPole === 'badges') nb.innerHTML = '';
-  var dl = document.getElementById('stats-delais-block'); if(dl) dl.style.display = num ? 'none' : '';
+  if(nb) nb.style.display = def ? 'none' : '';
+  var dl = document.getElementById('stats-delais-block'); if(dl) dl.style.display = (def || num) ? 'none' : '';
 }
 
 // ══════════════════════════════════════════════════
@@ -25706,6 +25724,7 @@ function statsDelaisDock(){
 
 function loadStats(){
   statsApplyPoleUi();
+  if(statsSub === 'def' && iAm){ statsDefLoad(); return; }   // Défectueux : même en-tête, bouton Afficher inclus
   if(viewPole === 'numerique'){ loadStatsNum(); return; }
   statsDelaisUndock();
   try { statsDelaisLoad(); } catch(e){ var db_ = document.getElementById('stats-delais-block'); if(db_) db_.innerHTML = ''; }
