@@ -824,6 +824,7 @@ body.pa-mode button[onclick*="delSupplier"], body.pa-mode button[onclick*="delPr
     <div id="view-alertes" class="view"><div id="alist"></div></div>
     <div id="view-inventaire" class="view">
       <div id="inv-pole-switch" style="display:none;gap:6px;margin-bottom:10px"><button class="mpole-btn active" id="invpole-badges" onclick="invSetPole('badges')">🏷️ Badges</button><button class="mpole-btn" id="invpole-numerique" onclick="invSetPole('numerique')">🖨️ Numérique</button></div>
+      <div id="inv-subtabs" style="display:flex;gap:6px;margin-bottom:12px"></div>
       <div id="inv-export-box"></div>
       <div id="invc-box"></div>
       <div id="inv-list"></div>
@@ -2195,7 +2196,7 @@ var AUTO_FORMAT_FIXED = 'MAG8054'; // Format fixe machine automatique
 // chaque livraison d'un nouveau index.html (commande `date +"%Y.%m.%d-%H%M"`
 // juste avant copie finale), jamais tapée à la main : ça évite d'oublier de
 // la changer (et donc que le bandeau ne s'affiche jamais sur les tablettes).
-var APP_VERSION = '2026.12.22-2030';
+var APP_VERSION = '2026.12.23-0900';
 var MANUEL_URL = 'manuel-isoprod.pdf';
 var PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var _man = {doc:null, zoom:1, io:null, token:0, blob:null, g:null, lastTap:0, bound:false};
@@ -3176,6 +3177,7 @@ function ecranAutoOpen(tries){
 // Pas de correctif technique invisible ici. tag = qui est concerné :
 //   'all' (tout le monde), 'admin' (admin/direction), 'maint' (maintenance), 'stock' (ajout de stock), 'reprint' (réimpressions)
 var NEWS = [
+  {n:192, d:'23/12/2026', tag:'admin', t:'Inventaire : clôture et sous-onglets Périodiques / Annuel', x:'Stock › Inventaire : deux sous-onglets. « 📋 Périodiques » garde les inventaires de stocks bas et leur historique, « 📅 Annuel » contient la campagne complète. Une fois l\'inventaire appliqué au stock, le bouton « 🔒 Clôturer l\'inventaire » l\'archive : l\'écran ne propose plus d\'en lancer un nouveau avant janvier de l\'année suivante. Un administrateur peut le rouvrir.'},
   {n:191, d:'22/12/2026', tag:'all', t:'« Marquer expédié » aussi pour Jouve et DSV', x:'Le bouton « 📮 Marquer expédié » (statut vert foncé « ✓ Expédié ») est maintenant aussi proposé sur les commandes terminées dont un colis est chez Jouve ou DSV, en plus du courrier simple. Si un transporteur à suivi automatique donne un statut, c\'est lui qui s\'affiche.'},
   {n:190, d:'22/12/2026', tag:'all', t:'Recherche : filtres « Courrier simple » et « Emport / autre mode »', x:'Dans la liste « Suivi : tout » de la recherche, deux choix en plus : « ✉️ Courrier simple » et « 🚶 Emport / autre mode (sans colis) ». Ils se combinent avec le statut (par exemple Terminée + Courrier simple pour voir les lettres à marquer expédiées).'},
   {n:189, d:'22/12/2026', tag:'all', t:'Suivi d\'expédition : choix « Courrier simple » et mode « Emport »', x:'Dans le formulaire de suivi d\'une commande, « Courrier simple » est maintenant un transporteur au choix : on valide sans n° de suivi, et le bouton « Marquer expédié » apparaît. Dans « Emport / autre mode », « Emport » est proposé par défaut (la liste reste modifiable dans Admin › Réglages). Une commande dont le mode d\'emport / autre mode est « Courrier simple » a aussi le bouton « Marquer expédié ».'},
@@ -8245,6 +8247,57 @@ var invcOptOpen = false;      // options admin (suppression) repliées par défa
 var INVC_CLAIM_MS = 30*60*1000;
 // Une campagne ouverte par pôle (champ « pole » absent = badges) ; S_invc = celle du pôle affiché
 var _invcRaw = {}, _invcLastId = null;
+// ── Sous-onglets Inventaire : « Périodiques » (stocks bas) / « Annuel » (campagne complète) ──
+var invTab = 'periodique';
+function invTabApply(){
+  var an = invTab === 'annuel';
+  var show = function(id, on){ var e = document.getElementById(id); if(e) e.style.display = on ? '' : 'none'; };
+  show('invc-box', an); show('inv-list', !an); show('inv-hist-section', !an); show('inv-export-box', !an);
+  var bar = document.getElementById('inv-subtabs');
+  if(bar){
+    var on = 'background:var(--acc);color:#000;border:1.5px solid var(--acc)', off = 'background:var(--sur);color:var(--txt);border:1.5px solid var(--brd)';
+    var st = 'flex:1;padding:10px;border-radius:10px;font-family:Open Sans,sans-serif;font-weight:700;font-size:.84rem;cursor:pointer;';
+    bar.innerHTML = '<button onclick="invTabSet(\'periodique\')" style="'+st+(an ? off : on)+'">📋 Périodiques</button>'+
+      '<button onclick="invTabSet(\'annuel\')" style="'+st+(an ? on : off)+'">📅 Annuel'+(S_invc ? ' <span style="color:'+(an ? '#000' : 'var(--acc)')+'">●</span>' : '')+'</button>';
+  }
+}
+function invTabSet(k){ invTab = (k === 'annuel') ? 'annuel' : 'periodique'; renderInventaire(); }
+// Dernière campagne clôturée du pôle affiché (hors essais)
+function invcLastClosed(){
+  var p = invPole(), best = null;
+  Object.keys(_invcRaw).forEach(function(id){
+    var c = _invcRaw[id];
+    if(c && c.statut === 'cloture' && !c.essai && (c.pole === 'numerique' ? 'numerique' : 'badges') === p && (!best || (c.clotureLe||0) > (best.clotureLe||0))) best = Object.assign({id:id}, c);
+  });
+  return best;
+}
+function invcClosedCardHtml(c){
+  var d = function(t){ return t ? new Date(t).toLocaleDateString('fr-FR') : ''; };
+  var yr = new Date(c.clotureLe || 0).getFullYear(), cur = new Date().getFullYear();
+  return '<div class="inv-card" style="text-align:center;margin-bottom:10px"><div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.95rem">🔒 '+esc(c.nom || 'Inventaire')+' · clôturé</div>'+
+    '<div style="font-size:.78rem;color:var(--mut);margin:6px 0">Clôturé le '+d(c.clotureLe)+(c.cloturePar ? ' par '+esc(c.cloturePar) : '')+(c.applique && c.applique.at ? ' · appliqué au stock le '+d(c.applique.at) : '')+'.'+
+    (yr === cur ? '<br>Le prochain inventaire annuel pourra être lancé à partir de janvier '+(cur+1)+'.' : '')+'</div>'+
+    (iAm ? '<button class="btn bsec" style="width:100%;font-size:.8rem" onclick="invcRouvrirArchive(\''+c.id+'\')">↩︎ Rouvrir cet inventaire</button>' : '')+'</div>';
+}
+function invcClose(){
+  if(!iAm || !S_invc || S_invc.essai || invcPhase() !== 'valide' || !S_invc.applique) return;
+  var id = S_invc.id, nom = S_invc.nom || 'Inventaire';
+  document.getElementById('cf-title').textContent = '🔒 Clôturer « '+nom+' » ?';
+  document.getElementById('cf-msg').textContent = 'L\'inventaire passe aux archives : plus de comptage, de validation ni d\'application possibles, et l\'écran n\'en propose plus de nouveau cette année. Un administrateur peut le rouvrir si besoin. Le stock n\'est pas modifié.';
+  var cfBtn = document.querySelector('#m-confirm .btn.bdan'); if(cfBtn) cfBtn.textContent = 'Oui, clôturer';
+  cfCb = function(){
+    fbu('inventaires/'+id, {statut:'cloture', clotureLe:Date.now(), cloturePar:getMyName()}).then(function(){ invcPane = null; invcBloc = null; toast('🔒 Inventaire clôturé'); }).catch(function(){ toast('Erreur', 1); });
+  };
+  om('m-confirm');
+}
+function invcRouvrirArchive(id){
+  if(!iAm || !_invcRaw[id] || _invcRaw[id].statut !== 'cloture') return;
+  document.getElementById('cf-title').textContent = '↩︎ Rouvrir cet inventaire ?';
+  document.getElementById('cf-msg').textContent = 'Il redevient l\'inventaire en cours (consultation des écarts, annulation de l\'application possible). Tu pourras le clôturer à nouveau.';
+  var cfBtn = document.querySelector('#m-confirm .btn.bdan'); if(cfBtn) cfBtn.textContent = 'Oui, rouvrir';
+  cfCb = function(){ fbu('inventaires/'+id, {statut:'ouvert', clotureLe:null, cloturePar:null}).then(function(){ toast('↩︎ Inventaire rouvert'); }).catch(function(){ toast('Erreur', 1); }); };
+  om('m-confirm');
+}
 function invcPick(){
   var p = invPole(), best = null;
   Object.keys(_invcRaw).forEach(function(id){
@@ -8336,16 +8389,21 @@ function invcRender(){
   if(!box) return;
   var list = document.getElementById('inv-list'), hist = document.getElementById('inv-hist-section');
   if(!S_invc){
-    if(list) list.style.display = ''; if(hist) hist.style.display = '';
-    box.innerHTML = iAm
+    invTabApply();
+    var _cl = invcLastClosed();
+    if(_cl && new Date(_cl.clotureLe || 0).getFullYear() === new Date().getFullYear()){
+      box.innerHTML = invcClosedCardHtml(_cl);
+      return;
+    }
+    box.innerHTML = (_cl ? invcClosedCardHtml(_cl) : '') + (iAm
       ? '<div class="inv-card" style="text-align:center"><div style="font-family:Open Sans,sans-serif;font-weight:800;font-size:.95rem;margin-bottom:4px">📋 Inventaire complet</div>'+
         '<div style="font-size:.78rem;color:var(--mut);margin-bottom:10px">Lance une campagne : toutes les fournitures '+(invPole()==='numerique' ? 'du pôle numérique' : 'de BAT 1')+' sont à compter par l\'équipe, bloc par bloc, sans voir le stock théorique.</div>'+
         '<button class="btn bpri" style="width:100%;margin-bottom:8px" onclick="invcStart(false)">🚀 Lancer le vrai inventaire</button>'+
         '<button class="btn bsec" style="width:100%" onclick="invcStart(true)">🧪 Lancer un essai (rien n\'est conservé)</button></div>'
-      : '';
+      : '');
     return;
   }
-  if(list) list.style.display = 'none'; if(hist) hist.style.display = 'none';
+  invTabApply();
   var items = invcItems(), tot = items.length, done = items.filter(function(r){ return invcDone(r.item.id); }).length;
   var pct = tot ? Math.round(done*100/tot) : 0;
   var essaiBand = S_invc.essai
@@ -24054,7 +24112,8 @@ function dedSetMode(mode){
 var _dedCatch = null;
 function dedCatchPad(n){ return (n < 10 ? '0' : '') + n; }
 function dedCatchBoxHtml(){
-  var a = (typeof S_invc !== 'undefined' && S_invc && S_invc.applique && S_invc.applique.at) || 0, d = new Date(a || Date.now());
+  var a = 0; Object.keys(_invcRaw || {}).forEach(function(id){ var q = _invcRaw[id]; if(q && !q.essai && q.applique && q.applique.at > a) a = q.applique.at; });
+  var d = new Date(a || Date.now());
   var v = d.getFullYear()+'-'+dedCatchPad(d.getMonth()+1)+'-'+dedCatchPad(d.getDate())+'T'+dedCatchPad(d.getHours())+':'+dedCatchPad(d.getMinutes());
   var inp = 'background:var(--sur);border:1.5px solid var(--brd);border-radius:8px;color:var(--txt);font-size:.85rem;padding:7px;outline:none';
   return '<div style="font-weight:800;font-size:.85rem;margin:12px 0 4px">⏪ Rattraper la production depuis une heure</div>'+
@@ -24657,6 +24716,7 @@ function invcApplyBtnsHtml(){
   var h = '<div style="margin-top:12px;padding:8px 12px;background:rgba(34,197,94,.1);border:1.5px solid var(--brd);border-radius:10px;font-size:.78rem;font-weight:700">📥 Appliqué au stock le '+esc(invcFmtWhen({le:a.at}))+' par '+esc(a.by||'')+' · '+(a.n||0)+' article(s)'+(a.err ? ' · <span style="color:var(--red)">'+a.err+' en erreur</span>' : '')+'</div>';
   if(a.err) h += '<button class="btn bsec" style="width:100%;margin-top:8px" onclick="invcApplyPreview()">🔁 Relancer pour les articles restants</button>';
   if(iAm) h += '<button class="btn bsec" style="width:100%;margin-top:8px" onclick="invcApplyUndo()">↩︎ Annuler l\'application (revenir au stock d\'avant)</button>';
+  if(iAm && !a.err) h += '<button class="btn bpri" style="width:100%;margin-top:8px" onclick="invcClose()">🔒 Clôturer l\'inventaire</button>';
   return h;
 }
 function invcApplyPreview(){
